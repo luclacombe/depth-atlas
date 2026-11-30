@@ -11,6 +11,7 @@ import { loadFixture } from '@/core/fixtures';
 import { EFFECTS } from '@/effects/meta';
 import { createRenderer } from '@/render/renderer';
 import { createSignalsApi, type Backend, type FailMode } from '@/signals';
+import { ErrorBoundary } from '@/ui/ErrorBoundary';
 import { PortraitApp } from '@/ui/PortraitApp';
 import type { AppDeps } from '@/ui/types';
 import './index.css';
@@ -60,6 +61,8 @@ function route(q: URLSearchParams) {
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <Suspense fallback={null}>{route(new URLSearchParams(location.search))}</Suspense>
+    <ErrorBoundary>
+      <Suspense fallback={null}>{route(new URLSearchParams(location.search))}</Suspense>
+    </ErrorBoundary>
   </StrictMode>,
 );

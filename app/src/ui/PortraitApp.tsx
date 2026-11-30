@@ -75,6 +75,8 @@ export function PortraitApp({ deps }: { deps: AppDeps }) {
   const bus = useMemo(createRenderBus, []);
   const getRenderer = useCallback(() => rendererRef.current, []);
   const [noWebGL, setNoWebGL] = useState(false);
+  /** The renderer could not be created for another reason (its error text): the start screen offers a reload. */
+  const [rendererFailed, setRendererFailed] = useState<string>();
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<RenderProblem>();
   /** The renderer has drawn the current signals at least once (export needs a render to read). */
@@ -88,7 +90,10 @@ export function PortraitApp({ deps }: { deps: AppDeps }) {
     } catch (e) {
       // The renderer is an external system bound to the mounted canvas; its one-time verdict becomes state.
       if ((e as Error)?.name === 'WebGL2Unavailable') setNoWebGL(true);
-      else throw e;
+      else {
+        console.error('Portrait Lab: the renderer could not be created', e);
+        setRendererFailed(message(e));
+      }
     }
     return () => {
       rendererRef.current?.dispose();
@@ -282,6 +287,7 @@ export function PortraitApp({ deps }: { deps: AppDeps }) {
           busy={busy}
           error={state.error || undefined}
           noWebGL={noWebGL}
+          rendererFailed={rendererFailed}
           sharedLook={sharedLabel}
         />
       )}

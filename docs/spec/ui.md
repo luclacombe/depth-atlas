@@ -5,6 +5,7 @@ Owns `app/src/ui/` (including shadcn components) and `tests/e2e/` UI specs. M1 b
 ## 1. Flow
 
 1. **Start**: a short pitch ("Turn your photo into a depth-made avatar. Runs entirely in your browser."), a drop zone / file button, and 3 example results (static `public/examples/*.webp`). Privacy line visible here: the photo never leaves your device; the models (about 35-125 MB, once) download from Hugging Face. M1: the text says "about 70 to 115 MB": the M0 spike measured ~114 MB for the WebGPU set (incl. the ORT wasm) and ~67 MB for the WASM set. If WebGL2 is unavailable (`createRenderer` throws `WebGL2Unavailable`), say so plainly here, with the browsers that work, instead of the drop zone.
+   M3: any other `createRenderer` error shows a plain-language message here with the error text and a Reload button (no drop zone). One top-level React error boundary (`ui/ErrorBoundary.tsx`, mounted in `main.tsx`) does the same for anything that throws while rendering, so an unexpected error never leaves a blank page.
    M2: a link with a look in its hash says so here ("This link holds a look: Moiré, Accent"); the look is applied once the photo is ready.
 2. **Crop**: `react-easy-crop`, square, with a round overlay showing what an avatar shows; pan + zoom by pointer, touch and keyboard. Starts as a top-centred square of side `min(W, H)`. "Continue".
 3. **Processing**: progress per model download (MB loaded / total, first time only) and per stage; "Using slower mode" note when `backend` is `wasm`; cancel returns to crop.

@@ -57,7 +57,12 @@ function fakeRenderer(cannotDraw: (effect: EffectId, params: Params) => boolean 
 }
 
 function setup(
-  opts: { renderer?: ReturnType<typeof fakeRenderer>; fixture?: boolean; noWebGL?: boolean } = {},
+  opts: {
+    renderer?: ReturnType<typeof fakeRenderer>;
+    fixture?: boolean;
+    noWebGL?: boolean;
+    rendererThrows?: Error;
+  } = {},
 ) {
   const renderer = opts.renderer ?? fakeRenderer();
   const deps: AppDeps = {
@@ -73,6 +78,7 @@ function setup(
         e.name = 'WebGL2Unavailable';
         throw e;
       }
+      if (opts.rendererThrows) throw opts.rendererThrows;
       return renderer;
     },
     effects: EFFECTS,
@@ -258,5 +264,23 @@ describe('PortraitApp without WebGL2', () => {
   it('does not try to open a fixture', () => {
     setup({ noWebGL: true });
     expect(screen.getByRole('alert').textContent).toContain('WebGL2 is not available');
+  });
+});
+
+describe('PortraitApp when the renderer cannot be created', () => {
+  it('explains it with a Reload button instead of a blank page', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    setup({ rendererThrows: new Error('shader compile failed'), fixture: false });
+    const alert = screen.getByRole('alert');
+    expect(alert.textContent).toContain('could not start its image renderer');
+    expect(alert.textContent).toContain('shader compile failed');
+    expect(within(alert).getByRole('button', { name: 'Reload' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Choose a photo' })).toBeNull();
+  });
+  it('does not try to open a fixture', () => {
+    vi.spyOn(console, 'error').mockImplementation(() => {});
+    setup({ rendererThrows: new Error('out of GPU memory') });
+    // still the start screen (a fixture load would have moved on to processing)
+    expect(screen.getByRole('alert').textContent).toContain('out of GPU memory');
   });
 });
