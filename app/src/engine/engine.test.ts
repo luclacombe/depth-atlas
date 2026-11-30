@@ -598,6 +598,25 @@ describe('readiness', () => {
   });
 });
 
+describe('readiness with the real catalogue', () => {
+  it('names the model of each task still needed', async () => {
+    const store = new FakeStore();
+    store.state = async () => ({ kind: 'absent' });
+    const engine = createEngine(
+      {} as HTMLCanvasElement,
+      { signals: new FakeSignals(), store, createRenderer: () => new FakeRenderer() },
+      { device: async () => ({ backend: 'wasm', shaderF16: false }) },
+    );
+    const r = await engine.readiness({ look: 'dino', subject: 'object' });
+    expect(r.downloads.map((d) => [d.model, d.optional])).toEqual([
+      ['da-v2-small', false],
+      ['birefnet-lite', true],
+      ['dinov2-small', true],
+    ]);
+    expect(r.downloads.every((d) => d.bytes > 1e6)).toBe(true);
+  });
+});
+
 describe('original', () => {
   it('is a copy of the crop', async () => {
     const { engine } = setup();
