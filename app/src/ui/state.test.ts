@@ -53,4 +53,49 @@ describe('reducer', () => {
     expect(sameCrop({ x: 1, y: 2, size: 3 }, { x: 1, y: 2, size: 5 })).toBe(false);
     expect(sameCrop(undefined, { x: 1, y: 2, size: 3 })).toBe(false);
   });
+  it('a param edit makes the look Custom, keeping the preset it started from', () => {
+    let s = reducer(s0, { type: 'setParam', id: 'lambda', value: 6 });
+    expect(s.params.lambda).toBe(6);
+    expect(s.presetId).toBe('custom');
+    expect(s.basePreset).toBe('sunset');
+    expect(reducer(s, { type: 'setParam', id: 'lambda', value: 6 })).toBe(s); // no-op edit
+    s = reducer(s, { type: 'setLook', effect: 'moire', params: { lambda: 5 }, presetId: 'mono' });
+    expect([s.presetId, s.basePreset]).toEqual(['mono', 'mono']);
+    s = reducer(s, {
+      type: 'setLook',
+      effect: 'moire',
+      params: { lambda: 4.2 },
+      presetId: 'custom',
+      basePreset: 'accent',
+    });
+    expect([s.presetId, s.basePreset]).toEqual(['custom', 'accent']); // Shuffle
+  });
+  it("switching effects remembers each effect's last look", () => {
+    let s = reducer(s0, { type: 'setParam', id: 'lambda', value: 7 });
+    const bandsDefault = { params: { n: 60 }, presetId: 'muted', basePreset: 'muted' };
+    s = reducer(s, { type: 'selectEffect', effect: 'bands', fallback: bandsDefault });
+    expect(s.effect).toBe('bands');
+    expect(s.params).toEqual({ n: 60 });
+    expect(s.presetId).toBe('muted');
+    s = reducer(s, { type: 'setParam', id: 'n', value: 30 });
+    s = reducer(s, { type: 'selectEffect', effect: 'moire', fallback: { ...bandsDefault, params: {} } });
+    expect(s.params).toEqual({ lambda: 7 });
+    expect([s.presetId, s.basePreset]).toEqual(['custom', 'sunset']);
+    s = reducer(s, { type: 'selectEffect', effect: 'bands', fallback: bandsDefault });
+    expect(s.params).toEqual({ n: 30 });
+    expect(reducer(s, { type: 'selectEffect', effect: 'bands', fallback: bandsDefault })).toBe(s);
+  });
+  it('a new photo keeps the look and the remembered looks', () => {
+    let s = reducer(s0, { type: 'loaded', source, crop: { x: 0, y: 0, size: 1 } });
+    s = reducer(s, { type: 'setParam', id: 'lambda', value: 8 });
+    s = reducer(s, {
+      type: 'selectEffect',
+      effect: 'topo',
+      fallback: { params: {}, presetId: 'mono', basePreset: 'mono' },
+    });
+    s = reducer(s, { type: 'reset' });
+    expect(s.stage).toBe('start');
+    expect(s.effect).toBe('topo');
+    expect(s.looks.moire?.params).toEqual({ lambda: 8 });
+  });
 });

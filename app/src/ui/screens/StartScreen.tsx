@@ -11,9 +11,11 @@ interface Props {
   error?: string;
   /** Set when WebGL2 is missing: shown instead of the drop zone. */
   noWebGL?: boolean;
+  /** Label of a look from a shared link ("Moiré, Accent"), applied once the photo is ready. */
+  sharedLook?: string;
 }
 
-export function StartScreen({ examples, onFile, busy, error, noWebGL }: Props) {
+export function StartScreen({ examples, onFile, busy, error, noWebGL, sharedLook }: Props) {
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
 
@@ -25,6 +27,13 @@ export function StartScreen({ examples, onFile, busy, error, noWebGL }: Props) {
           Turn your photo into a depth-made avatar. Runs entirely in your browser.
         </p>
       </div>
+
+      {sharedLook && !noWebGL && (
+        <p className="rounded-lg border border-gh-blue/50 bg-card px-3 py-2 text-sm">
+          This link holds a look: <span className="font-medium">{sharedLook}</span>. It is applied once your
+          photo is ready.
+        </p>
+      )}
 
       {noWebGL ? (
         <div role="alert" className="rounded-lg border border-destructive/60 bg-card p-4 text-sm">
