@@ -36,7 +36,7 @@ Who it is for: developers and designers who want a distinctive profile picture, 
 
 ### Non-goals (v0)
 
-Backend, accounts, uploads, analytics, 3D/splats, fal integration, DINO/Fourier/reaction-diffusion effects, the CLAHE-based looks (moiré fringes/engraved, topo engraving), face-detected crop, light theme, animation export, batch processing, i18n. Several of these are planned for later (section 7); the architecture must not block them, but v0 does not build for them.
+Backend, accounts, uploads, analytics, 3D/splats, fal integration, DINO/Fourier/reaction-diffusion effects, face-detected crop, light theme, animation export, batch processing, i18n. (The CLAHE-based looks, DINO and Fourier effects were v0 non-goals too; they are now specified for M6, see section 7.) Several of these are planned for later (section 7); the architecture must not block them, but v0 does not build for them.
 
 ## 2. Architecture
 
@@ -178,9 +178,9 @@ Ownership during M2: a session edits only its own folders (plus its own tests). 
 
 ## 7. After v0 (not now)
 
-Specified (2026-11-30): [engine.md](engine.md) (subject modes Person, Whole scene and Object; TEED edges, DINOv2 features, Fourier and relief fields; the engine; the look metadata contract; the model library; milestones M5 to M8), [looks.md](looks.md) (23 lab looks and the two ink looks), [local.md](local.md) (local package and CLI). The list below is the original v0 backlog; Bayer dither, Fourier phase, DINO colour and BiRefNet are now in those specs, the CLAHE looks are an owner question there.
+Specified (2026-11-30): [engine.md](engine.md) (subject modes Person, Whole scene and Object; TEED edges, DINOv2 features, Fourier and relief fields; the engine; the look metadata contract; the model library; milestones M5 to M8), [looks.md](looks.md) (23 lab looks, the two ink looks and the three CLAHE looks v0 deferred), [local.md](local.md) (local package and CLI). The list below is the original v0 backlog; Bayer dither, Fourier phase, DINO colour, BiRefNet and the CLAHE looks are now in those specs.
 
-The CLAHE-based looks (moiré fringes and engraved, topo engraving), a deliberate "glitch" style (M0 found that quantised or half-precision depth shatters contours in a way that looks good on its own; reproduce it on purpose with structured noise rather than by shipping bad weights), face-detected crop suggestion, light theme, more effects from the lab (Bayer dither, Fourier phase, DINO colour, reaction-diffusion), animated moiré (phase drift) exported as GIF/MP4, BiRefNet-lite "HQ mask", optional fal features with the visitor's own key (PATINA normals, 3D), a gallery of example outputs, an embeddable "shuffle my avatar" card.
+A deliberate "glitch" style (M0 found that quantised or half-precision depth shatters contours in a way that looks good on its own; reproduce it on purpose with structured noise rather than by shipping bad weights), face-detected crop suggestion, light theme, more effects from the lab (Bayer dither, Fourier phase, DINO colour, reaction-diffusion), animated moiré (phase drift) exported as GIF/MP4, BiRefNet-lite "HQ mask", optional fal features with the visitor's own key (PATINA normals, 3D), a gallery of example outputs, an embeddable "shuffle my avatar" card.
 
 ## 8. Open questions
 

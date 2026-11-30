@@ -22,7 +22,7 @@ flowchart LR
   EN -->|signals| DW
   subgraph DW[derive worker]
     B[base fields T0 to T3]
-    G[field groups, lazy:<br/>relief, fourier, edges, dino]
+    G[field groups, lazy:<br/>relief, tone, fourier, edges, dino]
   end
   DW -->|textures| R[WebGL2 renderer]
   L[look + params] --> R
@@ -33,9 +33,9 @@ What changes against v0, in one line each:
 
 1. **Subject mode** picks where the mask comes from: a model (Person, Object) or nothing (Whole scene, mask = 1). Section 2.
 2. **Signals are tasks.** The signals worker runs one model per task (`depth`, `mask-person`, `mask-object`, `edges`, `features`) through ONNX Runtime directly, with model bytes from the ModelStore. transformers.js goes. Section 3.
-3. **Fields come in groups.** The base fields are computed for every photo, as in v0, plus one small texture. Four field groups are computed only when a look first needs them. Section 4.
+3. **Fields come in groups.** The base fields are computed for every photo, as in v0, plus one small texture. Five field groups are computed only when a look first needs them. Section 4.
 4. **The engine** is a small module between the UI and the two workers: one photo's state, the subject mode, and `prepare(look)`. Section 5.
-5. **Looks carry their own needs and control priorities as data**, so the UI builds controls for 27 looks with no per-look code. Section 6.
+5. **Looks carry their own needs and control priorities as data**, so the UI builds controls for 29 looks with no per-look code. Section 6.
 6. **Models are catalogue data** with a store on the Cache API: download with progress, size, delete, states, licence per model. Section 7.
 
 Two rules that hold everywhere and make the system easy to reason about:
@@ -186,8 +186,8 @@ Each group is a pure function in `render/fields/<group>.ts`, run in the derive w
 // render/fields/types.ts
 export type GroupFields = Pick<Fields, 'size' | 'lum' | 'eq' | 'mask' | 'nx' | 'ds'>; // Fields from render/derive.ts
 export interface GroupTexture {
-  name: 'uRelief' | 'uEdges' | 'uF0' | 'uF1' | 'uD0' | 'uD1' | 'uBlocks';
-  format: 'R32F' | 'RGBA32F';
+  name: 'uRelief' | 'uTone' | 'uEdges' | 'uF0' | 'uF1' | 'uD0' | 'uD1' | 'uBlocks';
+  format: 'R32F' | 'RG32F' | 'RGBA32F';
   size: number;        // 1024, or 48 for uBlocks
   data: Float32Array;  // size * size * channels, row-major, channels interleaved
 }
@@ -200,6 +200,7 @@ Every group follows derive's numeric rules ([effects.md](effects.md) section 1):
 |---|---|---|---|---|
 | `relief` | none | lab `relief_depth` (`explore/round2.py`), simplified: `det = ds - blur(ds, 10)` divided by its std over `mask > 0.5`, `d = clip(eq + 0.08 det)`, 16-bit CLAHE (clip 2.5, 8 x 8 tiles; uint16 by truncation, as the lab's `astype`). The lab integrates the normals (Frankot-Chellappa, 3 FFTs) to get the height `Z`; with normals derived from depth that integral is `ds` again up to scale (M4 row 3), and the scale cancels in the std division. It differs only where the lab clips `nz` at 0.25 (steep silhouettes) and at the borders (the FFT assumes a periodic image), so the lab regression for relief is approximate (looks.md 5) | `uRelief` R32F | under 0.23 s (the spike measured 227 ms with the 3 FFTs, CLAHE 79 ms of it; the simplified version is not timed on its own) |
 | `fourier` | none | lab `_phase_only`, `fourier_swap`, `fourier_bandpass`: phase-only reconstructions of `lum`, `eq`, `nx` (blur 1.3, divided by p99.5, clipped; the 0.55 gamma moves to the shader as a param), the swap (amplitude of `lum` with the phase of `eq`, scaled p1..p99.5, clipped 0..1), and three band-passes of `lum` (scaled `0.5 + r / (2 p99.5(abs r))`) at (f0, f1) = (0.0175, 0.035), (0.035, 0.07) (the lab's), (0.07, 0.14) | `uF0` RGBA32F (phase lum, phase eq, phase nx, swap), `uF1` RGBA32F (band low, mid, high, unused) | 571 ms |
+| `tone` | none | lab `_clahe01(gaussian_filter(lum, 1.0))` (`explore/round3.py`, used by `moire4.engraved` and `topo_variants.engraving` through `lum01`): `tone = CLAHE16(clip(blur(lum, 1), 0, 1))` with clip 2.0, 8 x 8 tiles, uint16 by truncation, divided by 65535; second channel `blur(tone, 1)` (moiré engraved's line duty) | `uTone` RG32F (tone, blur(tone, 1)) | about 0.1 s (estimate: the spike's CLAHE 79 ms plus two σ 1 blurs) |
 | `edges` | `edges` | none beyond the task's stretch: upload | `uEdges` R32F | (upload only) |
 | `dino` | `features` | browser recipe from `explore/m4_looks.py` `dino_fields`: PCA over the subject's patches (patch mask = area-resized mask > 0.5; all patches if fewer than 7, or in scene mode) to 6 components; each component bicubic to 1024 (cv2 `INTER_CUBIC`), guided filter with `lum` (r 8, eps 1e-3, cv2 box filter with reflect-101 borders); each normalised by its p2..p98 over `mask > 0.5`, clipped 0..1 (lab `dino_rgb`). Plus: the unguided bicubic components 0 to 2, normalised the same way (`dino_texture`, the lab's `dino_rgb(raw=True)`), `blur(g0, 2)` (`dino_topo`), and components 3 to 5 area-resized to 48 x 48 with their mask (`dino_blocks`) | `uD0` RGBA32F (g0, g1, g2, blur(g0, 2)), `uD1` RGBA32F (r0, r1, r2, `blur(eq * mask, 1)` for dino-moire), `uBlocks` 48 x 48 RGBA32F (b3, b4, b5, block mask) | 712 ms (covariance 138, eigen 344; the spike left out the three extra normalisations, the 48 x 48 resize and one blur, each a few ms) |
 
@@ -208,13 +209,13 @@ Exactness choices, so the JS and the Python twin agree and the parity tests can 
 - FFT: radix-2, float64 (as the M4 spike's bench), rows then columns; `numpy.fft` semantics, `fftfreq` layout. Where a spectrum value is exactly 0, its phase is 0 (numpy's `angle(0)`).
 - PCA: covariance in float64 over the selected patches (the Python twin uses float64 `numpy.linalg.eigh` too, not the lab's float32 SVD), then a full symmetric eigendecomposition (Householder tridiagonalisation and implicit QL, the public-domain `tred2` / `tql2` from JAMA), not an iterative top-k method: components 3 to 5 have close eigenvalues, and an iterative solver would rotate them differently from numpy. **Sign rule**, in both JS and Python: flip each component so its largest-magnitude loading is positive (numpy's SVD sign is arbitrary, and a flipped sign flips a colour channel).
 - cv2 resizes (`INTER_CUBIC` up, `INTER_AREA` down at a non-integer ratio, `INTER_NEAREST` up) and `cv2.blur` are ported exactly (separable weight tables, as v0's Gaussian blur ports scipy), with unit vectors from cv2.
-- CLAHE: an exact port of OpenCV's 16-bit path (65536 bins, clip limit `max(int(2.5 * 16384 / 65536), 1)`, residual redistribution, rounding LUT, bilinear between tile centres), with vectors from cv2. The spike's timing version is not exact. Once it exists, the three CLAHE looks v0 deferred (moiré fringes and engraved, topo engraving, [effects.md](effects.md) section 4.5) become cheap: Owner question 2.
+- CLAHE: an exact port of OpenCV's 16-bit path (65536 bins, clip limit `max(int(2.5 * 16384 / 65536), 1)`, residual redistribution, rounding LUT, bilinear between tile centres), with vectors from cv2. The spike's timing version is not exact. The relief and tone groups share it. The 16-bit clip limit works out to 1 for both the relief's 2.5 and the tone's 2.0 (`int(2.0 * 16384 / 65536) = 0`, raised to 1), which the port must reproduce.
 
 ### 4.3 Renderer contract changes (`core/renderer.ts`)
 
 ```ts
-export type FieldGroup = 'relief' | 'fourier' | 'edges' | 'dino';
-export interface FieldInputs { relief: undefined; fourier: undefined; edges: Float32Array; dino: Features }
+export type FieldGroup = 'relief' | 'tone' | 'fourier' | 'edges' | 'dino';
+export interface FieldInputs { relief: undefined; tone: undefined; fourier: undefined; edges: Float32Array; dino: Features }
 
 export interface Renderer {
   /** Derive + upload the base fields (v0). Drops every field group. M5: resolves whether a subject was found. */
@@ -234,11 +235,11 @@ export class FieldsMissing extends Error {
 export type { EffectId } from './effects'; // kept: the v0 UI imports EffectId from here until M8
 ```
 
-- Texture units are fixed by name: `uT0` to `uT3` on units 0 to 3, then `uRelief` 4, `uEdges` 5, `uF0` 6, `uF1` 7, `uD0` 8, `uD1` 9, `uBlocks` 10 (WebGL2 guarantees 16). `render()` binds only the look's groups (read from `LookInfo.fields`). The renderer also learns array uniforms (`vec4[8]` for palettes, looks.md 2.3). U4a builds both, so look units never touch `render/`.
-- Group textures are created on first `addFields` and freed on `setSignals`. Context loss: the renderer restores the base textures from its packed copies (as v0) and drops every group; `hasFields` turns false and `render` throws `FieldsMissing`. Callers handle `FieldsMissing` one way everywhere: `prepare(look)`, then render, which recomputes the groups from cached model outputs in under 1 s. Keeping packed copies of the groups instead would hold up to 75.5 MB of CPU memory for a rare event.
+- Texture units are fixed by name: `uT0` to `uT3` on units 0 to 3, then `uRelief` 4, `uEdges` 5, `uF0` 6, `uF1` 7, `uD0` 8, `uD1` 9, `uBlocks` 10, `uTone` 11 (WebGL2 guarantees 16). `render()` binds only the look's groups (read from `LookInfo.fields`). The renderer also learns array uniforms (`vec4[8]` for palettes, looks.md 2.3). U4a builds both, so look units never touch `render/`.
+- Group textures are created on first `addFields` and freed on `setSignals`. Context loss: the renderer restores the base textures from its packed copies (as v0) and drops every group; `hasFields` turns false and `render` throws `FieldsMissing`. Callers handle `FieldsMissing` one way everywhere: `prepare(look)`, then render, which recomputes the groups from cached model outputs in under 1 s. Keeping packed copies of the groups instead would hold up to 83.9 MB of CPU memory for a rare event.
 - The derive worker keeps the current photo's `GroupFields` (21 MB); `setSignals` replaces them. A stale group result (an older photo or mode) is dropped by a generation counter.
 
-GPU memory for fields: 58.7 MB base (T0 to T3) + 5.6 MB render target with mips, plus up to 75.5 MB of groups (relief 4.2, edges 4.2, fourier 33.6, dino 33.6): at most about 140 MB (MB = 10^6 bytes).
+GPU memory for fields: 58.7 MB base (T0 to T3) + 5.6 MB render target with mips, plus up to 83.9 MB of groups (relief 4.2, tone 8.4, edges 4.2, fourier 33.6, dino 33.6): at most about 148 MB (MB = 10^6 bytes).
 
 Retained CPU memory (outside model sessions): the renderer's packed base copies 58.7 MB (v0 kept 50.3 MB for T0 to T2), the derive worker's `GroupFields` 21 MB, the engine's per-photo cache about 23 MB (crop, depth, up to two masks, edges 4.2 MB each, features 2.1 MB): about 103 MB, against about 50 MB in v0. The Fourier group adds about 150 MB transiently while it runs.
 
@@ -281,7 +282,7 @@ Fixtures (the parity, dev and CLI test pages, `tests/engine/`) need no hook on t
 Behaviour:
 
 - `setSubject` does not prepare: after it resolves, the caller calls `prepare(look)` again for the current look (its groups were dropped). Keeping the two apart keeps each call's cost visible.
-- `prepare(look)`: for each group in `look.fields` that the renderer lacks: get the model output it needs (`FIELD_TASK`: `edges` from `edges`, `dino` from `features`, `relief` and `fourier` from none) from the cache or by `signals.run`, then `renderer.addFields`. Groups the look does not need are not touched.
+- `prepare(look)`: for each group in `look.fields` that the renderer lacks: get the model output it needs (`FIELD_TASK`: `edges` from `edges`, `dino` from `features`, `relief`, `tone` and `fourier` from none) from the cache or by `signals.run`, then `renderer.addFields`. Groups the look does not need are not touched.
 - Cancellation follows 3.3: a caller's `AbortSignal` detaches that caller only. A new `setPhoto` makes everything for the old photo stale (a generation counter): downloads continue and are stored, model runs in flight finish and their outputs are dropped, stale field groups are discarded. A `prepare` for another look while one runs waits for it. The same task is never run twice concurrently for one photo (in-flight promises are shared).
 - Downloads follow the signals rule (3.3): `web-default` models download inside `setPhoto` / `prepare` with progress; a missing `web-optional` model makes `prepare` or `setSubject` reject with `ModelNotInstalled`. The UI reads `readiness()` first, asks the user with the size (provisional, Waits on UX 3), calls `store.download`, then `prepare`. The CLI checks `readiness()` and exits 3 when anything is missing (`render` never downloads).
 - The engine imports `LOOKS` itself (data, not a dependency worth injecting). `LooksDev.tsx` and the `?cli=1` page compose it with `createEngine(canvas, { signals, store, createRenderer })`; `main.tsx` does so for the UI in M8.
@@ -298,7 +299,7 @@ Tests: Vitest with fakes for `SignalsApi`, `Renderer` and `ModelStore` (call log
 
 ### 6.1 Families, looks, presets
 
-- **Look**: what the user picks and what a URL names. One shader program and one param list. 27 looks (catalogue in [looks.md](looks.md)).
+- **Look**: what the user picks and what a URL names. One shader program and one param list. 29 looks (catalogue in [looks.md](looks.md)).
 - **Family**: a label that groups looks for navigation (Depth, Lines, Clay, Print, Features, Fourier). Data on the look; regrouping is a data change.
 - **Preset**: a named set of params of one look. At least 2 per look; `presets[0]` is the default look with `params: {}`.
 
@@ -346,7 +347,7 @@ Why each addition earns its place:
 | Field | Why | Instead of |
 |---|---|---|
 | `LookId = string` | Looks arrive over several PRs, each filling a family stub (section 11). A union would either be edited by every look unit or name looks that do not exist yet, so the type would lie until M6 ends. Where an id comes from outside (URL, CLI), `isLookId` checks it; completeness moves to tests (6.3), which also catch what a type cannot (a look with no golden). | a 27-member union in core |
-| `family` | The UI needs grouping for ~27 looks; families are data so the UX session can regroup without code. | a family list in the UI |
+| `family` | The UI needs grouping for 29 looks; families are data so the UX session can regroup without code. | a family list in the UI |
 | `fields` | Lazy loading: the engine and the UI know before rendering what a look needs and what it would download. | the UI knowing which looks need DINO |
 | `main` | Replaces the UI's per-effect `MAIN_PARAMS` (`ui/look.ts`), the last per-look knowledge in the UI. A priority list (not a flag per param) because `when` can hide a main param and the next one fills in, which v0's list already relies on. How many the UI shows first is a screen decision, so the number (v0: `MAIN_MAX = 4` in `ui/look.ts`) stays in the UI; new looks list at most 3 (provisional, Waits on UX 2). | per-look UI code |
 | `Condition.subject` | In scene mode, background params do nothing (section 2.2). The UI hides exactly what the shader ignores, as v0 promised for selects. | dead sliders in scene mode |
@@ -411,7 +412,7 @@ No `examples` field yet: the library screen's example images wait on UX (Waits o
 | `teed` | edges | web-default | `teed.onnx` fp32, 0.2 MB | same file | MIT |
 | `dinov2-small` | features | web-optional | fp16 `onnx/model_fp16.onnx` (needs `shader-f16`), 44.4 MB, else fp32 `onnx/model.onnx`, 88.5 MB | fp16, 44.4 MB | Apache-2.0 |
 
-Repos and revisions: the v0 pins for `da-v2-small` and `modnet`; `onnx-community/dinov2-small@8b1f705a3a7f6f062f6bdd21986c1583d3ef105d`; the BiRefNet exports and TEED come from **the project's mirror** (Owner action 1), until it exists from the pinned community repos (`jiabins0303/birefnet-lite-1024-webgpu@1ad01cef0f4101a285c5a3e0bd7f15597d93403f`, `studioludens/birefnet-lite-512@962e67969ec6acec9c19fab76acee4f5e22e990c`, `Shaboomi/teed-onnx@21b62020eba372c54ef1d9c07f9a3eb8adc364ab`, from `spikes/m4-models/models.json`), and object mode stays behind the dev flag until then. Why mirror: each is a single-person repo that can disappear or change; MIT allows mirroring with the licence and attribution. TEED is included because it is the same risk at 0.2 MB (Owner question 1).
+Repos and revisions: the v0 pins for `da-v2-small` and `modnet`; `onnx-community/dinov2-small@8b1f705a3a7f6f062f6bdd21986c1583d3ef105d`; the BiRefNet exports and TEED come from **the project's mirror**, one Hugging Face repo holding all three (owner decision, 2026-11-30); its path is the placeholder `MIRROR = '<account>/portrait-lab-models'` in `catalogue.ts` until the account or org is chosen (Owner action 1). Until the mirror exists they come from the pinned community repos (`jiabins0303/birefnet-lite-1024-webgpu@1ad01cef0f4101a285c5a3e0bd7f15597d93403f`, `studioludens/birefnet-lite-512@962e67969ec6acec9c19fab76acee4f5e22e990c`, `Shaboomi/teed-onnx@21b62020eba372c54ef1d9c07f9a3eb8adc364ab`, from `spikes/m4-models/models.json`), and object mode stays behind the dev flag until then. Why mirror: each is a single-person repo that can disappear or change; MIT allows mirroring with the licence and attribution. TEED is included because it is the same risk at 0.2 MB.
 
 Sizes and hashes are never typed by hand: `tools/model_files.mjs` reads the Hugging Face API at each pinned revision (`/api/models/{repo}/tree/{revision}`: LFS `size` and `oid`, the sha256) and writes `app/src/models/files.json`, which `catalogue.ts` imports. `licences.txt` lists the models from the catalogue instead of today's hand-written block in `vite.config.ts`.
 
@@ -491,7 +492,7 @@ Measured numbers are marked (M0, M3, M4, M5 spike); the rest are targets.
 | Each field group, first time per photo and mode | < 1 s on an M-series laptop | M5 spike: 0.23 to 0.71 s in Node; U4b and U4c re-measure in Chrome |
 | Frame time, any look at 1024 | < 16 ms on an integrated GPU; < 4 ms on an M3 | v0 measured 0.8 to 1.8 ms; the heaviest new shaders read about 48 texels per pixel (dither, cell 4: 16 pixels from 3 textures) or 5 per contour |
 | Shader compile, first use of a look | < 150 ms | v0 measured about 75 ms per program |
-| GPU memory for fields | < 150 MB | section 4.3: 64.3 MB base and target + 75.5 MB groups |
+| GPU memory for fields | < 150 MB | section 4.3: 64.3 MB base and target + 83.9 MB groups |
 | Retained CPU memory outside model sessions | < 120 MB (v0: about 50 MB) | section 4.3: 58.7 MB packed base copies + 21 MB `GroupFields` + about 23 MB engine cache; the Fourier group adds about 150 MB while it runs |
 | Memory per browser process, desktop | < 1.5 GB (v0 rule) | BiRefNet and DINO not measured: U3 measures and applies the decision rule of section 3.3 |
 | Phones | object mode and features looks may not fit; then they show a clear error and the rest works | not measured: Owner action 3 |
@@ -523,6 +524,7 @@ Each unit runs in its own worktree, owns the files listed (plus its own tests) a
 | **L1 clay family** (clay, studio, chrome, foil, scan, engraved, xray, glow) | `effects/families/clay.*`, their shaders, `explore/appref/looks_clay.py`, their goldens and `index-clay.json` | L0, U3a | parity green for 8 looks; regression vs `round2.py` within looks.md 5 tolerances |
 | **L2 lines and print** (terrain, topo `sunset` preset, dither, ink, ink-topo) | `effects/families/lines.*`, `print.*`, their shaders, `explore/appref/looks_print.py`, goldens; the topo `sunset` preset (v0 topo lives in `families/lines.ts`) | L0, U3a | parity green; dither covers both sources; ink regression vs `m4_looks.py` prototypes |
 | **L3 Fourier and relief** (fourier-rgb, fourier-swap, fourier-band, relief) | `effects/families/fourier.*`, the relief entry in `families/depth.*` (L0 has merged), shaders, `explore/appref/looks_fourier.py`, goldens | L0, U3a, U4b | parity green |
+| **L5 CLAHE looks** (moiré `fringes` style, moire-engraved, topo-engraving) | the `fringes` style in v0 moiré and the two new entries in `families/lines.*`, their shaders, `explore/appref/looks_clahe.py` (goldens in `index-clahe.json`) and the fringes case of the v0 moiré reference in `explore/appref/`, goldens; L2 has merged, so `families/lines.*` has no other writer | L2, U4b (CLAHE, tone group) | parity green; v0 moiré goldens unchanged; regression vs `moire4.py` and `topo_variants.py` as looks.md 3.7 says |
 | **L4 features** (dino, dino-texture, dino-blocks, dino-clay, dino-moire, dino-topo) | `effects/families/features.*`, shaders, `explore/appref/looks_features.py`, goldens | L0, U4c, U3a | parity green |
 
 Each look unit also renders a contact sheet of its looks with every preset on fixtures b and c (a `tools/` script of its own, CC0 inputs only, output not committed) for the owner's taste check (Owner action 5).
@@ -538,7 +540,7 @@ Each look unit also renders a contact sheet of its looks with every preset on fi
 
 Built from the UX session's spec, not from this one: the UI moves from `SignalsApi` + `Renderer` to `CreateEngine`; look picker with families (and the thumbnails script, `export_fixtures.py --thumbs`, if the UX keeps static thumbnails); subject mode control; library screen (adds `examples` to the catalogue); download confirmations; controls from `main` and `MAIN_MAX` (delete `MAIN_PARAMS`); remove the deprecated aliases and the `?looks=all` flag; e2e in `tests/e2e/`; README update (new looks, modes, demo). Release 0.2.0.
 
-Order in practice: U1 first (hours); then U2, U3a, U4a, U4b, U4c and U5 in parallel; then U3 (after U2), L0 (after U3a and U4a) and P1; then L1 to L4 in parallel; then P2. M8 whenever the UX spec is ready; it needs U5 and at least L0.
+Order in practice: U1 first (hours); then U2, U3a, U4a, U4b, U4c and U5 in parallel; then U3 (after U2), L0 (after U3a and U4a) and P1; then L1 to L4 in parallel; then L5 (after L2) and P2. M8 whenever the UX spec is ready; it needs U5 and at least L0.
 
 ## 12. Not measured
 
@@ -548,7 +550,7 @@ Order in practice: U1 first (hours); then U2, U3a, U4a, U4b, U4c and U5 in paral
 - Whether releasing an ONNX Runtime session in the main worker returns memory (M0 suggests the buffer pool keeps its high-water mark; the object worker and the decision rule of 3.3 do not depend on it).
 - That exact ports of cv2's 16-bit CLAHE and `INTER_AREA` meet the 1e-5 and 1e-6 tolerances of U4b and U4c (planned, not yet shown).
 - npm trusted publishing before the package exists (Owner action 2).
-- Frame times of the new shaders (estimated from texel reads, section 10) and compile time for 27 programs.
+- Frame times of the new shaders (estimated from texel reads, section 10) and compile time for 29 programs.
 - Download times at 50 Mbit/s for the new models (computed from sizes, not measured).
 - Whether ORT-direct output equals v0's transformers.js output to the dev page thresholds (the M4 spike matched CPU with ORT direct; U3 proves it on the fixtures).
 
@@ -566,16 +568,15 @@ Each point is a UX decision that touches the engine. The engine is built on the 
 8. **Model library screen.** Default: the states of 7.2, sizes from the catalogue, two example images per model rendered offline from CC0 photos, an "evicted" notice once. Change cost: the example script.
 9. **Live thumbnails** of the user's own photo per look. Default: no (static thumbnails). If wanted: a `renderTo(look, params, size)` that does not touch the preview canvas, plus the cost of preparing every look's groups.
 10. **Progress for lazy steps.** Default: `EngineProgress` covers downloads, model runs and field groups; the UI shows a small inline state for steps under 2 s. Change cost: none.
+11. **Look and family names.** Settled in the UX session (owner decision). Every label and family name in [looks.md](looks.md) is provisional; ids are stable and never shown. Change cost: data only.
 
 ## Owner questions
 
-1. **Mirror TEED too?** Proposal: one Hugging Face model repo under the handle (for example `luclacombe/portrait-lab-models`) holding the two BiRefNet exports and TEED, each with its MIT licence and a credit to its source. TEED is a single-person repo like the BiRefNet export; mirroring costs 0.2 MB.
-2. **The three deferred CLAHE looks** (moiré fringes and engraved, topo engraving, from v0's "after v0" list): once the relief look's exact CLAHE port exists they are shader and preset work. Add them to M6, or leave them out?
-3. **Look names.** The labels and family names in looks.md are provisional (for example "Glow" for the lab's `sunset_hd`, "Features" for the DINO family). Fine to settle in the UX session?
+None open. Answered on 2026-11-30: TEED is mirrored with both BiRefNet exports in one repo (section 7.1); the three CLAHE looks v0 deferred are added (looks.md 3.7, unit L5); look and family names are settled in the UX session (Waits on UX 11).
 
 ## Owner actions
 
-1. Create the Hugging Face mirror repo (question 1) and upload the files with their licences and credits, or give an agent a write token for that one upload (never pasted into chat or committed). Object mode leaves the dev flag only after the catalogue points at the mirror.
+1. Choose the account or org for the Hugging Face mirror, create the repo (one repo for the two BiRefNet exports and TEED) and upload the files with their licences and credits, or give an agent a write token for that one upload (never pasted into chat or committed). Object mode leaves the dev flag only after the catalogue points at the mirror.
 2. npm: create the account that will own `portrait-lab` (handle only) and enable trusted publishing from GitHub Actions for this repo, so no npm token is stored (before P2). Not verified: npm may need the package to exist before trusted publishing can be set up, in which case the first publish uses a short-lived token the owner creates and deletes.
 3. Phone checks: Android Chrome on the live site (open since v0); later, object mode and a features look on a phone via `?dev=looks`.
 4. Optional: real Safari check via `safaridriver` ("Allow Remote Automation" in Safari's developer settings).

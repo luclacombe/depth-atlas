@@ -2,7 +2,7 @@
 
 Owns `app/src/effects/`, `app/src/render/` and `tests/parity/`. Implements `Renderer` and owns `EFFECTS: EffectInfo[]` as pure data in `effects/meta.ts` (see [README.md](README.md#3-contracts-the-only-shared-code)). M1 builds the derive step, the renderer and moiré classic; the M2 effects session adds the rest.
 
-After v0 (2026-11-30): the base texture `T3`, lazy field groups (`relief`, `fourier`, `edges`, `dino`) and renderer additions are in [engine.md](engine.md) sections 4 and 6; the 23 new looks, shared shader helpers and their parity rules in [looks.md](looks.md). This file stays the v0 reference: v0's four looks do not change.
+After v0 (2026-11-30): the base texture `T3`, lazy field groups (`relief`, `tone`, `fourier`, `edges`, `dino`) and renderer additions are in [engine.md](engine.md) sections 4 and 6; the 25 new looks and the moiré `fringes` style, shared shader helpers and their parity rules in [looks.md](looks.md). This file stays the v0 reference: v0's four looks do not change.
 
 The Python lab is the reference: every formula below comes from `explore/` (`round3.py`, `moire4.py`, `bands_variants.py`, `gh_bands.py`, `bands_muted.py`, `topo_variants.py`), with the browser recipe changes marked **[browser]**.
 
@@ -130,9 +130,9 @@ Params: `n` [20..120] = 60; `width` [0.5..3] = 1.4; `minorWidth` [0.5..3] = 1.2 
 | `mono` (default) | two-tone: majors `#e6edf3`, minors `#7d8590`; bg `#0d1117`, scene `#7d8590` @0.5 |
 | `accent` | ramp: minor 0.6, gain 1.05, ramp `#58a6ff`/`#bc8cff`/`#f778ba` mid 0.55; scene `#7d8590` @0.45 |
 
-### 4.5 Deferred to after v0
+### 4.5 Deferred to after v0 (now specified)
 
-Moiré `fringes` and `engraved`, topo `engraving`. They are the only users of a CLAHE-equalised luminance field (an exact port of OpenCV's 16-bit CLAHE) and of a multi-pass blur. Add them later as one PR with their own derive field.
+Moiré `fringes` and `engraved`, topo `engraving` were deferred from v0 because they need a CLAHE-equalised luminance field and a multi-pass blur. Added on 2026-11-30: [looks.md](looks.md) section 3.7 (unit L5): fringes as a moiré style with a one-pass beat (no blur pass), the other two as looks `moire-engraved` and `topo-engraving` reading the `tone` field group ([engine.md](engine.md) section 4.2).
 
 ## 5. Parity tests {#parity}
 

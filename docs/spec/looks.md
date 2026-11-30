@@ -1,6 +1,6 @@
 # Looks after v0 (M6)
 
-Status: spec, 2026-11-30. The 23 lab looks that are not in the app yet, plus the two TEED ink looks from M4, as ~23 new app looks next to v0's four. Contracts (`LookInfo`, families, `main`, `fields`, conditions on the subject mode) are in [engine.md](engine.md) section 6; field groups in engine.md section 4. Lab sources: `explore/round2.py` (the 28 lab looks), `explore/m4_looks.py` (browser DINO recipe, ink prototypes), contact sheet `research/m4/looks.webp`.
+Status: spec, 2026-11-30. The 23 lab looks that are not in the app yet, the two TEED ink looks from M4 and the three CLAHE looks v0 deferred, as 25 new app looks and one new moiré style next to v0's four looks. Contracts (`LookInfo`, families, `main`, `fields`, conditions on the subject mode) are in [engine.md](engine.md) section 6; field groups in engine.md section 4. Lab sources: `explore/round2.py` (the 28 lab looks), `explore/m4_looks.py` (browser DINO recipe, ink prototypes), contact sheet `research/m4/looks.webp`.
 
 ## 1. Catalogue
 
@@ -13,6 +13,9 @@ Status: spec, 2026-11-30. The 23 lab looks that are not in the app yet, plus the
 | Lines | `topo` | Topo | v0; new preset `sunset` (`topo_hd`) | | L2 |
 | Lines | `bands` | Bands | v0 | | v0 |
 | Lines | `terrain` | Terrain | `terrain_hd` | | L2 |
+| Lines | `moire` style `fringes` | Moiré (fringes) | `moire4.fringes` (v0 deferred) | | L5 |
+| Lines | `moire-engraved` | Engraved moiré | `moire4.engraved` (v0 deferred) | `tone` | L5 |
+| Lines | `topo-engraving` | Engraving | `topo_variants.engraving` (v0 deferred) | `tone` | L5 |
 | Clay | `clay` | Clay | `clay_hd` | | L1 |
 | Clay | `studio` | Studio | `clay_studio` | | L1 |
 | Clay | `chrome` | Chrome | `clay_chrome` | | L1 |
@@ -34,7 +37,7 @@ Status: spec, 2026-11-30. The 23 lab looks that are not in the app yet, plus the
 | Fourier | `fourier-swap` | Swap | `fourier_swap` | `fourier` | L3 |
 | Fourier | `fourier-band` | Ripples | `fourier_bandpass` | `fourier` | L3 |
 
-27 looks: v0's 4 and 23 new. All 23 lab looks not in v0 are covered (`topo_hd` as a preset of v0's topo, `bayer_hd` and `clay_dither` as one `dither` look); none is dropped. The three CLAHE looks v0 deferred are Owner question 2 in engine.md. `FAMILIES` order = the table's order. Families and labels are provisional (engine.md, Owner question 3); changing them is data.
+29 looks: v0's 4 and 25 new, plus a `fringes` style of v0's moiré. All 23 lab looks not in v0 are covered (`topo_hd` as a preset of v0's topo, `bayer_hd` and `clay_dither` as one `dither` look); none is dropped. The three looks v0 deferred ([effects.md](effects.md) section 4.5) are added on the owner's decision of 2026-11-30 (section 3.7). `FAMILIES` order = the table's order. Families and labels are provisional: the UX session settles them (owner decision; engine.md Waits on UX 11). Ids are stable; changing labels or grouping is data.
 
 Why this grouping: a family is what the user would compare side by side. Clay looks are all "a lit material on the subject", Lines all draw lines from depth, Features all colour by what DINO sees, Print imitates a printing process. A user who likes one look in a family will try its neighbours.
 
@@ -195,6 +198,21 @@ Presets: `default`; `accent` (palette accent).
 Params: **band** select {low, mid, high} mid (precomputed, engine.md 4.2: the band is a select so a param never triggers CPU work); **palette** {sunset, accent, grey} sunset; **gain** [0.5..2] 1.2.
 Presets: `default`; `fine` (band high).
 
+### 3.7 CLAHE looks (unit L5; v0 deferred them)
+
+Two read the `tone` field group (engine.md 4.2: CLAHE of the softened luminance, the lab's `lum01`), which reuses U4b's CLAHE port; fringes needs no new field. They use v0's shared pieces ([effects.md](effects.md) section 3: `lines`, `scene`, `finish`, `comp`, `ramp3`), v0's moiré phase field `F` and v0's supersampling.
+
+**moiré style `fringes`** (lab `moire4.fringes`): mostly the beat pattern, a hint of the carrier. A style of v0's `moire`, because it uses exactly moiré's params (`lambda`, `Ks`, `kd`, `Kb`, `tilt`, `angle`, `bgDim`, the inks, `bg`) and needs no field. Per sub-sample, with v0's `u`, `v`: `p = (0.5 + 0.5 sin(2π u/λ)) · (0.5 + 0.5 sin(2π (u/λ + v/λ · tilt + F)))`; `beat = clamp(2.6 · (0.25 + 0.125 cos(2π (v/λ · tilt + F))))`; `out = comp(bg, ink, (0.75 beat + 0.25 p) · dim)`. The lab blurs `p` with σ = 0.7λ instead (the multi-pass blur v0 deferred it for). That blur removes the carrier and sum-frequency terms of `p` (attenuated by `exp(-2π² · 0.49)` ≈ 6e-5 at frequency 1/λ) and keeps the difference term, which is the `cos` above, so the shader computes it in one pass. It differs where `F` changes within a few pixels (silhouettes), so its lab regression is approximate. `sin` takes `fract` of its argument first (v0's large-argument rule). Moiré's `when` lists gain `fringes` for `tilt`, `angle`, `bgDim`, `inkMode` and the inks.
+New moiré presets: `fringes` (style fringes, ramp `#b5452f`, `#f6d77a`, `#fff5e1`, mid 0.6, bgDim 0.3: the lab look); `fringes-accent` (style fringes, ramp `#58a6ff`, `#bc8cff`, `#f778ba`, mid 0.55).
+
+**moire-engraved** (field `tone`; lab `moire4.engraved`): line thickness from the photo, so features come back through the moiré. `D = clamp(lineMin + lineGain · (1 - toneSoft))` (`toneSoft` = the second `uTone` channel); per sub-sample at θ = 0: `P = [fract(Y/λ) < D] AND [fract(Y/λ + X/λ · tilt + F) < D]`; `out = comp(bg, ink, P · dim)`. A separate look, not a moiré style, because it reads a field group (a look's needs are static, engine.md section 1).
+Params: **lambda** [3..10] 5 (px); **lineGain** [0..0.7] 0.45; **ink** `#e6edf3`; lineMin [0..0.5] 0.25; Ks [4..20] 11; kd [0..0.4] 0.12; Kb [0..12] 6; tilt [0..0.05] 0.015; bgDim [0..1] 0.35 (when subject person, object); bg `#0d1117`.
+Presets: `default` (the lab look); `paper` (ink `#2a1d2e`, bg `#f1e8d6`, bgDim 0.5).
+
+**topo-engraving** (field `tone`; lab `topo_variants.engraving`): contour weight from the photo's darkness. `V = eq · n + 0.5`; `width = widthMin + widthGain · (invertTone ? tone : 1 - tone)`; `L = lines(V, width, 0, -, 1.0)`; `sub = comp(bg, ink, L)`; `back = comp(bg, bgInk, scene, bgAlpha)`; `out = finish(sub, back)`.
+Params: **n** [20..120] step 1, 75; **widthGain** [0..4] 2.6; **ink** `#2a1d2e`; widthMin [0.2..2] 0.5; invertTone false; bg `#f1e8d6`; bgInk `#8f8270` (when subject person, object); bgAlpha [0..1] 0.5 (when subject person, object).
+Presets: `default` (the lab look); `dark` (invertTone true, ink `#e6edf3`, bg `#0d1117`, bgInk `#7d8590`: the lab's `gh_engraving`, without its 0.95 ink alpha).
+
 ## 4. v0 looks: metadata added in U1
 
 | Look | family | fields | main (order) |
@@ -211,8 +229,8 @@ These are v0's `MAIN_PARAMS` lists unchanged; U1 moves them into the look data (
 v0's pattern, extended. Each look unit:
 
 1. **Python twin** in `explore/appref/looks_<family>.py`: the recipe of section 3 in numpy on appref's fields (v0 derive + the new groups), in float32 where the shader is float32.
-2. **Regression vs the lab**: a pytest renders each new look at its default and compares with the lab function (`round2.py`, or `m4_looks.py` for ink and DINO) on the same fields (v0 depth-derived normals, the browser DINO recipe), with the lab's exact light vectors passed to the twin as float angles (the twin does not snap to the step grid): MAE <= 1/255, max <= 4/255 per channel. What is left is hex-rounded colours, at most 0.5/255 per channel by construction; still, each look unit first measures the gap on fixtures a and b and records it in its PR, and only then commits the tolerance (tighter if the numbers allow; a look that cannot meet 1/255 is reported, not loosened silently). Approximate, recorded but not gated: `relief` (simplified field, engine.md 4.2). Exempt: `topo` `sunset` (an approximation by design) and `dino-blocks` (components 3 to 5 have close eigenvalues, and the lab's float32 SVD can rotate them differently from the twin's float64 eigensolver; parity against the twin still holds it exactly); dither's `light` source is checked against `clay_dither` with its lab constants.
-3. **Goldens**: `tools/export_fixtures.py --goldens` renders, on fixture `a`, each look's default plus one golden per select value that switches a code path (dither source light; fourier-rgb is one path for all orders). Each family's goldens are listed in `golden/index-<family>.json` (written by its appref module through the export registry, engine.md section 11), with an optional `subject` (default `person`). Fixture `c` (the cat) adds 6 goldens in other modes: `depth` subject-sunset, `clay`, `dino`, `ink` in `object` mode and `clay`, `bands` in `scene` mode. Fixture `b`: one look per family.
+2. **Regression vs the lab**: a pytest renders each new look at its default and compares with the lab function (`round2.py`, or `m4_looks.py` for ink and DINO) on the same fields (v0 depth-derived normals, the browser DINO recipe), with the lab's exact light vectors passed to the twin as float angles (the twin does not snap to the step grid): MAE <= 1/255, max <= 4/255 per channel. What is left is hex-rounded colours, at most 0.5/255 per channel by construction; still, each look unit first measures the gap on fixtures a and b and records it in its PR, and only then commits the tolerance (tighter if the numbers allow; a look that cannot meet 1/255 is reported, not loosened silently). Approximate, recorded but not gated: `relief` (simplified field, engine.md 4.2) and moiré `fringes` (one-pass beat, section 3.7). Exempt: `topo` `sunset` (an approximation by design) and `dino-blocks` (components 3 to 5 have close eigenvalues, and the lab's float32 SVD can rotate them differently from the twin's float64 eigensolver; parity against the twin still holds it exactly); dither's `light` source is checked against `clay_dither` with its lab constants.
+3. **Goldens**: `tools/export_fixtures.py --goldens` renders, on fixture `a`, each look's default plus one golden per select value that switches a code path (dither source light; moiré `fringes`, a new define; topo-engraving `dark` for `invertTone`; fourier-rgb is one path for all orders). v0's moiré goldens must not change. Each family's goldens are listed in `golden/index-<family>.json` (written by its appref module through the export registry, engine.md section 11), with an optional `subject` (default `person`). Fixture `c` (the cat) adds 6 goldens in other modes: `depth` subject-sunset, `clay`, `dino`, `ink` in `object` mode and `clay`, `bands` in `scene` mode. Fixture `b`: one look per family.
 4. **`goldens.test.ts`** (extended by L0): every look has a golden at its default; every select and boolean value that changes the program's code is covered; exempt: selects with `palette: true`, chrome `sky`, fourier-rgb `order`, fourier-band `band` (uniform-only choices that cannot break separately).
 5. **Parity**: the v0 thresholds (MAE 0.25/255, p99 2/255, at most 200 pixels over 8 levels), Chromium on SwiftShader in CI and by hand on Metal.
 
@@ -224,9 +242,9 @@ What could break parity, and the rule that keeps it:
 
 ## 6. Acceptance
 
-- [ ] All 23 looks render through `?dev=looks` on fixtures a, b, c and on a real photo in Chrome (WebGPU) and with `&backend=wasm`.
-- [ ] `meta.test.ts` invariants (engine.md 6.3) hold for all 27 looks; `goldens.test.ts` green.
+- [ ] All 25 new looks and the moiré `fringes` style render through `?dev=looks` on fixtures a, b, c and on a real photo in Chrome (WebGPU) and with `&backend=wasm`.
+- [ ] `meta.test.ts` invariants (engine.md 6.3) hold for all 29 looks; `goldens.test.ts` green.
 - [ ] Parity green on fixtures a, b, c; regression vs the lab green.
 - [ ] Each look's two presets are visibly different (an automated check: mean absolute difference over 10/255 between preset renders) and passed the owner's taste check.
-- [ ] Frame time of the heaviest look (dither cell 4, dino-topo) recorded on the M3 and on SwiftShader; compile time of all 27 programs recorded.
+- [ ] Frame time of the heaviest look (dither cell 4, dino-topo) recorded on the M3 and on SwiftShader; compile time of all 29 looks' programs recorded.
 - [ ] The v0 UI is unchanged without `?looks=all`.
