@@ -92,6 +92,7 @@ async function editor() {
     expect(screen.getByRole('tab', { name: 'Moiré' }).getAttribute('aria-selected')).toBe('true'),
   );
   await waitFor(() => expect(preview().closest('section')!.className).not.toContain('hidden'));
+  await waitFor(() => expect(preview().dataset.rendered).toBe('true'));
 }
 
 describe('PortraitApp editor', () => {

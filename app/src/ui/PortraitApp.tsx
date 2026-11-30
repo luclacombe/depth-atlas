@@ -77,6 +77,8 @@ export function PortraitApp({ deps }: { deps: AppDeps }) {
   const [noWebGL, setNoWebGL] = useState(false);
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState<RenderProblem>();
+  /** The renderer has drawn the current signals at least once (export needs a render to read). */
+  const [drawn, setDrawn] = useState(false);
   const [original, setOriginal] = useState<ImageData | null>(null);
 
   // One renderer for the preview canvas, for the whole session.
@@ -100,6 +102,7 @@ export function PortraitApp({ deps }: { deps: AppDeps }) {
     try {
       r.render(state.effect, state.params);
       setProblem(undefined);
+      setDrawn(true);
       bus.emit('rendered');
     } catch (e) {
       // Effects the renderer cannot draw yet (EffectNotImplemented) degrade to a message, never a crash.
@@ -125,6 +128,7 @@ export function PortraitApp({ deps }: { deps: AppDeps }) {
     const c = canvasRef.current;
     if (!c) return;
     const ro = new ResizeObserver(() => {
+      if (c.clientWidth === 0) return; // hidden (crop / processing): no render until the editor shows again
       const target = Math.max(1, Math.min(MAX_CANVAS, Math.round(c.clientWidth * devicePixelRatio)));
       if (c.width !== target || c.height !== target) {
         c.width = c.height = target;
@@ -142,21 +146,31 @@ export function PortraitApp({ deps }: { deps: AppDeps }) {
     return () => clearTimeout(t);
   }, [state.stage, state.effect, state.params]);
 
-  /** Hand the signals to the renderer, keep the crop for comparison, then open the editor. */
-  const applySignals = useCallback(async (raw: RawSignals, alive: () => boolean = () => true) => {
-    const r = rendererRef.current;
-    if (!r) throw new Error('The renderer is not available.');
-    await r.setSignals(raw);
-    if (!alive()) return;
-    setOriginal(toImageData(raw));
-    const look = sharedPending.current;
-    if (look) {
-      sharedPending.current = null;
-      setSharedApplied(true);
-      dispatch({ type: 'setLook', ...look });
-    }
-    dispatch({ type: 'ready' });
-  }, []);
+  /** Hand the signals to the renderer, keep the crop for comparison, then open the editor. Returns false (and
+   * stays out of the editor) if `alive()` turned false meanwhile. */
+  const applySignals = useCallback(
+    async (raw: RawSignals, alive: () => boolean = () => true) => {
+      const r = rendererRef.current;
+      if (!r) throw new Error('The renderer is not available.');
+      // Never hand stale signals to the renderer (e.g. StrictMode's discarded fixture load): setSignals drops
+      // the last render, and nothing would redraw it.
+      if (!alive()) return false;
+      setDrawn(false);
+      bus.emit('cleared'); // the rail must not show the previous photo
+      await r.setSignals(raw);
+      setOriginal(toImageData(raw)); // the renderer holds this photo now, whatever happens next
+      if (!alive()) return false;
+      const look = sharedPending.current;
+      if (look) {
+        sharedPending.current = null;
+        setSharedApplied(true);
+        dispatch({ type: 'setLook', ...look });
+      }
+      dispatch({ type: 'ready' });
+      return true;
+    },
+    [bus],
+  );
 
   // ?fixture=<name>: skip upload, crop and compute.
   const [fixtureTry, setFixtureTry] = useState(0);
@@ -212,8 +226,17 @@ export function PortraitApp({ deps }: { deps: AppDeps }) {
         (progress) => dispatch({ type: 'progress', progress }),
         ac.signal,
       );
+      if (ac.signal.aborted) {
+        dispatch({ type: 'cancelled' });
+        return;
+      }
       dispatch({ type: 'computed', backend: raw.meta.backend });
-      await applySignals(raw);
+      if (!(await applySignals(raw, () => !ac.signal.aborted))) {
+        // Cancelled while the renderer took the new signals: they are in place, so record them as computed
+        // (Continue with this crop will not recompute), then go back to the crop as asked.
+        dispatch({ type: 'ready' });
+        dispatch({ type: 'changeCrop' });
+      }
     } catch (e) {
       if ((e as Error)?.name === 'Cancelled') dispatch({ type: 'cancelled' });
       else dispatch({ type: 'error', message: signalsMessage(e) });
@@ -292,6 +315,7 @@ export function PortraitApp({ deps }: { deps: AppDeps }) {
         getRenderer={getRenderer}
         bus={bus}
         problem={problem}
+        drawn={drawn}
         original={original}
         onChangeCrop={state.source ? () => dispatch({ type: 'changeCrop' }) : undefined}
         onNewPhoto={newPhoto}

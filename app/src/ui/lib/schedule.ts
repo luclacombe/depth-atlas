@@ -38,9 +38,9 @@ export function throttle(fn: () => void, ms: number): Throttled {
   };
 }
 
-/** 'rendered': the renderer holds a new look. 'failed': it could not draw the current look. 'commit': a slider
- * was released (or stepped by keyboard). */
-export type RenderEvent = 'rendered' | 'failed' | 'commit';
+/** 'rendered': the renderer holds a new look. 'failed': it could not draw the current look. 'cleared': new
+ * signals are coming (nothing to show yet). 'commit': a slider was released (or stepped by keyboard). */
+export type RenderEvent = 'rendered' | 'failed' | 'cleared' | 'commit';
 
 export interface RenderBus {
   on(listener: (e: RenderEvent) => void): () => void;

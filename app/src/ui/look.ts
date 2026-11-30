@@ -9,15 +9,19 @@ export const CUSTOM = 'custom';
 
 /**
  * The 3-4 most important params per effect (style, main colours, wavelength / count), shown first; every other
- * visible param goes under "Advanced". Ids hidden by `when` are skipped, so a list may name more than four when
- * some exclude each other (topo: two-tone vs ramp inks). An effect missing here shows its first four params.
+ * visible param goes under "Advanced". Ids hidden by `when` are skipped and the first four visible ones are used,
+ * so a list may name more than four (topo: two-tone vs ramp inks; moiré: depth cycles fills in when the inks are
+ * hidden). An effect missing here shows its first four params.
  */
 export const MAIN_PARAMS: Partial<Record<EffectId, string[]>> = {
   depth: ['style', 'palette', 'invert'],
-  moire: ['style', 'lambda', 'ink0', 'ink1'],
+  moire: ['style', 'lambda', 'ink0', 'ink1', 'Ks'],
   bands: ['n', 'k', 'c1', 'c2'],
   topo: ['inkMode', 'n', 'majorInk', 'minorInk', 'ink0', 'ink1'],
 };
+
+/** At most this many params come first; the rest of a MAIN_PARAMS list fills in when some are hidden. */
+const MAIN_MAX = 4;
 
 /** Units for slider readouts and aria-valuetext (M2: a candidate for a `unit` field on Param). */
 const UNITS: Partial<Record<EffectId, Record<string, { short: string; long: string }>>> = {
@@ -31,7 +35,10 @@ const UNITS: Partial<Record<EffectId, Record<string, { short: string; long: stri
 export function groupParams(info: EffectInfo, params: Params): { main: Param[]; advanced: Param[] } {
   const visible = info.params.filter((p) => isActive(p, params));
   const ids = MAIN_PARAMS[info.id] ?? info.params.slice(0, 4).map((p) => p.id);
-  const main = ids.map((id) => visible.find((p) => p.id === id)).filter((p): p is Param => !!p);
+  const main = ids
+    .map((id) => visible.find((p) => p.id === id))
+    .filter((p): p is Param => !!p)
+    .slice(0, MAIN_MAX);
   return { main, advanced: visible.filter((p) => !main.includes(p)) };
 }
 

@@ -24,13 +24,14 @@ export function lookFromHash(hash: string, effects: EffectInfo[]): SharedLook | 
 }
 
 /** Put the look in the address bar without a history entry (path and query, e.g. ?fixture=a, are kept).
- * Returns the full link to the look. */
-export function writeHash(effect: EffectId, params: Params): string {
+ * Returns the full link to the look, and whether the address bar now shows it. */
+export function writeHash(effect: EffectId, params: Params): { link: string; written: boolean } {
   const hash = encodeParams(effect, params);
+  let written = true;
   try {
     if (location.hash.slice(1) !== hash) history.replaceState(history.state, '', `#${hash}`);
   } catch {
-    // Safari rate-limits replaceState; the next change writes it again
+    written = false; // Safari rate-limits replaceState; the next change writes it again
   }
-  return `${location.origin}${location.pathname}${location.search}#${hash}`;
+  return { link: `${location.origin}${location.pathname}${location.search}#${hash}`, written };
 }

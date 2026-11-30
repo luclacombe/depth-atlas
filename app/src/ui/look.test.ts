@@ -52,7 +52,7 @@ describe('groupParams', () => {
     const radial = groupParams(moire, resolveParams(moire, 'radial'));
     expect([...radial.main, ...radial.advanced].map((p) => p.id)).not.toContain('angle');
     const rgb = groupParams(moire, resolveParams(moire, 'rgb'));
-    expect(rgb.main.map((p) => p.id)).toEqual(['style', 'lambda']);
+    expect(rgb.main.map((p) => p.id)).toEqual(['style', 'lambda', 'Ks']); // inks hidden: depth cycles fills in
   });
 
   it('topo: the main inks follow the ink mode', () => {
