@@ -1,6 +1,6 @@
 # Local version: design proposal
 
-Status: proposal, 2026-11-30. Not built. Written for the owner (decisions) and for the UX session (screens). Nothing in `app/src/` changes with this document.
+Status: proposal, 2026-11-30, with the owner's answers (section 11). Not built. Phase 1 (catalogue, store) is now a build spec in [engine.md](engine.md) section 7, which replaces sections 6 and 7 below where they differ; phase 2 (sections 8 and 9) is buildable as written here with the changes marked **M5**. Written for the owner (decisions) and for the UX session (screens).
 
 The owner's request: a simpler web version, plus a local version that is easy to install, with a model selector (examples of what each model does), download, delete, and later a CLI that AI agents (Claude, Codex) can drive.
 
@@ -9,7 +9,7 @@ The owner's request: a simpler web version, plus a local version that is easy to
 **No Docker, no desktop app. Build one web app with a model library, then ship the local version as one npm command that serves that same app and adds a CLI.**
 
 1. **Phase 1, model library in the web app.** The site gets a "Models" screen: a catalogue with size, licence and example renders per model, download with progress, delete, used space. Models live in the browser's Cache API, where transformers.js already puts them today. This works the same on the hosted site and on a local copy. Every model that runs in a browser (ONNX, WebGPU or WASM) is covered here, and the measurements below show that browsers hold 1.5 GB without trouble.
-2. **Phase 2, `npx portrait-lab`.** A small Node package that (a) serves the same built app on `127.0.0.1`, with model files kept as plain files on disk instead of in the browser, and (b) is also a CLI: `effects --json`, `models list | pull | rm`, `render photo.jpg --effect moire --preset sunset -o out.png`. The CLI renders by driving the real app in headless Chrome, so its PNG is the same image the web app exports.
+2. **Phase 2, `npx portrait-lab`.** A small Node package that (a) serves the same built app on `127.0.0.1`, with model files kept as plain files on disk instead of in the browser, and (b) is also a CLI: `looks --json`, `models list | pull | rm`, `render photo.jpg --look moire --preset sunset -o out.png`. The CLI renders by driving the real app in headless Chrome, so its PNG is the same image the web app exports.
 3. **Phase 3, only if the model spike picks a model worth it: a Python helper** for models a browser cannot run (PyTorch, for example Marigold normals). `serve` starts it on demand through `uv`, which installs PyTorch the first time. It runs natively on the host, so it gets the Mac's GPU (MPS) or an NVIDIA GPU (CUDA).
 
 Why, in plain terms:
@@ -119,6 +119,8 @@ Catalogue rule that follows: every entry carries its licence, and the tier is pa
 
 ## 6. Catalogue format
 
+**M5:** superseded by the simpler build version in [engine.md](engine.md) section 7.1 (one file per variant, one model per task, no `python` runtime or `commercialUse` flag yet). This section stays as the design reasoning and the phase 3 direction.
+
 One TypeScript file of data, `app/src/models/catalogue.ts` (pure data, like `effects/meta.ts`), shared by the web app, the local server and the CLI. Install state is never stored in it; it is computed by checking storage (section 7), so it cannot drift from what is really there.
 
 ```ts
@@ -189,6 +191,8 @@ Rules: `id` and `source.revision` never change for an entry (a new revision is a
 
 ## 7. States and flows (for the UX session)
 
+**M5:** the build version is [engine.md](engine.md) section 7.2: the app downloads models itself (ONNX Runtime directly, transformers.js removed) into its own cache `portrait-lab-models-v1`, migrates v0's `transformers-cache` once, and drops the `unavailable` and `deleting` states (no model needs them yet). The flows below still describe what the user sees.
+
 ### Model states (per model, on this device)
 
 | State | Meaning | Comes from |
@@ -230,7 +234,7 @@ export interface ModelStore {
 
 ## 8. Local package (phase 2)
 
-A new folder `local/` (Node, TypeScript strict), published to npm as `portrait-lab` (the name was free on 2026-11-30). It contains the app built with `VITE_LOCAL=1`, which sets transformers.js `env.remoteHost` to the local server's `/models/` and narrows the CSP `connect-src` to `'self'` (the browser never contacts Hugging Face; the server does, from the catalogue only).
+A new folder `local/` (Node, TypeScript strict), published to npm as `portrait-lab` (the name was free on 2026-11-30). It contains the app built with `VITE_LOCAL=1`, which uses the local `ModelStore` (`app/src/models/local-store.ts`: reads model files from the server's `/models/` and drives its download API; **M5**, replaces the transformers.js `env.remoteHost` setting) and narrows the CSP `connect-src` to `'self'` (the browser never contacts Hugging Face; the server does, from the catalogue only).
 
 `portrait-lab serve [--port 5390] [--open]`
 
@@ -253,22 +257,32 @@ The owner: "We could also ship locally both a UI and a CLI. CLI is more for peop
 ### Smallest useful command set
 
 ```text
-portrait-lab effects [--json]                       # effects, params (kind, range, step, options, default), presets
+portrait-lab looks [--json]                         # looks, families, params (kind, range, step, options, default, main), presets, fields
 portrait-lab models list [--json]                   # catalogue + state on this machine
-portrait-lab models pull <id> [--accept-licence <spdx>]
+portrait-lab models pull <id>
 portrait-lab models rm <id>
 portrait-lab render <image> -o <out.png>
-    [--effect moire] [--preset sunset] [--set key=value ...] [--params-json '{...}']
-    [--crop x,y,size] [--size 1024|512|460] [--depth-model <id>] [--mask-model <id>] [--json]
+    [--look moire] [--preset sunset] [--set key=value ...] [--params-json '{...}']
+    [--crop x,y,size] [--size 1024|512|460] [--subject person|scene|object] [--json]
 portrait-lab serve [--port 5390] [--open]           # the UI
 ```
+
+**M5** (owner answers and the engine spec): `effects` is now `looks` and `--effect` is `--look` (the app's term; v0 effect ids are look ids). `--subject` replaces `--depth-model` and `--mask-model`: phase 1 has one model per task, and the subject mode picks the mask model. A look or mode whose model is not installed exits 3 and names `models pull <id>`; `render` never downloads (an agent sees every download it causes). `render --json` prints:
+
+```json
+{ "schemaVersion": 1, "png": "/abs/path/out.png", "look": "moire", "preset": "sunset", "params": { "...": "every param, resolved" },
+  "subject": "person", "subjectFound": true, "size": 1024, "crop": [0, 0, 1024], "models": ["da-v2-small", "modnet"],
+  "backend": "webgpu", "ms": 4120 }
+```
+
+Depth and mask files stay in "Later" (owner: PNG path and resolved params are enough for now).
 
 `render` with no crop uses the app's default (top-centred square). `--preset` and `--set` combine like the app: defaults, then preset, then overrides (`resolveParams` in `app/src/core/params.ts`).
 
 ### How it shares code, and why a headless browser renders
 
-- `effects`, argument checking and `--help` text need no browser: the CLI imports `app/src/effects/meta.ts` and `app/src/core/params.ts` directly. Both are pure TypeScript with no DOM (checked: `meta.ts` imports only types; `params.ts` imports `color.ts` and types). New effects and params appear in the CLI with no CLI change.
-- `render` starts the local server on a random port, launches headless Chrome through `playwright-core`, opens a page route `?cli=1` (like the existing `?parity=1`) that exposes one function: image bytes, crop, effect, params, size in, PNG bytes out, using the real `SignalsApi` and `Renderer`. Output is then the same image the web app exports, by construction.
+- `looks`, argument checking and `--help` text need no browser: the CLI imports `app/src/effects/meta.ts` (the `LOOKS` index) and `app/src/core/params.ts` (`checkParams`, **M5**). **M5**: both are TypeScript using the app's `@/` path alias, so Node cannot import them as they are; the CLI bundle (esbuild, built when the package is built) inlines them. Both are pure TypeScript with no DOM (checked: `meta.ts` imports only types; `params.ts` imports `color.ts` and types). New effects and params appear in the CLI with no CLI change.
+- `render` starts the local server on a random port, launches headless Chrome through `playwright-core`, opens a page route `?cli=1` (like the existing `?parity=1`) that exposes one function: image bytes, crop, look, params, subject, size in, PNG bytes out, using the real engine (**M5**: `CreateEngine`, [engine.md](engine.md) section 5). Output is then the same image the web app exports, by construction.
 
 | Way to render from Node | Same output as the web app? | Verdict |
 |---|---|---|
@@ -283,9 +297,9 @@ Browser for the CLI: installed Chrome or Edge first (`channel: 'chrome'`, which 
 ### Agent friendly
 
 - `--json` on every command: stdout holds exactly one JSON document with a `schemaVersion`; progress and logs go to stderr (JSON lines with `--json`). Without `--json`, short human text.
-- Stable exit codes, documented in `--help`: 0 ok, 2 bad arguments (unknown effect, preset or param, value out of range: the message names the allowed range and the closest valid value), 3 model not installed, 4 download failed, 5 image not readable, 6 no browser found, 7 out of memory, 1 anything else.
+- Stable exit codes, documented in `--help`: 0 ok, 2 bad arguments (unknown look, preset or param, value out of range: the message names the allowed range and the closest valid value), 3 model not installed, 4 download failed, 5 image not readable, 6 no browser found, 7 out of memory, 1 anything else.
 - Strict parameters: the app clamps and drops silently (right for a URL), the CLI refuses with exit 2 instead, so an agent learns the real bounds. `render --json` echoes the resolved params it used.
-- No prompts, ever. Anything that would need consent is a flag (`--accept-licence CC-BY-NC-4.0`); without it, exit 2 with the reason.
+- No prompts, ever. Anything that would need consent is a flag; without it, exit 2 with the reason. (**M5**: no model needs one, since non-commercial models are not offered; an `--accept-licence <spdx>` flag on `models pull` comes back only if phase 3 adds one.)
 - `--help` per command is generated from `meta.ts` (each param with label, range, step, unit, options and default) so it is always current. A short "Using it from an agent" section in the README with three example calls.
 
 ### Packaging
@@ -304,16 +318,37 @@ Browser for the CLI: installed Chrome or Edge first (`channel: 'chrome'`, which 
 | Phase | Ships | Depends on | Size |
 |---|---|---|---|
 | 1 | `catalogue.ts` (default models + the spike's `web-optional` picks), `ModelStore` on the Cache API, the library screen (UX session), model choice per task in the signals worker (repo, revision, dtype read from the catalogue instead of `MODELS`), example renders made by a `tools/` script, `licences.txt` from the catalogue. Tests: store unit tests with a fake cache, e2e with Hugging Face stubbed (pattern of `tests/prod/`) | M4 model spike; UX session | about a week |
-| 2 | `local/`: `serve` (local build, disk store, API, security rules), CLI `effects`, `models`, `render`; npm publish; CI smoke test on Linux (SwiftShader + WASM, Hugging Face stubbed) | phase 1 (catalogue, store interface) | about a week |
+| 2 | `local/`: `serve` (local build, disk store, API, security rules), CLI `looks`, `models`, `render`; npm publish; CI smoke test on Linux (SwiftShader + WASM, Hugging Face stubbed) | phase 1 (catalogue, store interface) | about a week |
 | 3 | Python helper (one PEP 723 script run by `uv run`, so `uv` installs pinned PyTorch on first use), `python` runtime entries, opt-in licence flow for non-commercial models | the spike recommending at least one local-only model whose renders justify it | a few days per model |
 | later | warm CLI session, batch presets, MCP, Docker image only if someone needs a headless Linux server with an NVIDIA GPU | demand | |
 
-## 11. Open questions for the owner
+## 11. Owner answers (2026-11-30)
 
-1. **Node for the local version**: is "needs Node 22+ and Chrome or Edge" acceptable for the people you have in mind? (The alternative, a Python-first launcher, needs Python and PyTorch for everyone.)
-2. **Non-commercial models** (DA-V2 Base/Large): offer them in the local version at all, behind the opt-in, or leave them out entirely?
-3. **Optional bigger browser models on the hosted site** (tier `web-optional`): yes, or keep the hosted site to the defaults only and put every extra model in the local version?
-4. **Package name**: `portrait-lab` on npm (free today) or scoped `@luclacombe/portrait-lab`?
-5. **Where model files live** in the local version: `~/.portrait-lab/models` (easy to find and delete by hand) or the OS cache folder (cleaned by OS tools)?
-6. **Platforms to test**: the owner has a Mac; is Windows and Linux "should work, untested" acceptable for the first local release, with a Linux CI smoke test only?
-7. **What agents should get back** from `render --json`: just the PNG path and resolved params, or also the depth and mask files (phase "later" above)?
+| Question | Answer | Where it lands |
+|---|---|---|
+| Node for the local version | Node 22+ and Chrome or Edge: accepted | section 8, `engines` in `local/package.json` |
+| Non-commercial models | not offered (no NC models anywhere) | catalogue has no `commercialUse` flag yet; adding one later is additive |
+| Optional bigger models on the hosted site | yes: Object (BiRefNet_lite) and DINOv2-small as `web-optional` | [engine.md](engine.md) section 7.3 |
+| Package name | `portrait-lab` on npm | section 9, Packaging |
+| Where model files live | `~/.portrait-lab/models` (`PORTRAIT_LAB_HOME` overrides) | section 8 |
+| Platforms | Mac tested; Windows and Linux "should work, untested", Linux CI smoke test | section 9; [engine.md](engine.md) section 11, unit P2 |
+| What `render --json` returns | the PNG path and the resolved params | section 9 |
+
+## 12. Acceptance (phase 2, units P1 and P2)
+
+P1: server, store, CLI basics ([engine.md](engine.md) section 11).
+
+- [ ] `npx portrait-lab --help` and every command's `--help` list the looks, params (range, step, unit, options, default) and presets from `LOOKS`, with no hand-written look text.
+- [ ] `looks --json` prints one JSON document (`schemaVersion` 1) with every look, family, param and preset; a test compares it with `LOOKS`.
+- [ ] `models list --json` shows each catalogue model with size, licence, tier and its state on disk; `models pull <id>` downloads to `~/.portrait-lab/models/<id>/<revision>/<path>` via `.part`, checks sha256, resumes after a kill (range request, tested with a stub server that drops the connection); `models rm <id>` deletes the folder; `PORTRAIT_LAB_HOME` moves everything.
+- [ ] `serve` starts on `127.0.0.1` only and serves the `VITE_LOCAL` build; the app shows the local store's states and downloads through the server API.
+- [ ] Security tests (each a unit or HTTP test): a wrong `Host` header gets 403; no response carries CORS headers; a state-changing call without the right `Origin` or token gets 403; a request naming a path or URL instead of a model id gets 400; a path that resolves outside `dist/` or the models folder gets 404; downloads go only to the catalogue's Hugging Face URLs (stubbed fetch records them).
+- [ ] Exit codes 0, 2, 3, 4, 5 and 1 each have a test; `--json` keeps stdout to one document and logs to stderr.
+
+P2: render and publish.
+
+- [ ] `render photo.jpg -o out.png --look moire --preset sunset --json` on the owner's Mac with Chrome and real models (by hand): the PNG matches an export of the same photo, crop and params from the web app (identical, or within the parity thresholds if headless Chrome picks a different GPU path), and the JSON has the fields of section 9.
+- [ ] `--set` and `--params-json` out of range or off the step grid exit 2 with the allowed range and the nearest valid value (from `checkParams`); a look or mode whose model is missing exits 3 and names `models pull <id>`; no Chrome or Edge exits 6 with the install hint.
+- [ ] CI smoke on Linux (no GPU, no models; `tests/cli/`): the CLI drives `?cli=1&fixture=a` through `serve`, renders three looks from the fixture signals (`engine/fixture-signals.ts`) on SwiftShader, checks the PNGs are 1024 x 1024 and differ from each other, and checks the `--json` output against its schema.
+- [ ] The publish workflow runs `npm publish --dry-run` with provenance on a tag; the package contains only `dist/`, the CLI bundle, `README`, `LICENSE` and the licence notices.
+- [ ] README "Using it from an agent": three example calls with their JSON output.
