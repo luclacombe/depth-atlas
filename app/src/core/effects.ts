@@ -36,6 +36,10 @@ interface ParamBase {
   // M3: a list, shown/used only when every condition holds (e.g. style is classic or radial, and ink is ramp).
   // Always an array (never a single condition) so code reading it has one shape to handle.
   when?: Condition[];
+  /** M8: one sentence the UI shows as a tooltip. */
+  hint?: string;
+  /** M8: the maths symbol shown next to the label, e.g. 'λ' or 'K_s' (`_x` is a subscript). */
+  symbol?: string;
 }
 
 export type Param = ParamBase &
@@ -64,6 +68,8 @@ export interface LookInfo {
   main: string[];
   params: Param[]; // Param.default = the default look (the only source of defaults)
   presets: Preset[]; // >= 2; presets[0] is the default look, with params {}
+  /** M8: one or two display lines of the look's maths (Unicode, `_x` is a subscript). Display text, not code. */
+  formula?: string[];
 }
 
 /** @deprecated M5 transition only, removed in M8 when the UI moves to the engine. */

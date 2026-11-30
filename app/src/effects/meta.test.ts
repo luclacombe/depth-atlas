@@ -176,6 +176,16 @@ for (const info of LOOKS) {
       for (const g of info.fields) expect(GROUPS).toContain(g);
       expect(new Set(info.fields).size).toBe(info.fields.length);
     });
+
+    it('display text, where given, is non-empty: formula has one or two lines', () => {
+      if (info.formula) {
+        expect(info.formula.length).toBeGreaterThanOrEqual(1);
+        expect(info.formula.length).toBeLessThanOrEqual(2);
+        for (const line of info.formula) expect(line.trim()).not.toBe('');
+      }
+      for (const p of info.params)
+        for (const text of [p.hint, p.symbol]) if (text !== undefined) expect(text.trim(), p.id).not.toBe('');
+    });
   });
 }
 

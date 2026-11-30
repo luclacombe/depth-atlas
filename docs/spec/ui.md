@@ -117,7 +117,7 @@ As v0's Shuffle, made reproducible: from a seed (a 4-digit integer, shown), a se
 
 ### 3.4 URL hash
 
-v0's `e=<look>&p=<base64url>` plus `&s=scene|object`, as engine.md 6.4. Compose adds `e2`, `p2`, `mix` (reserved by engine.md 6.5) and `mm=chroma|multiply|over`, `mw=all|subject|background` (defaults chroma, subject; omitted when default). The address bar follows the editor via `history.replaceState`, debounced 400 ms (kept from v0). Old links decode unchanged.
+v0's `e=<look>&p=<base64url>` plus `&s=scene|object`, as engine.md 6.4. Compose adds `e2`, `p2`, `mix` and `mm=chroma|multiply|over`, `mw=all|subject|background` (defaults chroma, subject; omitted when default). `pr` and `pr2` carry the preset ids (omitted for the first preset), so a link restores the preset chip and its "edited" mark (engine.md 6.5, the recipe codec). The address bar follows the editor via `history.replaceState`, debounced 400 ms (kept from v0). Old links decode unchanged.
 
 ## 4. Look and feel
 
@@ -151,7 +151,7 @@ v0's `e=<look>&p=<base64url>` plus `&s=scene|object`, as engine.md 6.4. Compose 
 
 ## Decisions the engine depends on
 
-Answers to [engine.md "Waits on UX"](engine.md#waits-on-ux), then what the UI needs that the engine spec does not have yet (D1 to D5). The engine session decides how; these are requests.
+Answers to the engine's open questions (now [engine.md "UX decisions"](engine.md#ux-decisions)), then what the UI needs that the engine spec does not have yet (D1 to D5). The engine session decides how; these are requests.
 
 1. **Look picker.** As the default: families, then looks, then preset chips (in the inspector, not the picker). Static thumbnails from fixture b, 256 px, `app/public/looks/<look>.webp`. The home page uses the same thumbnails and a larger render (768 px) per look for the hero, from the same script.
 2. **Controls budget.** `MAIN_MAX = 3` (v0 had 4). The v0 looks' `main` lists stay as they are; the UI shows their first 3 visible params. At least 2 presets per look, as the default.
