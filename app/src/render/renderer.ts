@@ -10,7 +10,7 @@ import {
   type Params,
   type Renderer,
 } from '@/core/renderer';
-import { fragmentSource, programFor, type UniformValue } from '@/effects/programs';
+import { fragmentSource, shaderInputs, type UniformValue } from '@/effects/programs';
 import blitFrag from './shaders/blit.frag.glsl?raw';
 import fullscreenVert from './shaders/fullscreen.vert.glsl?raw';
 import type { DeriveRequest, DeriveResponse } from './derive.worker';
@@ -236,16 +236,16 @@ class GLRenderer implements Renderer {
   }
 
   render(effect: EffectId, params: Params): void {
-    const eff = programFor(effect); // throws EffectNotImplemented before touching state
-    const variant = eff.variant(params);
-    const uniforms = eff.uniforms(params);
+    // throws EffectNotImplemented (or a bad-param error) before touching state
+    const { variant, uniforms } = shaderInputs(effect, params);
     this.last = { effect, params: { ...params } };
     // The cached pixels belong to the previous look: drop them now, so an export while the context is lost
     // (render below returns early) fails instead of returning the old look.
     this.rendered = false;
     this.pixels = undefined;
-    if (this.lost || this.disposed || !this.packed) return;
     const gl = this.gl;
+    // isContextLost: the context can be gone before the webglcontextlost event has run
+    if (this.lost || this.disposed || !this.packed || gl.isContextLost()) return;
 
     let prog = this.programs.get(variant.key);
     if (!prog) {
@@ -288,7 +288,8 @@ class GLRenderer implements Renderer {
     if (l === null) return; // optimised out
     if (typeof v === 'boolean') gl.uniform1i(l, v ? 1 : 0);
     else if (typeof v === 'number') gl.uniform1f(l, v);
-    else gl.uniform3f(l, v[0], v[1], v[2]);
+    else if (Array.isArray(v)) gl.uniform3f(l, v[0], v[1], v[2]);
+    else gl.uniform1i(l, v.int);
   }
 
   /** RGBA8 of the last render, rows top-down (image order). */

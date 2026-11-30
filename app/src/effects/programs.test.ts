@@ -1,0 +1,112 @@
+import { describe, expect, it } from 'vitest';
+import type { Param, ParamValue } from '@/core/effects';
+import { isActive, resolveParams } from '@/core/params';
+import type { Params } from '@/core/renderer';
+import commonSrc from './shaders/common.glsl?raw';
+import { EFFECTS } from './meta';
+import { cosSin, EffectNotImplemented, fragmentSource, isImplemented, shaderInputs } from './programs';
+
+/** A valid value for the param that differs from `v`. */
+function other(p: Param, v: ParamValue): ParamValue {
+  switch (p.kind) {
+    case 'number':
+      return v === p.min ? p.max : p.min;
+    case 'color':
+      return v === '#123456' ? '#654321' : '#123456';
+    case 'select':
+      return p.options.find((o) => o.value !== v)!.value;
+    case 'boolean':
+      return !v;
+  }
+}
+
+const inputs = (effect: (typeof EFFECTS)[number], params: Params) =>
+  JSON.stringify(shaderInputs(effect.id, params));
+
+describe('shader inputs', () => {
+  for (const info of EFFECTS)
+    for (const preset of info.presets) {
+      const params = resolveParams(info, preset.id);
+      it(`${info.id}/${preset.id}: params that do not apply (when) never change the shader inputs`, () => {
+        const base = inputs(info, params);
+        for (const p of info.params.filter((q) => !isActive(q, params)))
+          expect(inputs(info, { ...params, [p.id]: other(p, params[p.id]) }), p.id).toBe(base);
+      });
+      it(`${info.id}/${preset.id}: every param that applies is wired to the shader`, () => {
+        const base = inputs(info, params);
+        for (const p of info.params.filter((q) => isActive(q, params)))
+          expect(inputs(info, { ...params, [p.id]: other(p, params[p.id]) }), p.id).not.toBe(base);
+      });
+    }
+
+  it('every uniform a program sets is declared in its GLSL, and every declared one is set', () => {
+    // `uniform [precision] type name;` at the start of a line
+    const declared = (src: string) => [...src.matchAll(/^uniform\s[^;]*?(\w+)\s*;/gm)].map((m) => m[1]);
+    const fields = ['uT0', 'uT1', 'uT2'];
+    expect(declared(commonSrc)).toEqual(fields);
+    for (const info of EFFECTS)
+      for (const preset of info.presets) {
+        const { variant, uniforms } = shaderInputs(info.id, resolveParams(info, preset.id));
+        expect(Object.keys(uniforms).sort(), `${info.id}/${preset.id}`).toEqual(
+          declared(variant.fragment).sort(),
+        );
+      }
+  });
+
+  it('one program per (effect, style): exactly one style define is 1', () => {
+    for (const info of EFFECTS)
+      for (const preset of info.presets) {
+        const { variant } = shaderInputs(info.id, resolveParams(info, preset.id));
+        const on = Object.entries(variant.defines).filter(([, v]) => v === 1);
+        expect(on.length, `${info.id}/${preset.id}`).toBeLessThanOrEqual(1);
+        const src = fragmentSource(variant, 1024);
+        expect(src.startsWith('#version 300 es\n')).toBe(true);
+        expect(src).toContain('#define N 1024');
+      }
+    const moire = EFFECTS.find((e) => e.id === 'moire')!;
+    const dots = shaderInputs('moire', resolveParams(moire, 'dots')).variant;
+    expect(dots.key).toBe('moire:dots');
+    expect(dots.defines).toEqual({
+      STYLE_CLASSIC: 0,
+      STYLE_RADIAL: 0,
+      STYLE_RGB: 0,
+      STYLE_DOTS: 1,
+      STYLE_WOVEN: 0,
+    });
+    const topo = EFFECTS.find((e) => e.id === 'topo')!;
+    expect(shaderInputs('topo', resolveParams(topo, 'mono')).variant.defines).toEqual({
+      INK_TWO_TONE: 1,
+      INK_RAMP: 0,
+    });
+  });
+
+  it('unknown styles and colour counts are not implemented', () => {
+    const moire = EFFECTS.find((e) => e.id === 'moire')!;
+    const bands = EFFECTS.find((e) => e.id === 'bands')!;
+    const bad = { ...resolveParams(moire), style: 'fringes' };
+    expect(() => shaderInputs('moire', bad)).toThrow(EffectNotImplemented);
+    expect(isImplemented('moire', bad)).toBe(false);
+    expect(isImplemented('bands', { ...resolveParams(bands), k: '5' })).toBe(false);
+    for (const info of EFFECTS)
+      for (const preset of info.presets)
+        expect(isImplemented(info.id, resolveParams(info, preset.id))).toBe(true);
+  });
+
+  it('missing params fall back to their defaults', () => {
+    const moire = EFFECTS.find((e) => e.id === 'moire')!;
+    expect(JSON.stringify(shaderInputs('moire', {}))).toBe(
+      JSON.stringify(shaderInputs('moire', resolveParams(moire))),
+    );
+  });
+
+  it('grating angles are exact on the axes (cos 90 = 0, as appref.render.cos_sin)', () => {
+    expect(cosSin(0)).toEqual([1, 0]);
+    expect(cosSin(90)).toEqual([0, 1]);
+    expect(cosSin(-90)).toEqual([0, -1]);
+    expect(Object.is(cosSin(90)[0], 0)).toBe(true); // +0, not -0
+    expect(cosSin(30)).toEqual([Math.cos(Math.PI / 6), Math.sin(Math.PI / 6)]);
+    const moire = EFFECTS.find((e) => e.id === 'moire')!;
+    const u = shaderInputs('moire', { ...resolveParams(moire), angle: 90 }).uniforms;
+    expect([u.uCosA, u.uSinA]).toEqual([0, 1]);
+  });
+});
