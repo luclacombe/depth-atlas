@@ -3,6 +3,7 @@
 // the Python reference and HF's Python processors use. Not bit-exact: Pillow uses 22-bit fixed-point weights, so
 // about 1 in 10^4 bicubic outputs differs by one 8-bit level (bilinear matches exactly).
 import { percentileSorted } from '@/core/numeric';
+import type { Features } from '@/core/signals-api';
 
 export type Rgb = { data: Uint8ClampedArray; width: number; height: number }; // packed RGB, 3 bytes/pixel
 
@@ -163,20 +164,43 @@ export function bilinear(
   return out;
 }
 
-/** (d - p1) / (p99.5 - p1) over the whole crop, clamped to 0..1 (signals.md §1.3). A flat map gives 0. */
-export function normaliseDepth(d: Float32Array): { out: Float32Array; p1: number; p995: number } {
-  const s = Float32Array.from(d).sort();
-  const p1 = percentileSorted(s, 1, true);
-  const p995 = percentileSorted(s, 99.5, true);
-  const span = p995 - p1;
-  const out = new Float32Array(d.length);
+/** (v - pLo) / (pHi - pLo) with numpy's percentiles over the whole crop, clamped to 0..1. A flat map gives 0. */
+function stretch(v: Float32Array, qLo: number, qHi: number): { out: Float32Array; lo: number; hi: number } {
+  const s = Float32Array.from(v).sort();
+  const lo = percentileSorted(s, qLo, true);
+  const hi = percentileSorted(s, qHi, true);
+  const span = hi - lo;
+  const out = new Float32Array(v.length);
   if (span > 0) {
-    for (let i = 0; i < d.length; i++) {
-      const v = (d[i] - p1) / span;
-      out[i] = v < 0 ? 0 : v > 1 ? 1 : v;
+    for (let i = 0; i < v.length; i++) {
+      const x = (v[i] - lo) / span;
+      out[i] = x < 0 ? 0 : x > 1 ? 1 : x;
     }
   }
-  return { out, p1, p995 };
+  return { out, lo, hi };
+}
+
+/** Depth: p1..p99.5 (signals.md §1.3). */
+export function normaliseDepth(d: Float32Array): { out: Float32Array; p1: number; p995: number } {
+  const { out, lo, hi } = stretch(d, 1, 99.5);
+  return { out, p1: lo, p995: hi };
+}
+
+/** TEED edges: p50..p99.5, because this export's output floor is about 0.44, not 0 (engine.md §3.1). */
+export function stretchEdges(e: Float32Array): Float32Array {
+  return stretch(e, 50, 99.5).out;
+}
+
+/** In place: the logistic sigmoid (both BiRefNet exports output logits). */
+export function sigmoid(v: Float32Array): Float32Array {
+  for (let i = 0; i < v.length; i++) v[i] = 1 / (1 + Math.exp(-v[i]));
+  return v;
+}
+
+/** In place: clamp to 0..1. */
+export function clamp01(v: Float32Array): Float32Array {
+  for (let i = 0; i < v.length; i++) v[i] = v[i] < 0 ? 0 : v[i] > 1 ? 1 : v[i];
+  return v;
 }
 
 /** Depth Anything V2 input: the 1024 crop resized to 518 (Pillow bicubic), ImageNet mean/std, NCHW. */
@@ -198,6 +222,33 @@ export function preprocessMask(
   const nh = Math.max(multiple, Math.round((h * sc) / multiple) * multiple);
   const nw = Math.max(multiple, Math.round((w * sc) / multiple) * multiple);
   return { data: toNchw(resizeRgb(crop, nw, nh, 'bilinear'), HALF, HALF), dims: [1, 3, nh, nw] };
+}
+
+/** BiRefNet input: the square crop resized to `size` (Pillow bilinear; the 1024 export takes the 1024 crop as is),
+ * ImageNet mean/std, NCHW. */
+export function preprocessObject(crop: Rgb, size: number): { data: Float32Array; dims: number[] } {
+  const img = crop.width === size && crop.height === size ? crop : resizeRgb(crop, size, size, 'bilinear');
+  return { data: toNchw(img, IMAGENET_MEAN, IMAGENET_STD), dims: [1, 3, size, size] };
+}
+
+const TEED_BGR_MEAN = [104.007, 116.669, 122.679] as const;
+
+/** TEED input: the crop as is, BGR, 0..255 minus the BGR mean, NCHW. */
+export function preprocessEdges(crop: Rgb): { data: Float32Array; dims: number[] } {
+  const n = crop.width * crop.height;
+  const out = new Float32Array(3 * n);
+  for (let i = 0; i < n; i++)
+    for (let c = 0; c < 3; c++) out[c * n + i] = crop.data[i * 3 + 2 - c] - TEED_BGR_MEAN[c];
+  return { data: out, dims: [1, 3, crop.height, crop.width] };
+}
+
+/** DINOv2 last_hidden_state [1, 1 + g * g, C] -> g x g x C patch features, the CLS token (row 0) dropped. */
+export function toFeatures(hidden: Float32Array, dims: readonly number[]): Features {
+  const c = dims[dims.length - 1];
+  const tokens = dims[dims.length - 2] - 1;
+  const grid = Math.round(Math.sqrt(tokens));
+  if (grid * grid !== tokens) throw new Error(`features: ${tokens} patches is not a square grid`);
+  return { grid, dims: c, data: hidden.slice(c, c * (1 + tokens)) };
 }
 
 export function toU16(v: Float32Array): Uint16Array {

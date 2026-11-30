@@ -4,24 +4,21 @@ import { allowedUrl, installFetchAllowlist } from './allowlist';
 const ORIGIN = 'https://example.github.io';
 
 describe('allowedUrl', () => {
-  it('allows the app origin, Hugging Face and its CDN, blob: and data:', () => {
+  it("allows the app's origin (and its own blob: URLs)", () => {
     for (const u of [
       `${ORIGIN}/depth-atlas/assets/x.wasm`,
       '/depth-atlas/assets/x.wasm',
-      'https://huggingface.co/onnx-community/depth-anything-v2-small/resolve/abc/config.json',
-      'https://us.aws.cdn.hf.co/xet/abc',
-      'https://cas-bridge.xethub.hf.co/x',
       'blob:https://example.github.io/1234',
-      'data:application/octet-stream;base64,AA==',
     ])
       expect(allowedUrl(u, ORIGIN), u).toBe(true);
   });
-  it('blocks everything else, including look-alikes and plain http', () => {
+  it('blocks everything else: Hugging Face (models come from the page since M5), CDNs, look-alikes', () => {
     for (const u of [
+      'https://huggingface.co/onnx-community/depth-anything-v2-small/resolve/abc/onnx/model.onnx',
+      'https://us.aws.cdn.hf.co/xet/abc',
       'https://cdn.jsdelivr.net/npm/onnxruntime-web/dist/ort.wasm',
-      'https://huggingface.co.evil.example/x',
-      'https://evilhf.co/x',
-      'http://huggingface.co/x',
+      'data:application/octet-stream;base64,AA==',
+      'http://example.github.io/x',
       'https://example.github.io.evil.example/x',
       'https://other.github.io/depth-atlas/x',
     ])
@@ -34,8 +31,8 @@ describe('installFetchAllowlist', () => {
     const real = vi.fn(async () => new Response('ok'));
     const scope = { fetch: real as unknown as typeof fetch, location: { origin: ORIGIN } };
     installFetchAllowlist(scope);
-    await expect(scope.fetch('https://huggingface.co/x')).resolves.toBeInstanceOf(Response);
-    await expect(scope.fetch(new Request('https://cdn.jsdelivr.net/x'))).rejects.toThrow(/allowlist/);
+    await expect(scope.fetch(`${ORIGIN}/assets/ort.wasm`)).resolves.toBeInstanceOf(Response);
+    await expect(scope.fetch(new Request('https://huggingface.co/x'))).rejects.toThrow(/allowlist/);
     expect(real).toHaveBeenCalledTimes(1);
   });
 });

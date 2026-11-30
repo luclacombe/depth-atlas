@@ -1,40 +1,67 @@
-// SignalsApi facade (docs/spec/signals.md). The main thread only decodes and talks to the worker.
-import type { CropBox, RawSignals } from '@/core/signals';
+// SignalsApi facade (docs/spec/signals.md; M5: docs/spec/engine.md §3). The main thread decodes and crops, reads
+// model bytes from the ModelStore (downloading a web-default model first) and hands them to two workers:
+// - the main worker runs depth, MODNet, TEED and DINOv2. On any WebGPU failure it is replaced by a WASM worker for
+//   the rest of the session, which reloads only the sessions it needs (as v0);
+// - the object worker runs BiRefNet alone: the largest model, and ONNX Runtime keeps a worker's memory at its
+//   high-water mark, so terminating the worker when the user leaves object mode is the only way to give it back. Its
+//   WebGPU failure moves only itself to WASM (the 512 export), never depth and MODNet.
+import type { ModelStore, VariantRef } from '@/core/models';
+import { REF_SIZE, type CropBox, type RawSignals } from '@/core/signals';
 import {
   Cancelled,
   ModelLoadFailed,
+  ModelNotInstalled,
   OutOfMemory,
   UnsupportedFormat,
   type Progress,
   type SignalsApi,
+  type Task,
+  type TaskOutputs,
 } from '@/core/signals-api';
-import {
-  BROADCAST,
-  type Backend,
-  type FailMode,
-  type FromWorker,
-  type Timings,
-  type ToWorker,
-} from './protocol';
+import { defaultStore } from '@/models';
+import { modelFor, pickVariant, type ModelEntry, type ModelVariant } from '@/models/catalogue';
+import type { Backend, ErrorName, FailMode, FromWorker, RunTiming, ToWorker } from './protocol';
+import { TASKS } from './tasks';
 
-export { MODELS, TRANSFORMERS_VERSION, dtypesFor } from './models';
-export type { Backend, FailMode, Timings } from './protocol';
+export type { Backend, FailMode } from './protocol';
 
 export const MAX_DECODE_SIDE = 2048;
 
+/** What the facade needs of a Worker; tests pass a fake. */
+export interface WorkerPort {
+  postMessage(m: ToWorker, transfer: Transferable[]): void;
+  terminate(): void;
+  onmessage: ((e: MessageEvent<FromWorker>) => void) | null;
+  onerror: ((e: ErrorEvent) => void) | null;
+}
+
 export interface SignalsOptions {
+  /** Where model files come from; the browser store by default. */
+  store?: ModelStore;
   /** Skip WebGPU detection (tests, dev page). */
   backend?: Backend;
-  /** Debug: make the WebGPU worker fail on purpose to exercise the WASM fallback. */
+  /** Debug: make a WebGPU worker fail on purpose to exercise a fallback. */
   failWebGPU?: FailMode;
+  /** Tests: start a fake worker instead of signals/worker.ts. */
+  spawn?: (name: string) => WorkerPort;
+}
+
+/** One task's last run, for the dev page. */
+export interface TaskTiming extends RunTiming {
+  model: string; // repo@revision:dtype of the variant that ran
+  backend: Backend;
+  downloadMs?: number; // when this run waited for a download
+  loadMs?: number; // when this run created the session
 }
 
 export interface SignalsController extends SignalsApi {
-  /** Backend the next compute() will start on ('webgpu' until a WebGPU failure, then 'wasm'). */
+  /** Backend of the main worker ('webgpu' until a WebGPU failure, then 'wasm'). */
   backend(): Promise<Backend>;
-  /** Detailed timings of the last successful compute() (dev page). */
-  lastTimings(): Timings | undefined;
-  /** Every backend switch so far, e.g. ['webgpu failed: ...'] (dev page). */
+  /** The model variant run(task) would use now: what to download for a web-optional model. */
+  variant(task: Task): Promise<VariantRef>;
+  /** The last run of each task (dev page). */
+  timings(): Partial<Record<Task, TaskTiming>>;
+  /** Every backend switch so far, e.g. ['main: webgpu failed: ...'] (dev page). */
   fallbacks(): string[];
   dispose(): void;
 }
@@ -95,193 +122,370 @@ export function defaultCrop(width: number, height: number): CropBox {
   return { x: Math.floor((width - size) / 2), y: 0, size };
 }
 
-async function detectBackend(): Promise<Backend> {
-  try {
-    const adapter = await navigator.gpu?.requestAdapter();
-    return adapter ? 'webgpu' : 'wasm';
-  } catch {
-    return 'wasm';
+/** The user's square resized to REF_SIZE, RGBA8 (high-quality smoothing, as v0 did in the worker). */
+async function cropImage(bitmap: ImageBitmap, crop: CropBox): Promise<Uint8ClampedArray> {
+  const c = new OffscreenCanvas(REF_SIZE, REF_SIZE);
+  const ctx = c.getContext('2d', { willReadFrequently: true });
+  if (!ctx) throw new Error('2d canvas unavailable');
+  ctx.imageSmoothingEnabled = true;
+  ctx.imageSmoothingQuality = 'high';
+  ctx.drawImage(bitmap, crop.x, crop.y, crop.size, crop.size, 0, 0, REF_SIZE, REF_SIZE);
+  return ctx.getImageData(0, 0, REF_SIZE, REF_SIZE).data;
+}
+
+/** A failure inside a worker (session, inference, crash), as opposed to the store's download errors. 'Replaced':
+ * the worker was swapped for another while this request waited, so the caller retries on the new one. */
+class WorkerFailure extends Error {
+  constructor(
+    readonly kind: ErrorName | 'Crashed' | 'Replaced',
+    message: string,
+  ) {
+    super(message);
   }
 }
 
-interface Pending {
-  resolve: (r: { raw: RawSignals; timings: Timings }) => void;
-  reject: (e: { name: string; message: string }) => void;
-  onProgress: (p: Progress) => void;
+/** The error the caller sees for a worker failure (the v0 types). */
+function typed(e: WorkerFailure): Error {
+  if (e.kind === 'OutOfMemory') return new OutOfMemory(e.message, { cause: e });
+  if (e.kind === 'InferenceFailed')
+    return new ModelLoadFailed(`Processing failed: ${e.message}`, { cause: e });
+  return new ModelLoadFailed(e.message, { cause: e });
 }
 
-/** One module worker bound to one backend. */
+/** The caller's promise: settles with `p`, or rejects with Cancelled when `signal` aborts first. `p` goes on. */
+function detach<T>(p: Promise<T>, signal?: AbortSignal): Promise<T> {
+  if (!signal) return p;
+  return new Promise<T>((resolve, reject) => {
+    const onAbort = () => reject(new Cancelled());
+    if (signal.aborted) return onAbort();
+    signal.addEventListener('abort', onAbort, { once: true });
+    p.then(resolve, reject).finally(() => signal.removeEventListener('abort', onAbort));
+  });
+}
+
+/** A message to the worker before `request` numbers it (distributes over the union). */
+type WithoutId<M> = M extends { id: number } ? Omit<M, 'id'> : never;
+type Request = WithoutId<ToWorker>;
+
+/** One worker on one backend, and the sessions it holds. Jobs run one at a time (`exclusive`), so the set of loaded
+ * sessions seen here is always the worker's own. */
 class SignalsWorker {
-  private worker: Worker;
-  private pending = new Map<number, Pending>();
+  readonly loaded = new Set<Task>();
+  private pending = new Map<number, { resolve: (m: FromWorker) => void; reject: (e: Error) => void }>();
   private seq = 0;
-  dead = false;
+  private queue: Promise<unknown> = Promise.resolve();
+  private stopped?: Error;
 
   constructor(
     readonly backend: Backend,
-    failWebGPU?: FailMode,
+    private port: WorkerPort,
+    fail?: 'load' | 'infer',
   ) {
-    this.worker = new Worker(new URL('./worker.ts', import.meta.url), {
-      type: 'module',
-      name: `signals-${backend}`,
-    });
-    this.worker.onmessage = (e: MessageEvent<FromWorker>) => this.onMessage(e.data);
-    this.worker.onerror = (e) => {
-      e.preventDefault();
-      this.failAll({ name: 'ModelLoadFailed', message: e.message || 'signals worker crashed' });
-    };
-    this.send({ type: 'init', config: { backend, failWebGPU } });
-  }
-
-  private send(m: ToWorker, transfer: Transferable[] = []) {
-    this.worker.postMessage(m, transfer);
-  }
-
-  private onMessage(m: FromWorker) {
-    if (m.type === 'progress' && m.id === BROADCAST) {
-      // model downloads are shared by every compute waiting on them
-      for (const p of this.pending.values()) p.onProgress(m.progress);
-      return;
-    }
-    const p = this.pending.get(m.id);
-    if (!p) return;
-    if (m.type === 'progress') p.onProgress(m.progress);
-    else {
+    port.onmessage = ({ data: m }) => {
+      const p = this.pending.get(m.id);
+      if (!p) return;
       this.pending.delete(m.id);
-      if (m.type === 'result') p.resolve({ raw: m.raw, timings: m.timings });
-      else p.reject({ name: m.name, message: m.message });
-    }
+      if (m.type === 'error') p.reject(new WorkerFailure(m.name, m.message));
+      else p.resolve(m);
+    };
+    port.onerror = (e) => {
+      e.preventDefault();
+      this.stop(new WorkerFailure('Crashed', e.message || 'signals worker crashed'));
+    };
+    port.postMessage({ type: 'init', backend, fail }, []);
   }
 
-  private failAll(err: { name: string; message: string }) {
-    this.dead = true;
-    for (const p of this.pending.values()) p.reject(err);
-    this.pending.clear();
+  get dead() {
+    return !!this.stopped;
   }
 
-  run(bitmap: ImageBitmap, crop: CropBox, onProgress: (p: Progress) => void, signal?: AbortSignal) {
+  private request(m: Request, transfer: Transferable[] = []): Promise<FromWorker> {
+    if (this.stopped) return Promise.reject(this.stopped);
     const id = ++this.seq;
-    return new Promise<{ raw: RawSignals; timings: Timings }>((resolve, reject) => {
-      if (signal?.aborted) return reject({ name: 'Cancelled', message: 'Cancelled' });
-      this.pending.set(id, { resolve, reject, onProgress });
-      // The bitmap is structured-cloned (copied), not transferred: the caller's own copy stays usable.
-      this.send({ type: 'compute', id, bitmap, crop });
-      // Cancel returns at once, even mid-download: the worker drops the job at its next step, and keeps loading
-      // the models in the background so the next compute() reuses them.
-      signal?.addEventListener(
-        'abort',
-        () => {
-          if (!this.pending.delete(id)) return;
-          this.send({ type: 'cancel', id });
-          reject({ name: 'Cancelled', message: 'Cancelled' });
-        },
-        { once: true },
-      );
+    return new Promise((resolve, reject) => {
+      this.pending.set(id, { resolve, reject });
+      this.port.postMessage({ ...m, id } as ToWorker, transfer);
     });
   }
 
-  terminate() {
-    this.worker.terminate();
-    this.failAll({ name: 'Cancelled', message: 'worker terminated' });
+  /** Runs `fn` once the worker's previous job has settled. */
+  exclusive<T>(fn: () => Promise<T>): Promise<T> {
+    const r = this.queue.then(fn);
+    this.queue = r.catch(() => {});
+    return r;
+  }
+
+  /** Inside `exclusive`. Transfers `bytes`. Resolves the session creation time. */
+  async load(task: Task, bytes: Uint8Array, inputSize?: number): Promise<number> {
+    const r = await this.request({ type: 'load', task, inputSize, bytes }, [bytes.buffer]);
+    this.loaded.add(task);
+    return r.type === 'loaded' ? r.ms : 0;
+  }
+
+  /** Inside `exclusive`. The worker handles messages in order, so nothing waits for the release itself. */
+  unload(task: Task) {
+    if (!this.loaded.delete(task)) return;
+    this.request({ type: 'release', task }).catch(() => {}); // a failed release only keeps memory
+  }
+
+  /** Inside `exclusive`. Copies `image`. */
+  async run(task: Task, image: Uint8ClampedArray): Promise<{ output: TaskOutputs[Task]; timing: RunTiming }> {
+    const r = await this.request({ type: 'run', task, image });
+    if (r.type !== 'result') throw new WorkerFailure('InferenceFailed', `unexpected reply ${r.type}`);
+    return r;
+  }
+
+  stop(reason: Error) {
+    if (this.stopped) return;
+    this.stopped = reason;
+    this.port.terminate();
+    for (const p of this.pending.values()) p.reject(reason);
+    this.pending.clear();
   }
 }
 
-function typedError(e: { name: string; message: string }): Error {
-  switch (e.name) {
-    case 'Cancelled':
-      return new Cancelled();
-    case 'OutOfMemory':
-      return new OutOfMemory(e.message);
-    case 'ModelLoadFailed':
-      return new ModelLoadFailed(e.message);
-    default:
-      return new ModelLoadFailed(`Processing failed: ${e.message}`);
+const replaced = () => new WorkerFailure('Replaced', 'worker replaced');
+
+/** Where a group of tasks runs: one worker at a time, and the backend it starts on. */
+class Slot {
+  private worker?: SignalsWorker;
+  private chosen?: Backend;
+  private disposed = false;
+
+  constructor(
+    private start: () => Promise<Backend>,
+    private spawn: (b: Backend) => SignalsWorker,
+  ) {}
+
+  async backend(): Promise<Backend> {
+    if (!this.chosen) {
+      const b = await this.start();
+      this.chosen ??= b; // a fallback during the await wins
+    }
+    return this.chosen;
+  }
+
+  async current(): Promise<SignalsWorker> {
+    const b = await this.backend();
+    if (this.disposed) throw new Cancelled();
+    if (!this.worker || this.worker.dead || this.worker.backend !== b) {
+      this.worker?.stop(replaced());
+      this.worker = this.spawn(b);
+    }
+    return this.worker;
+  }
+
+  /** The worker if there is one, without starting it. */
+  get existing(): SignalsWorker | undefined {
+    return this.worker;
+  }
+
+  /** `w` failed: replace it. A WebGPU failure moves the slot to WASM for the rest of the session. Returns true when
+   * the backend changed (a second caller failing on the same worker does not count twice). */
+  failed(w: SignalsWorker): boolean {
+    const moved = w.backend === 'webgpu' && this.chosen !== 'wasm';
+    if (w.backend === 'webgpu') this.chosen = 'wasm';
+    w.stop(replaced());
+    if (this.worker === w) this.worker = undefined;
+    return moved;
+  }
+
+  /** Terminate the worker once its queued jobs are done (runs in flight finish, as engine.md §3.3 wants). */
+  close() {
+    const w = this.worker;
+    this.worker = undefined;
+    void w?.exclusive(async () => w.stop(replaced()));
+  }
+
+  dispose() {
+    this.disposed = true;
+    this.worker?.stop(new Cancelled());
+    this.worker = undefined;
+  }
+}
+
+/** Session policy in the main worker (engine.md §3.3): keep the most recently used of TEED and DINOv2. */
+const EVICTS: Partial<Record<Task, Task>> = { edges: 'features', features: 'edges' };
+
+const label = (v: ModelVariant) => `${v.file.repo}@${v.file.revision.slice(0, 7)}:${v.dtype}`;
+
+async function detectGpu(): Promise<{ webgpu: boolean; shaderF16: boolean }> {
+  try {
+    const adapter = await navigator.gpu?.requestAdapter();
+    return { webgpu: !!adapter, shaderF16: !!adapter?.features.has('shader-f16') };
+  } catch {
+    return { webgpu: false, shaderF16: false };
   }
 }
 
 export function createSignalsApi(opts: SignalsOptions = {}): SignalsController {
-  let backendP: Promise<Backend> | undefined;
-  let worker: SignalsWorker | undefined;
-  let timings: Timings | undefined;
+  const store = opts.store ?? defaultStore();
+  const timings: Partial<Record<Task, TaskTiming>> = {};
   const fallbacks: string[] = [];
+  let gpuP: Promise<{ webgpu: boolean; shaderF16: boolean }> | undefined;
+  const gpu = () => (gpuP ??= detectGpu());
 
-  const backend = () => (backendP ??= opts.backend ? Promise.resolve(opts.backend) : detectBackend());
+  // Debug failures apply on WebGPU only: 'load' and 'infer' to the main worker, 'object' (as a load failure) to the
+  // object worker.
+  const failFor = (role: 'main' | 'object', backend: Backend): 'load' | 'infer' | undefined => {
+    const f = opts.failWebGPU;
+    if (backend !== 'webgpu' || !f) return undefined;
+    if (role === 'object') return f === 'object' ? 'load' : undefined;
+    return f === 'object' ? undefined : f;
+  };
+  const spawn = (role: 'main' | 'object') => (backend: Backend) => {
+    const port =
+      opts.spawn?.(`signals-${role}`) ??
+      (new Worker(new URL('./worker.ts', import.meta.url), {
+        type: 'module',
+        name: `signals-${role}-${backend}`,
+      }) as WorkerPort);
+    return new SignalsWorker(backend, port, failFor(role, backend));
+  };
 
-  function workerFor(b: Backend): SignalsWorker {
-    if (worker && (worker.backend !== b || worker.dead)) {
-      worker.terminate();
-      worker = undefined;
-    }
-    return (worker ??= new SignalsWorker(b, opts.failWebGPU));
+  async function variantFor(task: Task, backend: Backend): Promise<VariantRef> {
+    const entry = modelFor(task);
+    const variant = pickVariant(entry, backend, (await gpu()).shaderF16);
+    if (variant === undefined) throw new Error(`${entry.id} has no ${backend} variant`);
+    return { model: entry.id, variant };
   }
 
-  /** A worker that failed is poisoned (transformers.js promise chains): replace it before the next compute(). */
-  function retire() {
-    worker?.terminate();
-    worker = undefined;
+  const detected = async (): Promise<Backend> => opts.backend ?? ((await gpu()).webgpu ? 'webgpu' : 'wasm');
+  const main = new Slot(detected, spawn('main'));
+  // Starts on the detected backend, not on the main worker's current one: each worker's fallback is its own. WASM
+  // when BiRefNet has no variant there (WebGPU without shader-f16).
+  const object = new Slot(async () => {
+    const b = await detected();
+    return pickVariant(modelFor('mask-object'), b, (await gpu()).shaderF16) === undefined ? 'wasm' : b;
+  }, spawn('object'));
+  const slotFor = (task: Task) => (task === 'mask-object' ? object : main);
+
+  /** Resolves true if it had to download. A web-optional model is only waited for if a download (the user's) is
+   * already running; otherwise ModelNotInstalled, and the UI asks first. */
+  async function ensureStored(
+    entry: ModelEntry,
+    ref: VariantRef,
+    report: (p: Progress) => void,
+    signal?: AbortSignal,
+  ): Promise<boolean> {
+    const state = await store.state(ref);
+    if (state.kind === 'ready') return false;
+    if (entry.tier === 'web-optional' && state.kind !== 'downloading')
+      throw new ModelNotInstalled(entry.id, entry.variants[ref.variant].file.bytes);
+    await store.download(ref, (p) => report({ stage: 'download', model: entry.label, ...p }), signal);
+    return true;
   }
 
-  async function attempt(
-    b: Backend,
-    bitmap: ImageBitmap,
-    crop: CropBox,
+  async function attempt<T extends Task>(
+    w: SignalsWorker,
+    task: T,
+    image: Uint8ClampedArray,
+    report: (p: Progress) => void,
+    signal?: AbortSignal,
+  ): Promise<{ output: TaskOutputs[T]; timing: TaskTiming }> {
+    const entry = modelFor(task);
+    const ref = await variantFor(task, w.backend);
+    const variant = entry.variants[ref.variant];
+    const t0 = performance.now();
+    const downloadMs = (await ensureStored(entry, ref, report, signal)) ? performance.now() - t0 : undefined;
+    // The caller may detach (signal): a job not started yet is skipped, one loading a session finishes the load (the
+    // session stays for the next caller) but not the run.
+    const job = w.exclusive(async () => {
+      if (signal?.aborted) throw new Cancelled();
+      let loadMs: number | undefined;
+      if (!w.loaded.has(task)) {
+        const evict = EVICTS[task];
+        if (evict) w.unload(evict);
+        // read() returns a fresh buffer, ours to transfer
+        loadMs = await w.load(task, await store.read(ref), variant.inputSize);
+        if (signal?.aborted) throw new Cancelled();
+      }
+      const { stage } = TASKS[task];
+      report({ stage, done: false });
+      const r = await w.run(task, image);
+      report({ stage, done: true });
+      const timing = { ...r.timing, model: label(variant), backend: w.backend, downloadMs, loadMs };
+      return { output: r.output as TaskOutputs[T], timing };
+    });
+    return detach(job, signal);
+  }
+
+  async function runTask<T extends Task>(
+    task: T,
+    pixels: Uint8ClampedArray,
     onProgress: (p: Progress) => void,
     signal?: AbortSignal,
-  ) {
-    onProgress({ stage: 'backend', backend: b });
-    // Copy, never transfer: the worker gets its own bitmap; the UI's stays intact.
-    const copy = await createImageBitmap(bitmap);
-    try {
+  ): Promise<{ output: TaskOutputs[T]; timing: TaskTiming }> {
+    if (signal?.aborted) throw new Cancelled();
+    const image = pixels.slice(); // the run may start later, after the caller has reused its buffer
+    const report = (p: Progress) => {
+      if (!signal?.aborted) onProgress(p);
+    };
+    // The contract has no subject mode; the other mode's mask task is the sign that the user left one.
+    if (task === 'mask-person') object.close();
+    const m = main.existing;
+    if (task === 'mask-object' && m) void m.exclusive(async () => m.unload('mask-person'));
+
+    const slot = slotFor(task);
+    for (;;) {
+      const w = await slot.current();
       if (signal?.aborted) throw new Cancelled();
-      return await workerFor(b).run(copy, crop, onProgress, signal);
-    } finally {
-      copy.close(); // our copy; the worker received a structured clone of it
+      report({ stage: 'backend', backend: w.backend });
+      try {
+        const r = await attempt(w, task, image, report, signal);
+        timings[task] = r.timing;
+        return r;
+      } catch (e) {
+        if (!(e instanceof WorkerFailure)) throw e; // Cancelled, and the store's errors
+        if (e.kind === 'Replaced') continue;
+        // A WASM failure also replaces the worker: the next call starts clean, its other sessions reload when used.
+        const moved = slot.failed(w);
+        if (w.backend !== 'webgpu') throw typed(e);
+        if (moved)
+          fallbacks.push(
+            `${slot === object ? 'object' : 'main'}: webgpu failed (${e.kind}): ${e.message.slice(0, 200)}`,
+          );
+      }
     }
   }
 
   return {
     decode,
 
-    async compute(bitmap, crop, onProgress, signal) {
+    crop: cropImage,
+
+    async run(task, image, onProgress, signal) {
+      return (await runTask(task, image, onProgress, signal)).output;
+    },
+
+    // v0's contract, now crop + depth + person mask through the same path.
+    async compute(bitmap, crop, onProgress, signal): Promise<RawSignals> {
       if (signal?.aborted) throw new Cancelled();
       const t0 = performance.now();
-      let b = await backend();
-      if (signal?.aborted) throw new Cancelled();
-      let res: { raw: RawSignals; timings: Timings };
-      try {
-        res = await attempt(b, bitmap, crop, onProgress, signal);
-      } catch (e) {
-        const err = e as { name: string; message: string };
-        if (err.name === 'Cancelled' || signal?.aborted) throw new Cancelled();
-        retire();
-        if (b !== 'webgpu') throw typedError(err);
-        // WebGPU failed (session creation, inference, OOM): fresh worker in WASM mode, then retry once.
-        fallbacks.push(`webgpu failed (${err.name}): ${err.message.slice(0, 200)}`);
-        b = 'wasm';
-        backendP = Promise.resolve(b);
-        try {
-          res = await attempt(b, bitmap, crop, onProgress, signal);
-        } catch (e2) {
-          const err2 = e2 as { name: string; message: string };
-          if (err2.name !== 'Cancelled') retire();
-          throw typedError(err2);
-        }
-      }
-      timings = res.timings;
-      return { ...res.raw, meta: { ...res.raw.meta, ms: performance.now() - t0 } };
+      const image = await cropImage(bitmap, crop);
+      const depth = await runTask('depth', image, onProgress, signal);
+      const mask = await runTask('mask-person', image, onProgress, signal);
+      return {
+        size: REF_SIZE,
+        image,
+        depth: depth.output,
+        mask: mask.output,
+        meta: {
+          depthModel: depth.timing.model,
+          maskModel: mask.timing.model,
+          backend: mask.timing.backend, // after a fallback during depth, both ran on WASM
+          ms: performance.now() - t0,
+        },
+      };
     },
 
-    // M5 contract stubs (engine.md §3.5): unit U3 builds them.
-    crop: async () => {
-      throw new Error('crop(): not built yet (M5 U3)');
-    },
-    run: async (task) => {
-      throw new Error(`run(${task}): not built yet (M5 U3)`);
-    },
-
-    backend,
-    lastTimings: () => timings,
+    backend: () => main.backend(),
+    variant: async (task) => variantFor(task, await slotFor(task).backend()),
+    timings: () => ({ ...timings }),
     fallbacks: () => [...fallbacks],
-    dispose: () => retire(),
+    dispose() {
+      main.dispose();
+      object.dispose();
+    },
   };
 }

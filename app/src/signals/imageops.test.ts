@@ -2,19 +2,26 @@
 // tools/export_test_vectors.py).
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { loadVectors, maxAbsDiff } from '../../tests/unit/vectors';
+import { loadVectors, maxAbsDiff, type VectorCase } from '../../tests/unit/vectors';
 import {
   bilinear,
+  clamp01,
   normaliseDepth,
   preprocessDepth,
+  preprocessEdges,
   preprocessMask,
+  preprocessObject,
   rgbaToRgb,
+  sigmoid,
+  stretchEdges,
+  toFeatures,
   toU16,
   toU8,
   type Rgb,
 } from './imageops';
 
-const c = loadVectors(resolve(import.meta.dirname, 'testdata'), 'preprocess');
+const DIR = resolve(import.meta.dirname, 'testdata');
+const c = loadVectors(DIR, 'preprocess');
 const H = c.h as number;
 const W = c.w as number;
 const image: Rgb = { data: Uint8ClampedArray.from(c.arrays.image), width: W, height: H };
@@ -70,5 +77,49 @@ describe('postprocessing', () => {
   it('rgbaToRgb drops alpha', () => {
     const rgb = rgbaToRgb(Uint8ClampedArray.from([1, 2, 3, 255, 4, 5, 6, 0]), 2, 1);
     expect(Array.from(rgb.data)).toEqual([1, 2, 3, 4, 5, 6]);
+  });
+});
+
+describe('M5 tasks vs appref.signals_onnx', () => {
+  const rgb = (v: VectorCase, h: number, w: number): Rgb => ({
+    data: Uint8ClampedArray.from(v.arrays.image),
+    width: w,
+    height: h,
+  });
+
+  it('edges: the crop as is, BGR minus the BGR mean; the p50..p99.5 stretch', () => {
+    const v = loadVectors(DIR, 'edges');
+    const { data, dims } = preprocessEdges(rgb(v, v.h as number, v.w as number));
+    expect(dims).toEqual([1, 3, v.h, v.w]);
+    expect(maxAbsDiff(data, v.arrays.edgesIn)).toBeLessThan(1e-4); // numpy subtracts in float32
+    expect(maxAbsDiff(stretchEdges(Float32Array.from(v.arrays.raw)), v.arrays.stretched)).toBeLessThan(1e-6);
+    expect(stretchEdges(new Float32Array(9).fill(0.44)).every((x) => x === 0)).toBe(true);
+  });
+
+  it('mask-object: Pillow bilinear for the 512 export, as is for the 1024 one; sigmoid, bilinear, clamp', () => {
+    const v = loadVectors(DIR, 'mask_object');
+    const n = v.n as number;
+    const sq = rgb(v, n, n);
+    const small = preprocessObject(sq, v.in_size as number);
+    expect(small.dims).toEqual([1, 3, v.in_size, v.in_size]);
+    // a 2.5x antialiased downscale: Pillow's fixed-point weights, at most one 8-bit level on a few values
+    const d = levels(small.data, v.arrays.objectIn, [0.229, 0.224, 0.225], (v.in_size as number) ** 2);
+    expect(Math.max(...d)).toBeLessThan(1.01);
+    expect(d.filter((x) => x > 0.01).length / d.length).toBeLessThan(0.01);
+    expect(maxAbsDiff(preprocessObject(sq, n).data, v.arrays.objectAsIs)).toBeLessThan(1e-6);
+    const s = v.logits_size as number;
+    const m = v.mask_size as number;
+    const mask = clamp01(bilinear(sigmoid(Float32Array.from(v.arrays.logits)), s, s, m, m));
+    expect(maxAbsDiff(mask, v.arrays.mask)).toBeLessThan(1e-6);
+  });
+
+  it('features: CLS token dropped, patches row-major', () => {
+    const v = loadVectors(DIR, 'features');
+    const g = v.grid as number;
+    const d = v.dims as number;
+    const f = toFeatures(Float32Array.from(v.arrays.hidden), [1, 1 + g * g, d]);
+    expect([f.grid, f.dims]).toEqual([g, d]);
+    expect(maxAbsDiff(f.data, v.arrays.features)).toBe(0);
+    expect(() => toFeatures(new Float32Array(3 * 4), [1, 3, 4])).toThrow(/square/);
   });
 });

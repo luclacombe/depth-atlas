@@ -9,12 +9,12 @@ import { CATALOGUE } from './src/models/catalogue.ts';
 const FIXTURES = resolve(import.meta.dirname, 'fixtures');
 
 // Production CSP (docs/spec/foundation.md §6). Injected at build time only: it breaks dev HMR.
-// *.hf.co: huggingface.co redirects model files to a region-specific CDN host (us.aws.cdn.hf.co seen in M0).
-// blob: in script-src: transformers.js re-hosts the ORT .mjs factory as a blob URL.
+// connect-src: the page's model store downloads from Hugging Face (M5); *.hf.co: huggingface.co redirects model
+// files to a region-specific CDN host (us.aws.cdn.hf.co seen in M0).
 export const CSP = [
   "default-src 'self'",
   "base-uri 'self'", // not covered by default-src
-  "script-src 'self' 'wasm-unsafe-eval' blob:",
+  "script-src 'self' 'wasm-unsafe-eval'",
   "worker-src 'self' blob:",
   "connect-src 'self' https://huggingface.co https://*.hf.co",
   "img-src 'self' blob: data:",
@@ -205,8 +205,8 @@ export default defineConfig({
   resolve: { alias: { '@': resolve(import.meta.dirname, 'src') } },
   server: { port: 5173, strictPort: true },
   preview: { port: 4173, strictPort: true },
-  // transformers.js ships its own ORT build: keep Vite from pre-bundling it (import.meta.url must stay intact).
-  optimizeDeps: { exclude: ['@huggingface/transformers', 'onnxruntime-web'] },
+  // ORT locates its .mjs and .wasm relative to import.meta.url: keep Vite from pre-bundling it.
+  optimizeDeps: { exclude: ['onnxruntime-web'] },
   worker: { format: 'es', plugins: () => [notices.worker] },
   build: { target: 'es2022', chunkSizeWarningLimit: 1024 },
   test: {

@@ -1,25 +1,20 @@
-// Host allowlist for the signals worker: the same hosts as the CSP's connect-src (vite.config.ts).
-// Why the worker needs its own: a <meta> CSP does not reach a dedicated worker loaded from a URL. The worker's
-// policy would come from its script's response headers, which GitHub Pages cannot set, so without this the
-// worker (where every network request of the app happens) could fetch from anywhere.
+// Host allowlist for the signals workers. Why a worker needs its own: a <meta> CSP does not reach a dedicated worker
+// loaded from a URL. The worker's policy would come from its script's response headers, which GitHub Pages cannot
+// set, so without this a worker could fetch from anywhere.
+// Since M5 the workers fetch nothing but ONNX Runtime's own files: model bytes come from the page's ModelStore
+// (docs/spec/engine.md §3.3), so the list is the app's origin alone.
 
-/** True if the signals worker may fetch `url`: its own origin, Hugging Face (huggingface.co and *.hf.co, the CDN
- * it redirects to), or local blob:/data: URLs. */
+/** True if a signals worker may fetch `url`: the app's own origin only. */
 export function allowedUrl(url: string, origin: string): boolean {
-  let u: URL;
   try {
-    u = new URL(url, origin);
+    return new URL(url, origin).origin === origin;
   } catch {
     return false;
   }
-  if (u.protocol === 'blob:' || u.protocol === 'data:') return true;
-  if (u.origin === origin) return true;
-  return u.protocol === 'https:' && (u.hostname === 'huggingface.co' || u.hostname.endsWith('.hf.co'));
 }
 
-/** Replace the worker's fetch with one that rejects URLs outside the allowlist. Install before transformers.js
- * loads. Redirects are followed by the network stack and not re-checked here (Hugging Face redirects to its own
- * CDN). */
+/** Replace the worker's fetch with one that rejects URLs outside the allowlist. Install before anything fetches.
+ * Redirects are followed by the network stack and not re-checked here (the app's origin does not redirect). */
 export function installFetchAllowlist(scope: { fetch: typeof fetch; location: { origin: string } }) {
   const native = scope.fetch.bind(scope);
   scope.fetch = (input: RequestInfo | URL, init?: RequestInit) => {
