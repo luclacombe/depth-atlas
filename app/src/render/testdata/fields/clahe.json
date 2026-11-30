@@ -1,0 +1,63 @@
+{
+ "case": "clahe",
+ "arrays": [
+  {
+   "name": "fullIn",
+   "length": 4096
+  },
+  {
+   "name": "fullOut",
+   "length": 4096
+  },
+  {
+   "name": "narrowIn",
+   "length": 16384
+  },
+  {
+   "name": "narrowOut",
+   "length": 16384
+  },
+  {
+   "name": "noclipIn",
+   "length": 16384
+  },
+  {
+   "name": "noclipOut",
+   "length": 16384
+  },
+  {
+   "name": "tile128In",
+   "length": 65536
+  },
+  {
+   "name": "tile128Out",
+   "length": 65536
+  }
+ ],
+ "inputs": [
+  {
+   "name": "full",
+   "n": 64,
+   "clip": 2.5,
+   "tiles": 8
+  },
+  {
+   "name": "narrow",
+   "n": 128,
+   "clip": 1000.0,
+   "tiles": 8
+  },
+  {
+   "name": "noclip",
+   "n": 128,
+   "clip": 0.0,
+   "tiles": 8
+  },
+  {
+   "name": "tile128",
+   "n": 256,
+   "clip": 2.5,
+   "tiles": 2
+  }
+ ]
+}
