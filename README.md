@@ -128,7 +128,7 @@ URL routes:
 cd explore
 HF_HUB_DISABLE_XET=1 uv run python -m pytest -q   # some tests fetch pinned models; tests that need private photos skip
 cd ..
-HF_HUB_DISABLE_XET=1 uv run --project explore python tools/export_fixtures.py tools/portraits/outdoor-fishmonger.jpg b --examples --small
+HF_HUB_DISABLE_XET=1 uv run --project explore python tools/export_fixtures.py tools/portraits/outdoor-fishmonger.jpg b --examples
 ```
 
 `tools/export_fixtures.py` rebuilds a fixture and its goldens with the same models and revisions as the browser (see [app/fixtures/README.md](app/fixtures/README.md)).

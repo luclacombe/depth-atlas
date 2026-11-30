@@ -78,7 +78,8 @@ app/fixtures/<name>/
   image.png        1024x1024 RGB, the crop
   depth.u16        raw little-endian uint16, 1024*1024, depth * 65535
   mask.u8          raw uint8, 1024*1024, mask * 255
-  meta.json        { source_url, licence, author, crop, depthModel, maskModel }
+  (M5) edges.u8, features.f16, mask-object.u8: the other task outputs (app/fixtures/README.md)
+  meta.json        { source_url, licence, author, crop, models: { <task>: <pinned model> } }
   golden/<effect>__<style>.png   Python reference render at 1024, area-downsampled to 512
   golden/index.json              M1: [{ file, effect, preset, overrides, size }] per golden
 ```
