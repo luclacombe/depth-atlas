@@ -43,7 +43,7 @@ async function photoToPreview(page: Page, file: string): Promise<number> {
   await expect(cont).toBeVisible({ timeout: 30_000 });
   const t0 = Date.now();
   await cont.click();
-  const preview = page.getByTestId('preview');
+  const preview = page.locator('[data-testid="preview"][data-rendered="true"]');
   const failed = page.getByRole('alert');
   await expect(preview.or(failed)).toBeVisible({ timeout: 10 * 60_000 });
   if (await failed.isVisible()) throw new Error(`processing failed: ${await failed.innerText()}`);
@@ -51,9 +51,13 @@ async function photoToPreview(page: Page, file: string): Promise<number> {
 }
 
 async function exportPng(page: Page) {
+  await page.getByRole('button', { name: 'Export', exact: true }).click();
   const [download] = await Promise.all([
     page.waitForEvent('download'),
-    page.getByRole('button', { name: /Export PNG/ }).click(),
+    page
+      .getByRole('dialog')
+      .getByRole('button', { name: /^Download \d+ px PNG$/ })
+      .click(),
   ]);
   return { name: download.suggestedFilename(), png: decodePng(await readFile(await download.path())) };
 }

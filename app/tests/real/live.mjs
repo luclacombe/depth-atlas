@@ -31,10 +31,26 @@ const t0 = Date.now();
 await page.goto(URL_);
 await page.getByLabel('Choose a photo').setInputFiles(portrait);
 await page.getByRole('button', { name: 'Continue' }).click();
-const exportBtn = page.getByRole('button', { name: /Export PNG/ });
-await exportBtn.waitFor({ timeout: 5 * 60_000 });
+const preview = page.locator('[data-testid="preview"][data-rendered="true"]');
+await preview.waitFor({ timeout: 5 * 60_000 });
 const tReady = Date.now();
-const [dl] = await Promise.all([page.waitForEvent('download'), exportBtn.click()]);
+// Every effect tab draws on the real GPU (each compiles its own shader program).
+const looks = {};
+for (const tab of await page.getByRole('tablist', { name: 'Effect' }).getByRole('tab').all()) {
+  await tab.click();
+  await page.waitForTimeout(300);
+  looks[(await tab.textContent()).trim()] =
+    (await page.getByTestId('render-problem').count()) === 0 && (await preview.count()) === 1;
+}
+await page.getByRole('tab', { name: 'Moiré' }).click();
+await page.getByRole('button', { name: 'Export', exact: true }).click();
+const [dl] = await Promise.all([
+  page.waitForEvent('download'),
+  page
+    .getByRole('dialog')
+    .getByRole('button', { name: /^Download \d+ px PNG$/ })
+    .click(),
+]);
 const path = await dl.path();
 const backend = await page.locator('main').getAttribute('data-backend');
 console.log(
@@ -43,6 +59,7 @@ console.log(
       url: URL_,
       backend,
       coldMs: tReady - t0,
+      looks,
       download: dl.suggestedFilename(),
       downloaded: !!path,
       hosts: [...hosts],
