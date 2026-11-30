@@ -1,0 +1,34 @@
+{
+ "case": "fixture_a",
+ "arrays": [
+  {
+   "name": "index",
+   "length": 4096
+  },
+  {
+   "name": "uD0",
+   "length": 16384
+  },
+  {
+   "name": "uD1",
+   "length": 16384
+  },
+  {
+   "name": "uBlocks",
+   "length": 9216
+  },
+  {
+   "name": "axes",
+   "length": 2304
+  },
+  {
+   "name": "variances",
+   "length": 6
+  }
+ ],
+ "n": 1024,
+ "grid": 37,
+ "dims": 384,
+ "featuresSum": 14942.299826920033,
+ "selected": 578
+}

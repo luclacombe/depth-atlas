@@ -1,0 +1,52 @@
+{
+ "case": "eigen",
+ "arrays": [
+  {
+   "name": "A",
+   "length": 576
+  },
+  {
+   "name": "AValues",
+   "length": 24
+  },
+  {
+   "name": "AVectors",
+   "length": 576
+  },
+  {
+   "name": "B",
+   "length": 576
+  },
+  {
+   "name": "BValues",
+   "length": 24
+  },
+  {
+   "name": "BVectors",
+   "length": 576
+  },
+  {
+   "name": "X",
+   "length": 1800
+  },
+  {
+   "name": "sel",
+   "length": 90
+  },
+  {
+   "name": "mean",
+   "length": 20
+  },
+  {
+   "name": "axes",
+   "length": 120
+  },
+  {
+   "name": "variances",
+   "length": 6
+  }
+ ],
+ "n": 24,
+ "rows": 90,
+ "dims": 20
+}
