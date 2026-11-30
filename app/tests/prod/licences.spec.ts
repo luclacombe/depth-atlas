@@ -1,6 +1,6 @@
 // Licence notices in the built site (M3): vite.config.ts writes licences.txt at build time with the model licences
-// and every bundled npm package (main bundle, workers and the packages Tailwind compiles into the CSS); the start
-// screen links to it.
+// (from the model catalogue, M5) and every bundled npm package (main bundle, workers and the packages Tailwind
+// compiles into the CSS); the start screen links to it.
 import { expect, test } from '@playwright/test';
 
 test('the start screen links to the licence notices, which cover the models and the bundled packages', async ({
@@ -12,10 +12,24 @@ test('the start screen links to the licence notices, which cover the models and 
   const res = await page.request.get(new URL((await link.getAttribute('href'))!, page.url()).href);
   expect(res.status()).toBe(200);
   const text = await res.text();
-  for (const model of ['onnx-community/depth-anything-v2-small', 'Xenova/modnet'])
-    expect(text).toContain(`https://huggingface.co/${model}`);
-  expect(text).toContain('Depth Anything V2 Small: Apache-2.0');
-  expect(text).toContain('MODNet: Apache-2.0');
+  // the five catalogue models (src/models/catalogue.ts), with every repo their files come from
+  for (const model of [
+    'Depth Anything V2 Small: Apache-2.0',
+    'MODNet: Apache-2.0',
+    'BiRefNet_lite: MIT',
+    'TEED: MIT',
+    'DINOv2-small: Apache-2.0',
+  ])
+    expect(text).toContain(`- ${model}\n`);
+  for (const repo of [
+    'onnx-community/depth-anything-v2-small',
+    'Xenova/modnet',
+    'jiabins0303/birefnet-lite-1024-webgpu',
+    'studioludens/birefnet-lite-512',
+    'Shaboomi/teed-onnx',
+    'onnx-community/dinov2-small',
+  ])
+    expect(text).toContain(`Files: https://huggingface.co/${repo}\n`);
   // the main bundle, the signals worker (transformers.js, ONNX Runtime) and the CSS
   for (const pkg of [
     'react@',
