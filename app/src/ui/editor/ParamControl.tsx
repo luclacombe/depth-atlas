@@ -2,7 +2,6 @@
 // input) + hex field, select -> segmented control (<= 4 options) or a select, boolean -> switch.
 import { useId, useState } from 'react';
 import type { Param, ParamValue } from '@/core/effects';
-import type { EffectId } from '@/core/renderer';
 import { Input } from '@/ui/components/ui/input';
 import { Label } from '@/ui/components/ui/label';
 import { NativeSelect } from '@/ui/components/ui/native-select';
@@ -12,7 +11,6 @@ import { ToggleGroup, ToggleGroupItem } from '@/ui/components/ui/toggle-group';
 import { parseHex, readout } from '@/ui/look';
 
 export interface ControlProps<P extends Param = Param> {
-  effect: EffectId;
   param: P;
   value: ParamValue;
   onChange: (id: string, value: ParamValue) => void;
@@ -25,7 +23,7 @@ type Of<K extends Param['kind']> = Extract<Param, { kind: K }>;
 /** At most this many options show as a segmented control; more become a select. */
 export const SEGMENTED_MAX = 4;
 
-function NumberControl({ effect, param, value, onChange, onCommit }: ControlProps<Of<'number'>>) {
+function NumberControl({ param, value, onChange, onCommit }: ControlProps<Of<'number'>>) {
   const labelId = useId();
   const v = typeof value === 'number' ? value : param.default;
   return (
@@ -35,7 +33,7 @@ function NumberControl({ effect, param, value, onChange, onCommit }: ControlProp
           {param.label}
         </span>
         <span aria-hidden className="text-muted-foreground tabular-nums">
-          {readout(effect, param, v)}
+          {readout(param, v)}
         </span>
       </div>
       <Slider
@@ -45,7 +43,7 @@ function NumberControl({ effect, param, value, onChange, onCommit }: ControlProp
         value={[v]}
         onValueChange={([x]) => onChange(param.id, x)}
         onValueCommit={() => onCommit?.()}
-        thumbProps={{ 'aria-labelledby': labelId, 'aria-valuetext': readout(effect, param, v, true) }}
+        thumbProps={{ 'aria-labelledby': labelId, 'aria-valuetext': readout(param, v, true) }}
       />
     </div>
   );

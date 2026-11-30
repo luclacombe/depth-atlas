@@ -2,7 +2,7 @@
 // Internal to effects/ + render/ (not a core contract). docs/spec/effects.md §2-4.
 import { hex } from '@/core/color';
 import type { EffectInfo } from '@/core/effects';
-import { isActive } from '@/core/params';
+import { effectiveParams } from '@/core/params';
 import type { EffectId, Params } from '@/core/renderer';
 import bandsSrc from './shaders/bands.frag.glsl?raw';
 import commonSrc from './shaders/common.glsl?raw';
@@ -174,15 +174,12 @@ export function programFor(effect: EffectId): EffectProgram {
 
 /**
  * Params as the shader sees them (`when`, effects.md §4): a param that does not apply under the current params
- * (e.g. `angle` for any moiré style but classic, `c4` with 3 colours) is replaced by its default, so it can never
- * change the picture, whatever the URL or the UI holds. Missing params get their defaults too.
+ * (e.g. `angle` for any moiré style but classic, `c4` with 3 colours, moiré `ink2` with solid ink) is replaced by
+ * its default, so it can never change the picture, whatever the URL or the UI holds. Missing params get their
+ * defaults too. This is core's `effectiveParams`: the UI hides exactly what the shader ignores.
  */
 export function shaderParams(info: EffectInfo, params: Params): Params {
-  const full: Params = {};
-  for (const p of info.params) full[p.id] = params[p.id] ?? p.default;
-  const out: Params = {};
-  for (const p of info.params) out[p.id] = isActive(p, full) ? full[p.id] : p.default;
-  return out;
+  return effectiveParams(info, params);
 }
 
 /** Everything the renderer needs for one draw: the program variant and its uniform values. */

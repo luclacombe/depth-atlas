@@ -19,14 +19,7 @@ interface ControlsProps {
 export function Controls({ info, params, onChange, onCommit, advancedOpen, onAdvancedOpen }: ControlsProps) {
   const { main, advanced } = groupParams(info, params);
   const control = (p: (typeof main)[number]) => (
-    <ParamControl
-      key={p.id}
-      effect={info.id}
-      param={p}
-      value={params[p.id]}
-      onChange={onChange}
-      onCommit={onCommit}
-    />
+    <ParamControl key={p.id} param={p} value={params[p.id]} onChange={onChange} onCommit={onCommit} />
   );
   return (
     <div className="flex flex-col gap-5">

@@ -29,12 +29,12 @@ describe('shader inputs', () => {
       const params = resolveParams(info, preset.id);
       it(`${info.id}/${preset.id}: params that do not apply (when) never change the shader inputs`, () => {
         const base = inputs(info, params);
-        for (const p of info.params.filter((q) => !isActive(q, params)))
+        for (const p of info.params.filter((q) => !isActive(info, q, params)))
           expect(inputs(info, { ...params, [p.id]: other(p, params[p.id]) }), p.id).toBe(base);
       });
       it(`${info.id}/${preset.id}: every param that applies is wired to the shader`, () => {
         const base = inputs(info, params);
-        for (const p of info.params.filter((q) => isActive(q, params)))
+        for (const p of info.params.filter((q) => isActive(info, q, params)))
           expect(inputs(info, { ...params, [p.id]: other(p, params[p.id]) }), p.id).not.toBe(base);
       });
     }

@@ -1,8 +1,8 @@
 // The "look" (effect + params + preset) as pure functions: presets, Custom, Shuffle, control grouping and number
-// formatting (docs/spec/ui.md §2). Everything here works from EffectInfo data; MAIN_PARAMS and UNITS are the only
-// per-effect knowledge in the UI.
+// formatting (docs/spec/ui.md §2). Everything here works from EffectInfo data; MAIN_PARAMS is the only per-effect
+// knowledge in the UI.
 import type { EffectInfo, Param } from '@/core/effects';
-import { isActive, resolveParams, validateValue } from '@/core/params';
+import { decimals, isActive, resolveParams, snapToStep, validateValue } from '@/core/params';
 import type { EffectId, Params } from '@/core/renderer';
 
 export const CUSTOM = 'custom';
@@ -23,17 +23,9 @@ export const MAIN_PARAMS: Partial<Record<EffectId, string[]>> = {
 /** At most this many params come first; the rest of a MAIN_PARAMS list fills in when some are hidden. */
 const MAIN_MAX = 4;
 
-/** Units for slider readouts and aria-valuetext (M2: a candidate for a `unit` field on Param). */
-const UNITS: Partial<Record<EffectId, Record<string, { short: string; long: string }>>> = {
-  moire: {
-    lambda: { short: ' px', long: ' pixels' },
-    angle: { short: '°', long: ' degrees' },
-  },
-};
-
 /** Visible params split into the main group and "Advanced", each in display order. */
 export function groupParams(info: EffectInfo, params: Params): { main: Param[]; advanced: Param[] } {
-  const visible = info.params.filter((p) => isActive(p, params));
+  const visible = info.params.filter((p) => isActive(info, p, params));
   const ids = MAIN_PARAMS[info.id] ?? info.params.slice(0, 4).map((p) => p.id);
   const main = ids
     .map((id) => visible.find((p) => p.id === id))
@@ -42,32 +34,15 @@ export function groupParams(info: EffectInfo, params: Params): { main: Param[]; 
   return { main, advanced: visible.filter((p) => !main.includes(p)) };
 }
 
-/** Number of decimals a step implies (0.01 -> 2, 0.5 -> 1, 1 -> 0). */
-export function decimals(step: number): number {
-  const s = String(step);
-  const exp = s.match(/e-(\d+)$/);
-  if (exp) return Number(exp[1]);
-  const dot = s.indexOf('.');
-  return dot < 0 ? 0 : s.length - dot - 1;
-}
-
 type NumberParam = Extract<Param, { kind: 'number' }>;
 
 export function formatNumber(p: NumberParam, v: number): string {
   return v.toFixed(decimals(p.step));
 }
 
-/** Slider readout with its unit, short ("5.0 px") or for screen readers ("5.0 pixels"). */
-export function readout(effect: EffectId, p: NumberParam, v: number, long = false): string {
-  const unit = UNITS[effect]?.[p.id];
-  return formatNumber(p, v) + (unit ? (long ? unit.long : unit.short) : '');
-}
-
-/** Snap to the param's step grid and range. */
-export function snap(p: NumberParam, v: number): number {
-  const n = Math.round((v - p.min) / p.step);
-  const s = Number((p.min + n * p.step).toFixed(decimals(p.step)));
-  return Math.min(p.max, Math.max(p.min, s));
+/** Slider readout with the param's unit, short ("5.0 px") or for screen readers ("5.0 pixels"). */
+export function readout(p: NumberParam, v: number, long = false): string {
+  return formatNumber(p, v) + (p.unit ? (long ? p.unit.long : p.unit.short) : '');
 }
 
 /** The full params of a preset (defaults <- preset). */
@@ -108,7 +83,7 @@ export function shuffle(
     const span = 0.25 * (p.max - p.min);
     const lo = Math.max(p.min, v - span);
     const hi = Math.min(p.max, v + span);
-    out[p.id] = snap(p, lo + rng() * (hi - lo));
+    out[p.id] = snapToStep(p, lo + rng() * (hi - lo));
   }
   return { presetId: preset.id, params: out };
 }

@@ -40,6 +40,8 @@ Steps 2-4 run in one module worker (`signals/worker.ts`); the main thread holds 
 | Depth Anything V2 Small | Apache-2.0 | onnx-community/depth-anything-v2-small |
 | MODNet | Apache-2.0 | Xenova/modnet |
 
+M3: checked on the model cards at the pinned revisions: both say `license: apache-2.0`, as do the upstream `depth-anything/Depth-Anything-V2-Small` card and the `ZHKKKe/MODNet` repository. The built site lists both in `licences.txt` (foundation.md §3).
+
 Do not add any model with a non-commercial licence (DA-V2 Base/Large, RMBG-2.0, face-parsing SegFormer, Depth Pro).
 
 ## 4. Tests
@@ -53,7 +55,7 @@ Do not add any model with a non-commercial licence (DA-V2 Base/Large, RMBG-2.0, 
 - [ ] Warm `compute()` < 6 s at 1024 on an M-series laptop (WebGPU); cold start including downloads < 60 s at 50 Mbit/s.
 - [ ] WebGPU failure recreates the worker in WASM mode (tested by forcing an error), flagged in `meta.backend`.
 - [ ] Works on one iPhone (Safari) and one Android phone (Chrome) on the deployed site (the spike page could not test phones: WebGPU needs HTTPS). Desktop Safari and Firefox checked by hand.
-- [ ] EXIF orientation verified with a rotated test photo.
+- [x] EXIF orientation verified with a rotated test photo. M3: `tests/e2e/exif.spec.ts` (Chromium) builds a quadrant JPEG in the page with an EXIF orientation tag (none, 6, 8; and 6 at 3000 x 1600, which also resizes) and checks that `decode()` returns upright pixels at the displayed width / height (6 at 3000 x 1600: 1092 x 2048). It passed with no change to `decode()`. Safari and Firefox: by hand.
 - [ ] Progress events for every download and stage; cancellation works.
 - [ ] Dev page numbers meet the expectations above on both fixtures.
 - [ ] No network requests except to `self` and the Hugging Face hosts.

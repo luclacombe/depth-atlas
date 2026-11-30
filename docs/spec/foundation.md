@@ -54,6 +54,7 @@ Bundle: `@huggingface/transformers` is imported dynamically after the user picks
 - `deploy.yml` on push to `main`: build with `base: '/<repo>/'` and publish `app/dist` to GitHub Pages via the official Pages actions. M1: it runs when `ci.yml` finishes green for a push to `main` (`workflow_run`, building the commit CI tested), plus by hand (`workflow_dispatch`), so a red commit is never deployed.
 - Fixtures are served in dev and test mode only; they are excluded from the production build. The start-screen examples are separate small files in `public/examples/`.
 - No secrets. No model downloads in CI (no GPU on the runners; slow and flaky).
+- M3: the build writes `licences.txt` next to `index.html`: the model licences, then every npm package whose code is in the build (main bundle, both workers, and `tailwindcss` / `tw-animate-css`, which Tailwind compiles into the CSS) with its licence text. A small Vite plugin in `vite.config.ts` collects the packages from each bundle's module ids and emits the file into whatever `outDir` the build uses (about 50 packages, 80 KB). MIT packages that ship no licence file (onnxruntime-web, onnxruntime-common, react-remove-scroll-bar) get the MIT text with the holder from their repository; onnxruntime-web also gets a link to ONNX Runtime's `ThirdPartyNotices.txt` at the bundled commit (its wasm links third-party code). `rollup-plugin-license` was tried first: it pulls in Rollup 4, lodash and moment as peers of a Rolldown build and writes to a fixed path, not Vite's `outDir`. The start screen links to the file in a small footer (also the source code and the model licences); the link is only shown in builds (the file exists only there). The `prod` Playwright project checks the link and the file.
 
 ## 4. Contracts
 
@@ -62,7 +63,7 @@ Extract `app/src/core/` from the working skeleton, matching the types in [README
 - `core/fixtures.ts`: `loadFixture(name): Promise<RawSignals>` (dev/test only).
 - `core/color.ts`: `hex(s) -> [r,g,b]` in 0..1, and the GitHub dark palette constants used across effects and UI:
   `canvas #0d1117, subtle #161b22, border #30363d, fg #e6edf3, muted #7d8590, blue #58a6ff, purple #bc8cff, pink #f778ba, green #3fb950, orange #f0883e`.
-- `core/params.ts`: `resolveParams(info, presetId?, overrides?)` (defaults <- preset <- overrides), `encodeParams/decodeParams` for the URL hash (`#e=moire&p=<base64url JSON>`), with validation against the `Param` list (unknown keys dropped, numbers clamped).
+- `core/params.ts`: `resolveParams(info, presetId?, overrides?)` (defaults <- preset <- overrides), `encodeParams/decodeParams` for the URL hash (`#e=moire&p=<base64url JSON>`), with validation against the `Param` list (unknown keys dropped, numbers clamped; M3: and snapped to their `step`).
 
 Unit tests for `params.ts` (round trip, clamping, unknown keys) and `color.ts`.
 

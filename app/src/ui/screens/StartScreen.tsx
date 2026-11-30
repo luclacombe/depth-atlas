@@ -1,21 +1,37 @@
 import { useRef, useState } from 'react';
 import { ImageUp } from 'lucide-react';
 import { Button } from '@/ui/components/ui/button';
+import { ReloadNotice } from '@/ui/ErrorBoundary';
 import { cn } from '@/ui/lib/utils';
 import type { Example } from '@/ui/types';
 
+const REPO = 'https://github.com/luclacombe/portrait-lab';
+
 interface Props {
   examples: Example[];
+  /** Licence notices of the build (bundled packages and models). */
+  licencesUrl?: string;
   onFile: (file: File) => void;
   busy: boolean;
   error?: string;
   /** Set when WebGL2 is missing: shown instead of the drop zone. */
   noWebGL?: boolean;
+  /** Set when the renderer could not be created for another reason (its error text): shown with a Reload button. */
+  rendererFailed?: string;
   /** Label of a look from a shared link ("Moiré, Accent"), applied once the photo is ready. */
   sharedLook?: string;
 }
 
-export function StartScreen({ examples, onFile, busy, error, noWebGL, sharedLook }: Props) {
+export function StartScreen({
+  examples,
+  licencesUrl,
+  onFile,
+  busy,
+  error,
+  noWebGL,
+  rendererFailed,
+  sharedLook,
+}: Props) {
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
 
@@ -28,7 +44,7 @@ export function StartScreen({ examples, onFile, busy, error, noWebGL, sharedLook
         </p>
       </div>
 
-      {sharedLook && !noWebGL && (
+      {sharedLook && !noWebGL && rendererFailed === undefined && (
         <p className="rounded-lg border border-gh-blue/50 bg-card px-3 py-2 text-sm">
           This link holds a look: <span className="font-medium">{sharedLook}</span>. It is applied once your
           photo is ready.
@@ -43,6 +59,11 @@ export function StartScreen({ examples, onFile, busy, error, noWebGL, sharedLook
             acceleration is turned on.
           </p>
         </div>
+      ) : rendererFailed !== undefined ? (
+        <ReloadNotice title="Portrait Lab could not start its image renderer." detail={rendererFailed}>
+          Reloading the page usually fixes this. If it keeps happening, try another browser or turn on
+          hardware acceleration.
+        </ReloadNotice>
       ) : (
         <div
           className={cn(
@@ -112,6 +133,21 @@ export function StartScreen({ examples, onFile, busy, error, noWebGL, sharedLook
           ))}
         </ul>
       )}
+
+      <footer className="text-xs text-muted-foreground">
+        <a className="underline underline-offset-2 hover:text-foreground" href={REPO}>
+          Source code
+        </a>{' '}
+        (MIT). The models, Depth Anything V2 Small and MODNet, are Apache-2.0.
+        {licencesUrl && (
+          <>
+            {' '}
+            <a className="underline underline-offset-2 hover:text-foreground" href={licencesUrl}>
+              Licences and notices
+            </a>
+          </>
+        )}
+      </footer>
     </section>
   );
 }

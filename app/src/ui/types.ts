@@ -15,6 +15,8 @@ export interface AppDeps {
   createRenderer: CreateRenderer;
   effects: EffectInfo[];
   examples: Example[];
+  /** The build's licence notices (third-party packages and models), linked from the start screen. */
+  licencesUrl?: string;
   /** Dev/test only: skip upload, crop and compute and load this fixture. */
   fixture?: { name: string; load: (name: string) => Promise<RawSignals> };
 }

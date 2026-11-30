@@ -27,3 +27,13 @@ HF_HUB_DISABLE_XET=1 uv run --project explore python tools/export_fixtures.py to
 ```
 
 `--examples` also writes the start-screen examples to `app/public/examples/` (from the CC0 portrait only).
+
+Goldens only (no models needed): after a change to the Python reference (`explore/appref`) or a new golden in
+`tools/export_fixtures.py`, re-render the goldens from the committed `image.png`, `depth.u16` and `mask.u8`:
+
+```bash
+uv run --project explore python tools/export_fixtures.py --goldens a
+uv run --project explore python tools/export_fixtures.py --goldens b --small
+```
+
+Goldens that did not change come out byte-identical, so `git status` shows only what moved.

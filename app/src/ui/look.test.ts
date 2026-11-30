@@ -1,19 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { EffectInfo, Param } from '@/core/effects';
-import { encodeParams, isActive, resolveParams } from '@/core/params';
+import { decimals, encodeParams, isActive, resolveParams, snapToStep as snap } from '@/core/params';
 import { EFFECTS } from '@/effects/meta';
-import {
-  CUSTOM,
-  decimals,
-  groupParams,
-  lookLabel,
-  matchPreset,
-  parseHex,
-  readout,
-  shuffle,
-  snap,
-  withParam,
-} from './look';
+import { CUSTOM, groupParams, lookLabel, matchPreset, parseHex, readout, shuffle, withParam } from './look';
 import { lookFromHash } from './lib/url';
 
 const byId = (id: string) => EFFECTS.find((e) => e.id === id)!;
@@ -37,7 +26,7 @@ describe('groupParams', () => {
         const { main, advanced } = groupParams(info, params);
         const shown = [...main, ...advanced];
         for (const p of info.params) {
-          expect(shown.includes(p), `${info.id}/${preset.id}/${p.id}`).toBe(isActive(p, params));
+          expect(shown.includes(p), `${info.id}/${preset.id}/${p.id}`).toBe(isActive(info, p, params));
         }
         expect(main.length).toBeGreaterThan(0);
         expect(main.length).toBeLessThanOrEqual(4);
@@ -163,14 +152,14 @@ describe('numbers and colours', () => {
     expect(snap(num(1), 11)).toBe(10);
     expect(snap(num(0.5, 4, 20), 3)).toBe(4);
   });
-  it('readouts carry units where they have one', () => {
+  it('readouts carry the param’s unit where it has one', () => {
     const moire = byId('moire');
     const lambda = moire.params.find((p) => p.id === 'lambda') as Extract<Param, { kind: 'number' }>;
     const angle = moire.params.find((p) => p.id === 'angle') as Extract<Param, { kind: 'number' }>;
-    expect(readout('moire', lambda, 5)).toBe('5.0 px');
-    expect(readout('moire', lambda, 5, true)).toBe('5.0 pixels');
-    expect(readout('moire', angle, -30, true)).toBe('-30 degrees');
-    expect(readout('moire', moire.params[2] as Extract<Param, { kind: 'number' }>, 11)).toBe('11.0');
+    expect(readout(lambda, 5)).toBe('5.0 px');
+    expect(readout(lambda, 5, true)).toBe('5.0 pixels');
+    expect(readout(angle, -30, true)).toBe('-30 degrees');
+    expect(readout(moire.params[2] as Extract<Param, { kind: 'number' }>, 11)).toBe('11.0');
   });
   it('parseHex', () => {
     expect(parseHex('#58A6FF')).toBe('#58a6ff');

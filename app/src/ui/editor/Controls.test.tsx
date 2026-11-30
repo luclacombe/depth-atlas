@@ -49,7 +49,7 @@ const INFO: EffectInfo = {
       max: 10,
       step: 1,
       default: 3,
-      when: { param: 'mode', in: ['b'] },
+      when: [{ param: 'mode', in: ['b'] }],
     },
     { id: 'flip', label: 'Flip', kind: 'boolean', default: false },
   ],
