@@ -113,6 +113,7 @@ As v0's Shuffle, made reproducible: from a seed (a 4-digit integer, shown), a se
 - `web-default` models (depth, MODNet, TEED) download without asking, with progress (2.3).
 - Before a `web-optional` model (DINOv2-small 44.4 MB, BiRefNet-lite 114.8 MB): an inline confirm in the preview with model label, size and licence: "Download DINOv2-small (44.4 MB, Apache-2.0)?" Download / Cancel. Then `store.download`, then `prepare`. Size from `readiness()`.
 - Subject mode starts at `person`. `subjectFound: false` shows one line over the preview: "No person found" with buttons Scene and Object.
+- Object mode is desktop only (engine.md 3.3: BiRefNet needs 3 to 5 GB while it runs): `object` is shown only where `(pointer: fine)` matches, and its confirm adds "Desktop only: uses about 4 GB of memory for a few seconds." On a phone, a link with `s=object` falls back to person with a one-line note.
 - A link with `s=object` on a device without BiRefNet shows the confirm; Cancel falls back to person with a one-line note.
 
 ### 3.4 URL hash
