@@ -21,6 +21,9 @@ afterEach(cleanup);
 const INFO: EffectInfo = {
   id: 'test' as EffectInfo['id'], // no ordering list: the first four params come first
   label: 'Test',
+  family: 'test',
+  fields: [],
+  main: [],
   params: [
     {
       id: 'mode',

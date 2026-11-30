@@ -5,10 +5,13 @@
 //   ?parity=1       dev/test only: the page Playwright drives for the parity tests
 //   ?dev=signals    depth + mask viewer with timings (also in production: it is the on-device check)
 //                   &fixture=a|b (dev only) &backend=webgpu|wasm &fail=load|infer
+//   ?dev=looks      every look on the engine (M5; also in production, to try looks on a phone)
+//   ?cli=1          the page the local CLI drives in headless Chrome (M7)
+//   ?looks=all      the app with every look that needs no field group, not only v0's four (M5 dev flag, until M8)
 import { StrictMode, Suspense, lazy, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { loadFixture } from '@/core/fixtures';
-import { EFFECTS } from '@/effects/meta';
+import { EFFECTS, LOOKS } from '@/effects/meta';
 import { createRenderer } from '@/render/renderer';
 import { createSignalsApi, type Backend, type FailMode } from '@/signals';
 import { ErrorBoundary } from '@/ui/ErrorBoundary';
@@ -19,6 +22,8 @@ import './index.css';
 // DEV-only route: the conditional lets the production build drop the chunk entirely.
 const Parity = import.meta.env.DEV ? lazy(() => import('@/dev/Parity')) : () => null;
 const SignalsDev = lazy(() => import('@/dev/SignalsDev'));
+const LooksDev = lazy(() => import('@/dev/LooksDev'));
+const CliPage = lazy(() => import('@/cli-page'));
 
 const DEV = import.meta.env.DEV;
 const FIXTURES = ['a', 'b'];
@@ -48,11 +53,14 @@ function route(q: URLSearchParams) {
       />
     );
   }
+  if (q.get('dev') === 'looks') return <LooksDev />;
+  if (q.get('cli') === '1') return <CliPage />;
   const fixture = DEV ? pick(q.get('fixture'), FIXTURES) : undefined;
   const deps: AppDeps = {
     signals: createSignalsApi(),
     createRenderer,
-    effects: EFFECTS,
+    // The v0 UI draws only base fields (T3 included); looks with field groups wait for the engine (M8).
+    effects: q.get('looks') === 'all' ? LOOKS.filter((l) => l.fields.length === 0) : EFFECTS,
     examples,
     // written by vite.config.ts at build time, so it exists only in builds
     licencesUrl: import.meta.env.PROD ? `${import.meta.env.BASE_URL}licences.txt` : undefined,

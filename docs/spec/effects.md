@@ -149,7 +149,7 @@ Goldens come from `tools/export_fixtures.py` via `explore/appref/render.py` `gol
 
 ## 6. Acceptance
 
-- [ ] `derive.ts` unit tests: blur vs scipy on a delta and a step, percentile vs numpy values, rank, normals of a plane/sphere, the empty-mask and empty-background fallbacks.
+- [x] `derive.ts` unit tests: blur vs scipy on a delta and a step, percentile vs numpy values, rank, normals of a plane/sphere, the empty-mask and empty-background fallbacks. `app/src/render/derive.test.ts` (blur, rank, gradient, normals of a plane and a bump, both fallbacks, fields vs appref) and `app/src/core/numeric.test.ts` (percentiles vs numpy).
 - [x] All 16 presets implemented; `EFFECTS` metadata matches this spec, including `when`. (M2)
 - [ ] Parity tests pass in Chromium (CI); spot-checked once in Safari and Firefox. M2: Chromium passes on SwiftShader and on Apple M3 / Metal; Safari and Firefox not checked yet (no WebDriver for them on the build machine).
 - [x] `render()` under 16 ms on an M-series laptop (`performance.now()` around the draw plus a sync: `fenceSync` + `clientWaitSync`, or a 1-pixel `readPixels`); derive under 1.5 s. M2: `tests/parity/perf.gpu.ts` (1-pixel `readPixels`), Apple M3: 0.8 to 1.8 ms median, at most 3.2 ms p95, every preset (two runs, one on a busy machine); derive 0.87 to 0.93 s in the worker.

@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import { EFFECTS, MOIRE, TOPO } from '@/effects/meta';
-import type { EffectInfo } from './effects';
+import { BANDS, EFFECTS, MOIRE, TOPO } from '@/effects/meta';
+import type { LookInfo } from './effects';
 import {
+  checkParams,
   decodeParams,
   defaultParams,
   effectiveParams,
@@ -62,9 +63,12 @@ describe('when', () => {
   });
 
   // a controls b; c needs a = x AND b = on; d needs b = on (b is hidden unless a = x)
-  const CHAIN: EffectInfo = {
-    id: 'depth',
+  const CHAIN: LookInfo = {
+    id: 'chain',
     label: 'Chain',
+    family: 'test',
+    fields: [],
+    main: [],
     params: [
       {
         id: 'a',
@@ -174,9 +178,19 @@ describe('URL hash', () => {
         const params = resolveParams(info, preset.id);
         const hash = encodeParams(info.id, params);
         expect(hash).toMatch(/^e=[a-z]+&p=[A-Za-z0-9_-]+$/);
-        expect(decodeParams('#' + hash, EFFECTS)).toEqual({ effect: info.id, params });
+        expect(decodeParams('#' + hash, EFFECTS)).toEqual({ effect: info.id, params, subject: 'person' });
       }
     }
+  });
+  it('carries the subject mode as s= only when it is not person, so v0 links decode unchanged', () => {
+    const params = resolveParams(TOPO, 'accent');
+    expect(encodeParams('topo', params, 'person')).toBe(encodeParams('topo', params));
+    for (const subject of ['scene', 'object'] as const) {
+      const hash = encodeParams('topo', params, subject);
+      expect(hash).toMatch(new RegExp(`&s=${subject}$`));
+      expect(decodeParams(hash, EFFECTS)).toEqual({ effect: 'topo', params, subject });
+    }
+    expect(decodeParams(encodeParams('topo', params) + '&s=martian', EFFECTS)?.subject).toBe('person');
   });
   it('round-trips non-ASCII-safe values and edits', () => {
     const params = { ...resolveParams(MOIRE), lambda: 3.3, angle: -45, bg: '#ffffff' };
@@ -187,12 +201,89 @@ describe('URL hash', () => {
     expect(decodeParams(evil, EFFECTS)).toEqual({
       effect: 'moire',
       params: { ...defaultParams(MOIRE), lambda: 10 },
+      subject: 'person',
     });
   });
   it('rejects unknown effects and survives garbage', () => {
+    const topo = { effect: 'topo', params: defaultParams(TOPO), subject: 'person' };
     expect(decodeParams('e=nope&p=e30', EFFECTS)).toBeNull();
     expect(decodeParams('', EFFECTS)).toBeNull();
-    expect(decodeParams('e=topo&p=%%%', EFFECTS)).toEqual({ effect: 'topo', params: defaultParams(TOPO) });
-    expect(decodeParams('e=topo', EFFECTS)).toEqual({ effect: 'topo', params: defaultParams(TOPO) });
+    expect(decodeParams('e=topo&p=%%%', EFFECTS)).toEqual(topo);
+    expect(decodeParams('e=topo', EFFECTS)).toEqual(topo);
+  });
+});
+
+describe('subject conditions', () => {
+  const visible = (info: LookInfo, subject: 'person' | 'scene' | 'object') =>
+    info.params.filter((p) => isActive(info, p, resolveParams(info), subject)).map((p) => p.id);
+
+  it('hide background params in scene mode only, and reset them to their defaults there', () => {
+    expect(visible(BANDS, 'person')).toEqual(expect.arrayContaining(['bg', 'bgInk', 'bgAlpha']));
+    expect(visible(BANDS, 'object')).toEqual(visible(BANDS, 'person'));
+    for (const id of ['bg', 'bgInk', 'bgAlpha']) expect(visible(BANDS, 'scene')).not.toContain(id);
+    const edited = { ...resolveParams(BANDS), bgAlpha: 0.2, n: 30 };
+    expect(effectiveParams(BANDS, edited, 'scene')).toMatchObject({ bgAlpha: 0.8, n: 30 });
+    expect(effectiveParams(BANDS, edited, 'person')).toMatchObject({ bgAlpha: 0.2, n: 30 });
+  });
+  it('default to person mode, as v0 behaved', () => {
+    const p = { ...resolveParams(TOPO), bgAlpha: 0.1 };
+    expect(effectiveParams(TOPO, p)).toEqual(effectiveParams(TOPO, p, 'person'));
+    const bgAlpha = TOPO.params.find((q) => q.id === 'bgAlpha')!;
+    expect(isActive(TOPO, bgAlpha, p)).toBe(true);
+  });
+  it('combine with param conditions: moiré bgDim needs classic or radial and a background', () => {
+    const bgDim = MOIRE.params.find((q) => q.id === 'bgDim')!;
+    const p = resolveParams(MOIRE);
+    expect(isActive(MOIRE, bgDim, p, 'person')).toBe(true);
+    expect(isActive(MOIRE, bgDim, p, 'scene')).toBe(false);
+    expect(isActive(MOIRE, bgDim, { ...p, style: 'dots' }, 'person')).toBe(false);
+  });
+});
+
+describe('checkParams', () => {
+  it('accepts valid params, including upper-case colours (the app lower-cases them)', () => {
+    expect(checkParams(MOIRE, {})).toEqual([]);
+    expect(checkParams(MOIRE, { lambda: 7.3, style: 'radial', bg: '#ABCDEF', ink0: '#000000' })).toEqual([]);
+    expect(checkParams(TOPO, { majorEvery: 0, n: 120 })).toEqual([]);
+  });
+  it('reports every problem instead of dropping or snapping', () => {
+    const problems = checkParams(MOIRE, {
+      lambda: 12,
+      Ks: 10.2,
+      kd: '0.1',
+      style: 'wavy',
+      bg: 'red',
+      bogus: 1,
+    });
+    expect(problems.map((p) => p.param)).toEqual(['lambda', 'Ks', 'kd', 'style', 'bg', 'bogus']);
+    const by = (id: string) => problems.find((p) => p.param === id)!;
+    expect(by('lambda')).toEqual({
+      param: 'lambda',
+      message: 'lambda: 12 is out of range 3..10 step 0.1; nearest valid value 10',
+      nearest: 10,
+    });
+    expect(by('Ks')).toMatchObject({ message: expect.stringContaining('off the step grid'), nearest: 10 });
+    expect(by('kd').message).toBe('kd: expected a number in 0..0.4 step 0.01, got "0.1"');
+    expect(by('style').message).toBe('style: expected one of classic, radial, rgb, dots, woven, got "wavy"');
+    expect(by('bg').message).toBe('bg: expected a colour #rrggbb, got "red"');
+    expect(by('bogus').message).toMatch(/^bogus: unknown param of moire \(known: style, lambda, /);
+  });
+  it('checks booleans and non-finite numbers strictly', () => {
+    const depth = EFFECTS[0];
+    expect(checkParams(depth, { invert: 'true' })[0].message).toBe(
+      'invert: expected true or false, got "true"',
+    );
+    expect(checkParams(MOIRE, { lambda: Number.NaN })[0].message).toBe(
+      'lambda: expected a number in 3..10 step 0.1, got null',
+    );
+  });
+  it('agrees with validateValue: no problem exactly when the app keeps the value as given', () => {
+    const values: unknown[] = [0, 0.5, 1, 3, 5.05, 10, 99, -1, '#0d1117', 'classic', 'ramp', true, '3', null];
+    for (const info of EFFECTS)
+      for (const p of info.params)
+        for (const v of values) {
+          const kept = validateParams(info, { [p.id]: v })[p.id] === v;
+          expect(checkParams(info, { [p.id]: v }).length === 0, `${info.id}.${p.id} = ${v}`).toBe(kept);
+        }
   });
 });
