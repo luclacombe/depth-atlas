@@ -1,10 +1,10 @@
 // End to end (docs/spec/foundation.md §5). M1: the bare app. ?fixture=a skips upload, crop and compute; the test
 // renders, exports a 1024 PNG and fails on any request to a host outside the allowlist (backs the privacy claim).
-// The M2 UI session extends this with effect switching, sliders, Shuffle and Copy link (ui.md §6).
-import { readFile } from 'node:fs/promises';
+// The editor itself (effects, presets, sliders, Shuffle, Copy link, export dialog, 360 px) is in editor.spec.ts.
 import { resolve } from 'node:path';
-import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { expect, test, type BrowserContext } from '@playwright/test';
 import { decodePng } from '../lib/png';
+import { exportPng } from './helpers';
 
 const PORTRAIT = resolve(import.meta.dirname, '../../../tools/portraits/plain-lindgren.jpg');
 
@@ -24,15 +24,6 @@ function watchHosts(context: BrowserContext, baseURL: string) {
     if (!allowed(r.url(), self)) bad.push(r.url());
   });
   return bad;
-}
-
-async function exportPng(page: Page) {
-  const [download] = await Promise.all([
-    page.waitForEvent('download'),
-    page.getByRole('button', { name: /Export PNG/ }).click(),
-  ]);
-  const path = await download.path();
-  return { name: download.suggestedFilename(), buf: await readFile(path) };
 }
 
 test('fixture a: renders the sunset moiré and exports a 1024 PNG, no foreign hosts', async ({

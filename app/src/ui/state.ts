@@ -1,4 +1,6 @@
-// App state: one reducer (docs/spec/ui.md §3). M1 keeps the flow; the M2 UI session adds the editor state.
+// App state: one reducer (docs/spec/ui.md §3): the flow (start -> crop -> processing -> editor) and the look
+// (effect + params + preset). Rendering is a side effect of this state, never part of it.
+import type { ParamValue } from '@/core/effects';
 import type { EffectId, Params } from '@/core/renderer';
 import type { CropBox } from '@/core/signals';
 import type { Progress } from '@/core/signals-api';
@@ -17,6 +19,12 @@ export interface DownloadState {
   total: number;
 }
 
+export interface Look {
+  params: Params;
+  presetId: string | 'custom';
+  basePreset: string;
+}
+
 export interface State {
   stage: Stage;
   source?: Source;
@@ -26,7 +34,12 @@ export interface State {
   signalsReady: boolean;
   effect: EffectId;
   params: Params;
+  /** The active preset, or 'custom' once a param was edited (or the look was shuffled). */
   presetId: string | 'custom';
+  /** The preset the current look started from: Reset returns to it, and "Custom (from X)" names it. */
+  basePreset: string;
+  /** The last look of each other effect, so switching tabs and back keeps the user's edits. */
+  looks: Partial<Record<EffectId, Look>>;
   downloads: Record<string, DownloadState>;
   steps: { depth?: boolean; mask?: boolean };
   backend?: 'webgpu' | 'wasm';
@@ -44,11 +57,32 @@ export type Action =
   | { type: 'cancelled' }
   | { type: 'changeCrop' }
   | { type: 'reset' }
-  | { type: 'setLook'; effect: EffectId; params: Params; presetId: string | 'custom' };
+  /** Replace the look (preset chip, Reset, Shuffle, a restored link). Another effect's look is remembered. */
+  | { type: 'setLook'; effect: EffectId; params: Params; presetId: string | 'custom'; basePreset?: string }
+  /** Switch effect: its remembered look, else `fallback` (its default look). */
+  | { type: 'selectEffect'; effect: EffectId; fallback: Look }
+  /** One param edited: the look becomes 'custom'. The value is validated by the caller. */
+  | { type: 'setParam'; id: string; value: ParamValue };
 
 export function initialState(effect: EffectId, params: Params, presetId: string): State {
-  return { stage: 'start', signalsReady: false, effect, params, presetId, downloads: {}, steps: {} };
+  return {
+    stage: 'start',
+    signalsReady: false,
+    effect,
+    params,
+    presetId,
+    basePreset: presetId,
+    looks: {},
+    downloads: {},
+    steps: {},
+  };
 }
+
+const lookOf = (s: State): Look => ({ params: s.params, presetId: s.presetId, basePreset: s.basePreset });
+
+/** The current look stored under its effect (when leaving that effect). */
+const remember = (s: State, next: EffectId) =>
+  next === s.effect ? s.looks : { ...s.looks, [s.effect]: lookOf(s) };
 
 /** Same crop within 1 px: the cropper's pixel round trip may move a box it was given by a pixel, which is not
  * worth recomputing the signals for. */
@@ -91,8 +125,32 @@ export function reducer(s: State, a: Action): State {
     case 'changeCrop':
       return s.source ? { ...s, stage: 'crop' } : s;
     case 'reset':
-      return { ...initialState(s.effect, s.params, s.presetId), downloads: s.downloads, backend: s.backend };
-    case 'setLook':
-      return { ...s, effect: a.effect, params: a.params, presetId: a.presetId };
+      // A new photo keeps the look (all of it) and what is already downloaded.
+      return {
+        ...initialState(s.effect, s.params, s.presetId),
+        basePreset: s.basePreset,
+        looks: s.looks,
+        downloads: s.downloads,
+        backend: s.backend,
+      };
+    case 'setLook': {
+      const basePreset = a.basePreset ?? (a.presetId === 'custom' ? s.basePreset : a.presetId);
+      return {
+        ...s,
+        looks: remember(s, a.effect),
+        effect: a.effect,
+        params: a.params,
+        presetId: a.presetId,
+        basePreset,
+      };
+    }
+    case 'selectEffect': {
+      if (a.effect === s.effect) return s;
+      const look = s.looks[a.effect] ?? a.fallback;
+      return { ...s, looks: remember(s, a.effect), effect: a.effect, ...look };
+    }
+    case 'setParam':
+      if (s.params[a.id] === a.value) return s;
+      return { ...s, params: { ...s.params, [a.id]: a.value }, presetId: 'custom' };
   }
 }
