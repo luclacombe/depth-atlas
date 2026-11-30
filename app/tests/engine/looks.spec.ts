@@ -1,0 +1,100 @@
+// The real engine on ?dev=looks, fed by fixture signals (docs/spec/engine.md §5 Tests): every look renders and
+// differs from its neighbours, presets re-render, the subject modes switch, and the route opens on its own.
+import { expect, test, type Page } from '@playwright/test';
+import { decodePng, type Rgba } from '../lib/png';
+
+/** Waits until the page has drawn `look`, failing early with the page's message if it shows an error. */
+async function drawn(page: Page, look: string) {
+  const status = page.getByTestId('status');
+  await expect(status).toHaveAttribute('data-state', /ready|error/, { timeout: 30_000 });
+  await expect(status, await status.innerText()).toHaveAttribute('data-state', 'ready');
+  await expect(status).toHaveAttribute('data-look', look);
+}
+
+const shot = async (page: Page) => decodePng(await page.locator('canvas').screenshot());
+
+/** Mean absolute difference over RGB, 0..255. */
+function diff(a: Rgba, b: Rgba): number {
+  expect([a.width, a.height], 'same canvas size').toEqual([b.width, b.height]);
+  let sum = 0;
+  for (let i = 0; i < a.data.length; i += 4)
+    for (let c = 0; c < 3; c++) sum += Math.abs(a.data[i + c] - b.data[i + c]);
+  return sum / ((a.data.length / 4) * 3);
+}
+
+test.beforeEach(({ page }) => {
+  page.on('pageerror', (e) => expect.soft(e.message, 'page error').toBe(''));
+});
+
+test('?dev=looks opens without a fixture', async ({ page }) => {
+  await page.goto('/?dev=looks');
+  await expect(page.getByTestId('looks-dev')).toBeVisible();
+  await expect(page.getByTestId('status')).toHaveAttribute('data-state', 'idle');
+});
+
+test('every look renders on fixture a and differs from its neighbours', async ({ page }) => {
+  await page.goto('/?dev=looks&fixture=a');
+  await drawn(page, 'depth'); // the first look, once the fixture is in
+  const buttons = page.getByTestId('looks').getByRole('button');
+  const n = await buttons.count();
+  expect(n).toBeGreaterThanOrEqual(4);
+  let prev: { look: string; img: Rgba } | undefined;
+  for (let i = 0; i < n; i++) {
+    const look = (await buttons.nth(i).getAttribute('data-look'))!;
+    await buttons.nth(i).click();
+    await drawn(page, look);
+    const img = await shot(page);
+    if (prev) expect(diff(img, prev.img), `${look} vs ${prev.look}`).toBeGreaterThan(2);
+    prev = { look, img };
+  }
+  await expect(page.getByTestId('steps')).toContainText('fields base');
+});
+
+test('a preset re-renders the look', async ({ page }) => {
+  await page.goto('/?dev=looks&fixture=b');
+  await page.locator('[data-look=moire]').click();
+  await drawn(page, 'moire');
+  const sunset = await shot(page);
+  await page.getByRole('button', { name: 'Mono', exact: true }).click();
+  await drawn(page, 'moire');
+  expect(diff(await shot(page), sunset)).toBeGreaterThan(2);
+});
+
+test('subject modes: scene re-derives, object without its model fails and person comes back at once', async ({
+  page,
+}) => {
+  await page.goto('/?dev=looks&fixture=a');
+  await page.locator('[data-look=bands]').click();
+  await drawn(page, 'bands');
+  const person = await shot(page);
+
+  await page.getByLabel('Whole scene').check();
+  await drawn(page, 'bands');
+  await expect(page.getByTestId('steps')).toContainText('fields base');
+  expect(diff(await shot(page), person), 'scene vs person').toBeGreaterThan(2);
+
+  await page.getByLabel('Person').check();
+  await drawn(page, 'bands');
+  expect(diff(await shot(page), person), 'person again').toBe(0);
+
+  // Fixtures a and b hold no object mask (fixture c brings one with unit U3a): the run fails as a model would.
+  await page.getByLabel('Object').check();
+  await expect(page.getByTestId('status')).toHaveAttribute('data-state', 'error');
+  await expect(page.getByTestId('status')).toContainText('ModelLoadFailed');
+  // another look tries that base again and says why it cannot draw (it does not hang)
+  await page.locator('[data-look=topo]').click();
+  await expect(page.getByTestId('status')).toHaveAttribute('data-state', 'error');
+  await expect(page.getByTestId('status')).toContainText('ModelLoadFailed');
+  await page.locator('[data-look=bands]').click();
+  await expect(page.getByTestId('status')).toHaveAttribute('data-state', 'error');
+
+  // The renderer still holds person: switching back derives nothing.
+  await page.getByLabel('Person').check();
+  await drawn(page, 'bands');
+  await expect(page.getByTestId('steps')).not.toContainText('fields base');
+  expect(diff(await shot(page), person), 'person after the failed switch').toBe(0);
+});
+
+// Blocked on other units' files, kept visible until they land (docs/spec/engine.md §5 Tests).
+test.fixme('FieldsMissing before prepare (needs a look with field groups: U4a plus an M6 look)', () => {});
+test.fixme('scene and object modes on fixture c (needs fixture c with mask-object.u8: U3a)', () => {});
