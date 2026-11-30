@@ -3,10 +3,16 @@
 docs/spec/foundation.md section 5. Runs in the lab's uv env:
 
     HF_HUB_DISABLE_XET=1 uv run --project explore python tools/export_fixtures.py tools/portraits/plain-lindgren.jpg a
-    HF_HUB_DISABLE_XET=1 uv run --project explore python tools/export_fixtures.py tools/portraits/outdoor-fishmonger.jpg b --examples
+    HF_HUB_DISABLE_XET=1 uv run --project explore python tools/export_fixtures.py tools/portraits/outdoor-fishmonger.jpg b --examples --small
 
 Writes app/fixtures/<name>/{image.png, depth.u16, mask.u8, meta.json, golden/<effect>__<style>.png, golden/index.json}
 and, with --examples, app/public/examples/<name>__<effect>-<preset>.webp (512 px).
+
+Goldens only (no model run): re-render the goldens of an existing fixture from its committed image.png, depth.u16
+and mask.u8, e.g. after a reference change:
+
+    uv run --project explore python tools/export_fixtures.py --goldens a
+    uv run --project explore python tools/export_fixtures.py --goldens b --small
 
 Only for the public-domain / CC0 portraits in tools/portraits (SOURCES.md): fixtures are committed to git.
 """
@@ -55,16 +61,24 @@ SOURCES = {
     ),
 }
 
-# One golden per shader path the Python reference supports today (effects.md 5). Moire radial/rgb/dots/woven
-# are added with their reference ports in M2. (file stem, effect, preset, overrides in app param names)
+# One golden per shader path (effects.md 5). (file stem, effect, preset, overrides in app param names)
 GOLDENS_FULL = [
     ("moire__classic", "moire", "sunset", {}),
+    ("moire__radial", "moire", "radial", {}),
+    ("moire__rgb", "moire", "rgb", {}),
+    ("moire__dots", "moire", "dots", {}),
+    ("moire__woven", "moire", "woven", {}),
     ("bands__k3", "bands", "muted", {}),
     ("bands__k4", "bands", "sunset_cycle", {}),
     ("topo__two-tone", "topo", "mono", {}),
     ("topo__ramp", "topo", "accent", {}),
     ("depth__scene", "depth", "raw", {}),
     ("depth__subject-sunset", "depth", "sunset", {}),
+    # options and params the goldens above leave at one value (app/src/effects/goldens.test.ts checks coverage):
+    # solid ink (classic / radial), the grating rotation (classic only) and invert
+    ("moire__classic-solid", "moire", "mono", {}),
+    ("moire__classic-angle30", "moire", "sunset", {"angle": 30}),
+    ("depth__subject-invert", "depth", "subject", {"invert": True}),
 ]
 GOLDENS_SMALL = [g for g in GOLDENS_FULL if g[0] in ("moire__classic", "bands__k3", "topo__two-tone")]
 EXAMPLES = [("moire", "sunset"), ("bands", "muted"), ("topo", "mono")]
@@ -109,13 +123,53 @@ def save_png(path: Path, rgb8: np.ndarray):
     Image.fromarray(rgb8, "RGB").save(path, optimize=True)
 
 
+def write_goldens(out: Path, f, small: bool):
+    """One golden per shader path from fields derived from the QUANTISED signals, float32 like the RGBA32F textures
+    (appref.render.golden, fields shared), plus golden/index.json."""
+    (out / "golden").mkdir(parents=True, exist_ok=True)
+    index = []
+    for stem, effect, preset, overrides in (GOLDENS_SMALL if small else GOLDENS_FULL):
+        g = area_down(render8(f, effect, preset, overrides), GOLDEN_SIZE)
+        save_png(out / "golden" / f"{stem}.png", g)
+        index.append(dict(file=f"{stem}.png", effect=effect, preset=preset, overrides=overrides, size=GOLDEN_SIZE))
+        print(f"  golden/{stem}.png")
+    (out / "golden" / "index.json").write_text(json.dumps(index, indent=2) + "\n")
+
+
+def load_fixture(out: Path):
+    """The committed RawSignals of a fixture (what the browser loads): image.png, depth.u16, mask.u8."""
+    img = np.asarray(Image.open(out / "image.png").convert("RGB"))
+    n = img.shape[0]
+    d16 = np.fromfile(out / "depth.u16", dtype="<u2").reshape(n, n)
+    m8 = np.fromfile(out / "mask.u8", dtype=np.uint8).reshape(n, n)
+    return img, d16 / 65535, m8 / 255
+
+
+def goldens_only(name: str, small: bool):
+    out = APP / "fixtures" / name
+    if not (out / "meta.json").exists():
+        sys.exit(f"{out}: no fixture there (run the full export first)")
+    img, depth, mask = load_fixture(out)
+    d, m = quantise(depth, mask)  # already quantised: a no-op, kept so both paths derive identically
+    print(f"{name}: goldens from the committed fixture files")
+    write_goldens(out, derive(img, d, m).as_float32(), small)
+
+
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("photo", type=Path)
-    ap.add_argument("name")
+    ap.add_argument("photo", type=Path, nargs="?")
+    ap.add_argument("name", nargs="?")
+    ap.add_argument("--goldens", metavar="NAME", help="only re-render the goldens of an existing fixture (no models)")
     ap.add_argument("--examples", action="store_true", help="also write start-screen examples (CC0 photo only)")
     ap.add_argument("--small", action="store_true", help="only the 3 main goldens (moire, bands, topo)")
     args = ap.parse_args()
+
+    if args.goldens:
+        if args.photo or args.name or args.examples:
+            ap.error("--goldens NAME takes no photo, name or --examples")
+        return goldens_only(args.goldens, args.small)
+    if not (args.photo and args.name):
+        ap.error("photo and name are required (or --goldens NAME)")
 
     src = SOURCES.get(args.photo.name)
     if src is None:
@@ -144,16 +198,9 @@ def main():
     )
     (out / "meta.json").write_text(json.dumps(meta, indent=2) + "\n")
 
-    # Goldens from the QUANTISED fields, float32 like the RGBA32F textures (appref.render.golden, fields shared).
     d, m = quantise(raw.depth, raw.mask)
     f = derive(crop, d, m).as_float32()
-    index = []
-    for stem, effect, preset, overrides in (GOLDENS_SMALL if args.small else GOLDENS_FULL):
-        g = area_down(render8(f, effect, preset, overrides), GOLDEN_SIZE)
-        save_png(out / "golden" / f"{stem}.png", g)
-        index.append(dict(file=f"{stem}.png", effect=effect, preset=preset, overrides=overrides, size=GOLDEN_SIZE))
-        print(f"  golden/{stem}.png")
-    (out / "golden" / "index.json").write_text(json.dumps(index, indent=2) + "\n")
+    write_goldens(out, f, args.small)
 
     if args.examples:
         ex = APP / "public" / "examples"

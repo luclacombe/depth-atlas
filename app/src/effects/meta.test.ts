@@ -76,7 +76,7 @@ describe('EFFECTS metadata', () => {
     });
     expect(r('mono')).toMatchObject({ style: 'classic', inkMode: 'solid', ink0: '#e6edf3' });
     expect(r('accent')).toMatchObject({ ink0: '#58a6ff', ink1: '#bc8cff', ink2: '#f778ba', inkMid: 0.55 });
-    expect(r('radial')).toMatchObject({ style: 'radial', ink0: '#f6d77a', ink1: '#fbeec2', ink2: '#fff5e1' });
+    expect(r('radial')).toMatchObject({ style: 'radial', ink0: '#f6d77a', ink1: '#fbe6ae', ink2: '#fff5e1' });
     expect(r('dots')).toMatchObject({ style: 'dots', inkMode: 'solid', ink0: '#f0883e', lambda: 7 });
     expect(r('woven')).toMatchObject({ style: 'woven', ink0: '#f6d77a', ink1: '#58a6ff', lambda: 6 });
   });

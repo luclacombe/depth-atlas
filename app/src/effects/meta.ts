@@ -97,7 +97,7 @@ export const MOIRE: EffectInfo = {
     {
       id: 'radial',
       label: 'Radial',
-      params: { style: 'radial', ink0: '#f6d77a', ink1: '#fbeec2', ink2: '#fff5e1', inkMid: 0.5 },
+      params: { style: 'radial', ink0: '#f6d77a', ink1: '#fbe6ae', ink2: '#fff5e1', inkMid: 0.5 },
     },
     { id: 'rgb', label: 'RGB', params: { style: 'rgb' } },
     { id: 'dots', label: 'Dots', params: { style: 'dots', inkMode: 'solid', ink0: '#f0883e', lambda: 7 } },

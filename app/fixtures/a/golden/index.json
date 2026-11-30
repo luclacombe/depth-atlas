@@ -7,6 +7,34 @@
     "size": 512
   },
   {
+    "file": "moire__radial.png",
+    "effect": "moire",
+    "preset": "radial",
+    "overrides": {},
+    "size": 512
+  },
+  {
+    "file": "moire__rgb.png",
+    "effect": "moire",
+    "preset": "rgb",
+    "overrides": {},
+    "size": 512
+  },
+  {
+    "file": "moire__dots.png",
+    "effect": "moire",
+    "preset": "dots",
+    "overrides": {},
+    "size": 512
+  },
+  {
+    "file": "moire__woven.png",
+    "effect": "moire",
+    "preset": "woven",
+    "overrides": {},
+    "size": 512
+  },
+  {
     "file": "bands__k3.png",
     "effect": "bands",
     "preset": "muted",
@@ -46,6 +74,31 @@
     "effect": "depth",
     "preset": "sunset",
     "overrides": {},
+    "size": 512
+  },
+  {
+    "file": "moire__classic-solid.png",
+    "effect": "moire",
+    "preset": "mono",
+    "overrides": {},
+    "size": 512
+  },
+  {
+    "file": "moire__classic-angle30.png",
+    "effect": "moire",
+    "preset": "sunset",
+    "overrides": {
+      "angle": 30
+    },
+    "size": 512
+  },
+  {
+    "file": "depth__subject-invert.png",
+    "effect": "depth",
+    "preset": "subject",
+    "overrides": {
+      "invert": true
+    },
     "size": 512
   }
 ]

@@ -3,8 +3,8 @@
 // URL: &fixture=a|b (run it at once), &backend=webgpu|wasm (skip detection), &fail=load|infer (force a WebGPU
 // failure to exercise the WASM fallback). window.__signalsDev.run() lets Playwright drive it.
 //
-// M1: the side-by-side check renders moiré sunset (the only shader so far); M2 switches it to topo mono, which
-// shows depth damage best (spec).
+// The side-by-side check renders topo mono (signals.md §4): its contours show local depth damage (fp16 / q8
+// weights) that Pearson r misses. M1 used moiré sunset, the only shader then.
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { decodeDepthU16, decodeMaskU8, fixtureUrl, loadFixtureMeta } from '@/core/fixtures';
 import { resolveParams } from '@/core/params';
@@ -79,7 +79,7 @@ export default function SignalsDev(props: {
   const [running, setRunning] = useState(false);
   const [log, setLog] = useState<string[]>([]);
   const [result, setResult] = useState<SignalsDevResult>();
-  const moire = useMemo(() => effects.find((e) => e.id === 'moire')!, [effects]);
+  const topo = useMemo(() => effects.find((e) => e.id === 'topo')!, [effects]);
   const lastRef = useRef<SignalsDevResult>(undefined);
   const autoRan = useRef(false); // StrictMode mounts twice in dev: run the URL fixture once
 
@@ -129,10 +129,10 @@ export default function SignalsDev(props: {
         timings: signals.lastTimings(),
         wallMs,
       };
-      const look = resolveParams(moire, 'sunset');
+      const look = resolveParams(topo, 'mono');
       if (renderers.current.live) {
         await renderers.current.live.setSignals(raw);
-        renderers.current.live.render('moire', look);
+        renderers.current.live.render('topo', look);
       }
       if (fixture) {
         const ref = await fixtureReference(fixture);
@@ -143,7 +143,7 @@ export default function SignalsDev(props: {
         res.pass = res.depthRMask >= THRESHOLDS.depthR && res.maskIoU >= THRESHOLDS.maskIoU;
         if (renderers.current.ref) {
           await renderers.current.ref.setSignals({ ...raw, depth: ref.depth, mask: ref.mask });
-          renderers.current.ref.render('moire', look);
+          renderers.current.ref.render('topo', look);
         }
       }
       lastRef.current = res;
@@ -326,11 +326,11 @@ export default function SignalsDev(props: {
         </figure>
         <figure>
           <canvas ref={liveCv} width={512} height={512} className="w-full border" />
-          <figcaption>moiré sunset, live signals</figcaption>
+          <figcaption>topo mono, live signals</figcaption>
         </figure>
         <figure>
           <canvas ref={refCv} width={512} height={512} className="w-full border" />
-          <figcaption>moiré sunset, fixture signals (M2: topo mono)</figcaption>
+          <figcaption>topo mono, fixture signals</figcaption>
         </figure>
       </div>
       <pre className="max-h-48 overflow-auto text-xs text-muted-foreground">{log.join('\n')}</pre>

@@ -1,16 +1,22 @@
 // Parity tests (docs/spec/effects.md §5): the WebGL2 shaders against the Python goldens. Drives the ?parity=1 page:
 // load a fixture, render, exportPNG(1024), area-downsample to 512 as the goldens were, blur sigma 0.75, then per
-// channel MAE <= 3/255 and p99 <= 20/255. Goldens whose shader path is not ported yet are skipped as fixme.
+// channel MAE and p99 of the error. Every golden in fixtures/<name>/golden/index.json runs; src/effects/goldens.test.ts
+// checks that they cover every program variant and option.
+//
+// Limits (M2): the spec started at MAE 3/255 and p99 20/255. The port measures MAE <= 0.003 and p99 <= 0.1 on
+// SwiftShader and on Apple M3 / Metal, while a single wrong constant (moiré kd 0.12 -> 0.10, bands form, topo
+// width, ...) gives MAE 0.5-1 and p99 4-15, which the spec limits let through. So: MAE 0.25, p99 2, and at most
+// 200 pixels (of 262,144) off by more than 8 levels unblurred (measured: 0-44, moiré samples on a threshold).
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { areaDown2, compare, decodePng, encodePng, heatmap, type Rgba } from '../lib/png';
+import { openParity } from './page';
 
 const FIXTURES = resolve(import.meta.dirname, '../../fixtures');
-const MAE_MAX = 3;
-const P99_MAX = 20;
-/** Shader paths the renderer implements today (M1: moiré classic). M2 extends this list. */
-const IMPLEMENTED = new Set(['moire__classic']);
+const MAE_MAX = 0.25;
+const P99_MAX = 2;
+const RAW_OFF_MAX = 200;
 
 interface Golden {
   file: string;
@@ -22,11 +28,6 @@ interface Golden {
 
 const goldens = (name: string): Golden[] =>
   JSON.parse(readFileSync(`${FIXTURES}/${name}/golden/index.json`, 'utf8')) as Golden[];
-
-async function openParity(page: Page) {
-  await page.goto('/?parity=1');
-  await page.waitForFunction(() => !!window.__parity);
-}
 
 async function attach(name: string, img: Rgba) {
   await test.info().attach(name, { body: encodePng(img), contentType: 'image/png' });
@@ -90,10 +91,6 @@ for (const fixture of ['a', 'b']) {
   for (const g of goldens(fixture)) {
     const stem = g.file.replace(/\.png$/, '');
     const title = `${fixture}: ${stem} (${g.effect}/${g.preset})`;
-    if (!IMPLEMENTED.has(stem)) {
-      test.fixme(title, () => {});
-      continue;
-    }
     test(title, async ({ page }) => {
       await openParity(page);
       const b64 = await page.evaluate(([f, e, p, o]) => window.__parity!.render(f, e, p, o), [
@@ -108,11 +105,21 @@ for (const fixture of ['a', 'b']) {
       const actual = areaDown2(full);
       const golden = decodePng(readFileSync(`${FIXTURES}/${fixture}/golden/${g.file}`));
       const c = compare(actual, golden);
-      const fmt = (v: number[]) => v.map((x) => x.toFixed(2)).join(' / ');
-      const line = `MAE ${fmt(c.mae)} (max ${MAE_MAX}), p99 ${fmt(c.p99)} (max ${P99_MAX}), render ${ms?.toFixed(1)} ms`;
+      const fmt = (v: number[]) => v.map((x) => x.toFixed(3)).join(' / ');
+      // unblurred: the largest per-pixel difference and how many pixels differ by more than 8 levels
+      let rawMax = 0;
+      let rawOff = 0;
+      for (const d of c.diff) {
+        rawMax = Math.max(rawMax, d);
+        if (d > 8) rawOff++;
+      }
+      const line =
+        `MAE ${fmt(c.mae)} (max ${MAE_MAX}), p99 ${fmt(c.p99)} (max ${P99_MAX}); ` +
+        `raw max ${rawMax}, ${rawOff} px > 8 (max ${RAW_OFF_MAX}); submit ${ms?.toFixed(1)} ms`;
       test.info().annotations.push({ type: 'parity', description: line });
       console.log(`parity ${title}: ${line}`);
-      const ok = c.mae.every((m) => m <= MAE_MAX) && c.p99.every((p) => p <= P99_MAX);
+      const ok =
+        c.mae.every((m) => m <= MAE_MAX) && c.p99.every((p) => p <= P99_MAX) && rawOff <= RAW_OFF_MAX;
       if (!ok) {
         await attach('actual', actual);
         await attach('golden', golden);
@@ -126,6 +133,7 @@ for (const fixture of ['a', 'b']) {
         c.p99.every((p) => p <= P99_MAX),
         `p99 per channel ${fmt(c.p99)} > ${P99_MAX}`,
       ).toBe(true);
+      expect(rawOff, `pixels off by more than 8 levels`).toBeLessThanOrEqual(RAW_OFF_MAX);
     });
   }
 }

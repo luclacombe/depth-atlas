@@ -10,7 +10,7 @@ import {
   type Params,
   type Renderer,
 } from '@/core/renderer';
-import { fragmentSource, programFor, type UniformValue } from '@/effects/programs';
+import { fragmentSource, shaderInputs, type UniformValue } from '@/effects/programs';
 import blitFrag from './shaders/blit.frag.glsl?raw';
 import fullscreenVert from './shaders/fullscreen.vert.glsl?raw';
 import type { DeriveRequest, DeriveResponse } from './derive.worker';
@@ -152,10 +152,17 @@ class GLRenderer implements Renderer {
   };
 
   private onRestored = () => {
+    if (this.disposed) return;
     this.lost = false;
-    this.initGL();
-    if (this.packed) this.upload(this.packed);
-    if (this.last) this.render(this.last.effect, this.last.params);
+    // An event handler: nothing up the stack can catch a throw here (a failed compile of the replayed look, a
+    // second loss mid-restore). Log it; the next render() call tries again and reports its own error.
+    try {
+      this.initGL();
+      if (this.packed) this.upload(this.packed);
+      if (this.last) this.render(this.last.effect, this.last.params);
+    } catch (err) {
+      console.error('WebGL context restore failed', err);
+    }
   };
 
   private initGL() {
@@ -231,21 +238,22 @@ class GLRenderer implements Renderer {
     this.packed = { size: res.size, t0: res.t0, t1: res.t1, t2: res.t2 };
     this.rendered = false;
     this.pixels = undefined;
-    if (!this.lost) this.upload(this.packed);
+    // lost: webglcontextrestored uploads the cached fields
+    if (!this.lost && !this.gl.isContextLost()) this.upload(this.packed);
     this.stats.uploadMs = performance.now() - t;
   }
 
   render(effect: EffectId, params: Params): void {
-    const eff = programFor(effect); // throws EffectNotImplemented before touching state
-    const variant = eff.variant(params);
-    const uniforms = eff.uniforms(params);
+    // throws EffectNotImplemented (or a bad-param error) before touching state
+    const { variant, uniforms } = shaderInputs(effect, params);
     this.last = { effect, params: { ...params } };
     // The cached pixels belong to the previous look: drop them now, so an export while the context is lost
     // (render below returns early) fails instead of returning the old look.
     this.rendered = false;
     this.pixels = undefined;
-    if (this.lost || this.disposed || !this.packed) return;
     const gl = this.gl;
+    // isContextLost: the context can be gone before the webglcontextlost event has run
+    if (this.lost || this.disposed || !this.packed || gl.isContextLost()) return;
 
     let prog = this.programs.get(variant.key);
     if (!prog) {
@@ -288,15 +296,18 @@ class GLRenderer implements Renderer {
     if (l === null) return; // optimised out
     if (typeof v === 'boolean') gl.uniform1i(l, v ? 1 : 0);
     else if (typeof v === 'number') gl.uniform1f(l, v);
-    else gl.uniform3f(l, v[0], v[1], v[2]);
+    else if (Array.isArray(v)) gl.uniform3f(l, v[0], v[1], v[2]);
+    else gl.uniform1i(l, v.int);
   }
 
   /** RGBA8 of the last render, rows top-down (image order). */
   private readPixels(): Uint8ClampedArray {
-    if (this.pixels) return this.pixels;
+    if (this.disposed) throw new Error('renderer disposed');
+    if (this.pixels) return this.pixels; // read back from the current look, before any loss
     if (!this.rendered) throw new Error('nothing rendered yet');
-    if (this.lost) throw new Error('WebGL context lost');
     const gl = this.gl;
+    // isContextLost: the webglcontextlost event comes later; until then readPixels would silently read nothing
+    if (this.lost || gl.isContextLost()) throw new Error('WebGL context lost');
     const buf = new Uint8Array(N * N * 4);
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo);
     gl.readPixels(0, 0, N, N, gl.RGBA, gl.UNSIGNED_BYTE, buf);

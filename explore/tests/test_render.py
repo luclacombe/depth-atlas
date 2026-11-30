@@ -63,18 +63,35 @@ def _looks():
         ("moire", "mono", "cubic", moire4.gh_mono),
         ("moire", "accent", "cubic", moire4.gh_accent),
         ("topo", "accent", None, topo_variants.gh_accent),
+        ("moire", "radial", "cubic", moire4.radial),
+        ("moire", "rgb", "cubic", moire4.rgb),
+        ("moire", "dots", "cubic", moire4.dots),
+        ("moire", "woven", "cubic", moire4.woven),
     ]
 
 
-IDS = ["moire_sunset", "bands_muted", "topo_mono", "moire_mono", "moire_accent", "topo_accent"]
+IDS = ["moire_sunset", "bands_muted", "topo_mono", "moire_mono", "moire_accent", "topo_accent", "moire_radial",
+       "moire_rgb", "moire_dots", "moire_woven"]
+RADIAL = IDS.index("moire_radial")
+
+
+def _lab_radial_ink(f, p):
+    """moire4.radial's 2-stop ramp, exactly as the lab builds it."""
+    from effects import ramp
+
+    return ramp(f.eq, [(0, (246, 215, 122)), (1, (255, 245, 225))])
 
 
 @pytest.mark.lab
-@pytest.mark.parametrize("i", range(6), ids=IDS)
-def test_port_matches_lab_exactly(lab, i):
-    """Same divisor epsilon as the lab (x / (range + 1e-8)): identical pixels."""
+@pytest.mark.parametrize("i", range(len(IDS)), ids=IDS)
+def test_port_matches_lab_exactly(lab, i, monkeypatch):
+    """Same divisor epsilon as the lab (x / (range + 1e-8)): identical pixels. Radial: the preset's 3-stop hex ramp
+    is the lab's 2-stop ramp only to 0.5/255 (test_radial_preset_ink), so here the lab's own ramp is swapped in to
+    check the pattern bit for bit."""
     s, f_lab, _ = lab
     effect, preset, interp, lab_fn = _looks()[i]
+    if i == RADIAL:
+        monkeypatch.setattr(R, "_ink", _lab_radial_ink)
     want = _lab_call(lab_fn, s)
     got = R.render(effect, f_lab, preset, interp=interp or "linear", grating="sin")
     assert np.abs(got - want).max() <= 1e-9
@@ -82,7 +99,18 @@ def test_port_matches_lab_exactly(lab, i):
 
 
 @pytest.mark.lab
-@pytest.mark.parametrize("i", range(6), ids=IDS)
+def test_radial_preset_ink_is_the_lab_ramp(lab):
+    """The radial preset (#f6d77a, #fbe6ae, #fff5e1, mid 0.5) reproduces the lab's #f6d77a -> #fff5e1 ramp to
+    within half a level: ink1 is the ramp's midpoint (250.5, 230, 173.5) rounded to hex."""
+    s, f_lab, _ = lab
+    want = _lab_call(_looks()[RADIAL][3], s)
+    got = R.render("moire", f_lab, "radial", interp="cubic", grating="sin")
+    assert np.abs(got - want).max() <= 0.5 / 255 + 1e-6
+    assert np.abs(R.to8(got).astype(int) - R.to8(want)).max() <= 1
+
+
+@pytest.mark.lab
+@pytest.mark.parametrize("i", range(len(IDS)), ids=IDS)
 def test_port_with_spec_division_rule(lab, i):
     """Spec rule (zero divisor -> 0, no epsilon) moves ds by ~1e-8 relative. That flips a handful of moire
     sub-samples that sit exactly on a sin() = 0 threshold (each flip = 1/4 pixel coverage); everything else is
@@ -192,6 +220,38 @@ def test_golden_uses_quantised_float32_fields():
 
 
 
+MOIRE_TABLE = {  # effects.md 4.2 preset table: style, inks (mode), other
+    "sunset": dict(style="classic", inkMode="ramp", ink0="#c2366e", ink1="#ff8a3d", ink2="#ffe6c2", inkMid=0.5),
+    "mono": dict(style="classic", inkMode="solid", ink0="#e6edf3"),
+    "accent": dict(style="classic", inkMode="ramp", ink0="#58a6ff", ink1="#bc8cff", ink2="#f778ba", inkMid=0.55),
+    "radial": dict(style="radial", inkMode="ramp", ink0="#f6d77a", ink1="#fbe6ae", ink2="#fff5e1", inkMid=0.5),
+    "rgb": dict(style="rgb", lam=5.0),
+    "dots": dict(style="dots", ink0="#f0883e", lam=7.0),
+    "woven": dict(style="woven", ink0="#f6d77a", ink1="#58a6ff", lam=6.0),
+}
+
+
+@pytest.mark.parametrize("preset", list(MOIRE_TABLE))
+def test_moire_presets_match_spec_table(preset):
+    p = R.params_for(R.MOIRE_DEFAULTS, R.MOIRE_PRESETS, preset)
+    assert {k: p[k] for k in MOIRE_TABLE[preset]} == MOIRE_TABLE[preset]
+
+
+def test_grating_angles_are_exact_on_the_axes():
+    """Spec path: 90 deg is exactly (cos, sin) = (0, 1), as in the shader; the lab regression keeps np.cos."""
+    assert R.cos_sin(np.pi / 2) == (0.0, 1.0) and R.cos_sin(0.0) == (1.0, 0.0)
+    assert R.cos_sin(np.pi / 2, "sin")[0] != 0.0
+    assert np.cos(np.pi / 3) != 0.5 and R.cos_sin(np.pi / 3) == (0.5, np.sin(np.pi / 3))  # multiples of 1/2 too
+    assert R.cos_sin(2 * np.pi / 3) == (-0.5, np.sin(2 * np.pi / 3))
+    assert R.cos_sin(np.pi / 4) == (np.cos(np.pi / 4), np.sin(np.pi / 4))
+    # woven's vertical grating with F = 0, tilt 0 depends only on X, and X = 3k (lam 6) is decided exactly (off)
+    n = 24
+    X, Y = R.subgrid(n)
+    g = R._grating(X, Y, np.zeros_like(X), 6.0, np.pi / 2, tilt=0.0)
+    assert (g == g[:1]).all()
+    assert g[0, ::2][:6].tolist() == [0, 1, 1, 0, 0, 0]  # X = 0, 1, 2 | 3, 4, 5: 0 < X mod 6 < 3
+
+
 def test_presets_resolve_and_unported_styles_raise():
     for name, (_, defaults, presets) in R.EFFECTS.items():
         assert next(iter(presets.values())) == {}  # presets[0] is the default look
@@ -200,8 +260,9 @@ def test_presets_resolve_and_unported_styles_raise():
             assert set(p) == set(defaults)
     f = derive(np.zeros((32, 32, 3), np.float32), np.random.default_rng(0).random((32, 32)), np.ones((32, 32)))
     with pytest.raises(NotImplementedError):
-        R.render("moire", f, "radial")
-    for eff, pre in (("moire", "sunset"), ("moire", "mono"), ("bands", "muted"), ("bands", "sunset_cycle"),
-                     ("bands", "coral"), ("topo", "mono"), ("topo", "accent"), ("depth", "sunset"), ("depth", "raw")):
-        out = R.render(eff, f, pre)
-        assert out.shape == (32, 32, 3) and np.isfinite(out).all() and out.min() >= 0 and out.max() <= 1 + 1e-9
+        R.render("moire", f, overrides=dict(style="fringes"))  # deferred (effects.md 4.5)
+    assert sum(len(presets) for _, _, presets in R.EFFECTS.values()) == 16
+    for eff, (_, _, presets) in R.EFFECTS.items():
+        for pre in presets:
+            out = R.render(eff, f, pre)
+            assert out.shape == (32, 32, 3) and np.isfinite(out).all() and out.min() >= 0 and out.max() <= 1 + 1e-9

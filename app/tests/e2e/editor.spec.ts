@@ -1,12 +1,8 @@
-// Editor end to end on ?fixture=a (docs/spec/ui.md §6). Pixel assertions only for moiré classic (sunset, mono,
-// accent): the other shader paths land in the effects PR. Until then those looks must show the "not available
-// yet" message, never a crash. TIGHTEN AFTER THE EFFECTS PR: see the `notYet` notes below.
+// Editor end to end on ?fixture=a (docs/spec/ui.md §6). Every look draws; pixel accuracy per preset is the parity
+// suite's job (tests/parity), here we check the wiring: each preset reaches the renderer and changes the preview.
 import { expect, test, type Page } from '@playwright/test';
 import { decodePng } from '../lib/png';
 import { dragSlider, exportPng, openEditor } from './helpers';
-
-/** Looks the renderer draws today (moiré classic). Every other look may still be "not available yet". */
-const DRAWN = new Set(['Moiré/Sunset', 'Moiré/Mono', 'Moiré/Accent']);
 
 function watchErrors(page: Page) {
   const errors: string[] = [];
@@ -33,6 +29,7 @@ test('switches through every effect and preset', async ({ page }) => {
   await expect(tabs).toHaveText(['Depth', 'Moiré', 'Bands', 'Topo']);
   await expect(page.getByRole('tab', { name: 'Moiré' })).toHaveAttribute('aria-selected', 'true');
 
+  let last = await preview.screenshot();
   for (const tab of await tabs.all()) {
     const effect = (await tab.textContent())!;
     await tab.click();
@@ -49,15 +46,17 @@ test('switches through every effect and preset', async ({ page }) => {
       await expect(customChip(page)).toHaveCount(0);
       // Controls always exist, drawn or not.
       await expect(page.locator('[data-param]').first()).toBeVisible();
-      if (DRAWN.has(`${effect}/${preset}`)) {
-        await expect(problem(page)).toHaveCount(0);
-        await expect(page.getByRole('button', { name: 'Export', exact: true })).toBeEnabled();
-      } else {
-        // notYet: today every other look throws EffectNotImplemented. After the effects PR every look draws:
-        // replace these two lines with the two assertions of the branch above.
-        await expect(problem(page)).toBeVisible();
-        await expect(page.getByRole('button', { name: 'Export', exact: true })).toBeDisabled();
-      }
+      await expect(problem(page)).toHaveCount(0);
+      await expect(preview).toHaveAttribute('data-rendered', 'true');
+      await expect(page.getByRole('button', { name: 'Export', exact: true })).toBeEnabled();
+      // Consecutive presets always differ, so the preview must change (the params reached the renderer).
+      let shot = last;
+      await expect
+        .poll(async () => meanDiff((shot = await preview.screenshot()), last), {
+          message: `${effect}/${preset}`,
+        })
+        .toBeGreaterThan(1);
+      last = shot;
     }
   }
   expect(errors).toEqual([]);
@@ -115,6 +114,8 @@ test('Shuffle picks a preset and keeps every slider in range', async ({ page }) 
   for (let i = 0; i < 5; i++) {
     await page.getByRole('button', { name: 'Shuffle' }).click();
     await expect(customChip(page)).toBeVisible();
+    await expect(problem(page)).toHaveCount(0);
+    await expect(page.getByTestId('preview')).toHaveAttribute('data-rendered', 'true');
     for (const s of await page.getByRole('slider').all()) {
       const [v, lo, hi] = await Promise.all(
         ['aria-valuenow', 'aria-valuemin', 'aria-valuemax'].map(async (a) => Number(await s.getAttribute(a))),
