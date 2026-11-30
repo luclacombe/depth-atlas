@@ -113,7 +113,7 @@ export function StartScreen({
 
       <p className="text-sm text-muted-foreground">
         <span className="font-medium text-foreground">Private by design:</span> your photo never leaves your
-        device. The depth and mask models (about 70 to 115 MB, once) download from Hugging Face, which sees
+        device. The depth and mask models (about 70 to 120 MB, once) download from Hugging Face, which sees
         your IP address like any download.
       </p>
 

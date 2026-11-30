@@ -28,7 +28,7 @@ Next to the preview, an **avatar rail** shows the result in a circle at GitHub's
 ### Privacy
 
 - The photo never leaves your device. There is no backend, no upload and no analytics.
-- The first run downloads the model files from Hugging Face (about 70 to 115 MB in total, depending on the backend your device uses, including the ONNX Runtime binary served by this site). The browser caches them, so later visits do not download them again. Hugging Face sees your IP address, as any CDN would.
+- The first run downloads the model files from Hugging Face (about 70 to 120 MB in total, depending on the backend your device uses, including the ONNX Runtime binary served by this site). The browser caches them, so later visits do not download them again. Hugging Face sees your IP address, as any CDN would.
 - A Content Security Policy limits network access to this site and Hugging Face. A meta tag CSP does not reach a worker, so the model worker also wraps `fetch` with the same allowlist. A CI test on the production build fails on any request to another host.
 
 ## How it works
@@ -97,7 +97,7 @@ Every effect amplifies small local errors in the depth map: the moiré phase spa
 
 Deploy: `deploy.yml` runs after CI passes for a push to `main` (or by hand), builds the exact commit CI tested and publishes it to GitHub Pages. Actions are pinned to commit SHAs.
 
-Accessibility: Lighthouse score pending (run before launch).
+Lighthouse 12.8 (2026-11-30): the live start screen scores 98 performance and 100 for accessibility, best practices and SEO; the editor (on the fixture route, mobile and desktop) scores 100 for accessibility. Cold start with empty caches at 50 Mbit/s, from opening the site to the first rendered look: 25 s on WebGPU (about 120 MB downloaded); about 10 s on a fast connection, about 2 s once the models are cached.
 
 ## Run it locally
 
@@ -150,7 +150,7 @@ A few scripts (`fal_*.py`, `moire_fal*.py`) call hosted models on fal.ai with yo
 | transformers.js 4.3.2 | Apache-2.0 | [huggingface/transformers.js](https://github.com/huggingface/transformers.js) |
 | onnxruntime-web | MIT | [onnxruntime-web on npm](https://www.npmjs.com/package/onnxruntime-web) |
 
-Model revisions are pinned by commit hash ([docs/spec/signals.md](docs/spec/signals.md)). Other dependencies and their licences are in [app/package.json](app/package.json).
+Model revisions are pinned by commit hash ([docs/spec/signals.md](docs/spec/signals.md)). Every build also writes [licences.txt](https://luclacombe.github.io/portrait-lab/licences.txt) (linked from the start screen): the model licences and the licence text of each of the 51 npm packages bundled into the site.
 
 ## Credits
 

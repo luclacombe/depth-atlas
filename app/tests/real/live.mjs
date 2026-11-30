@@ -1,4 +1,5 @@
 // One-off smoke run against the deployed site (not part of any suite): node tests/real/live.mjs [url]
+// THROTTLE_MBIT=50 limits the download speed (DevTools network emulation, 20 ms latency) for the cold-start check.
 import { chromium } from '@playwright/test';
 import { resolve } from 'node:path';
 
@@ -26,6 +27,23 @@ await page.addInitScript(() =>
     console.error('CSP ' + e.violatedDirective + ' ' + e.blockedURI),
   ),
 );
+
+const mbit = Number(process.env.THROTTLE_MBIT ?? 0);
+if (mbit > 0) {
+  const cdp = await context.newCDPSession(page);
+  await cdp.send('Network.enable');
+  await cdp.send('Network.emulateNetworkConditions', {
+    offline: false,
+    latency: 20,
+    downloadThroughput: (mbit * 1e6) / 8,
+    uploadThroughput: (10 * 1e6) / 8,
+  });
+}
+let bytes = 0;
+page.on('response', async (r) => {
+  const len = Number((await r.allHeaders())['content-length'] ?? 0);
+  if (len) bytes += len;
+});
 
 const t0 = Date.now();
 await page.goto(URL_);
@@ -59,6 +77,8 @@ console.log(
       url: URL_,
       backend,
       coldMs: tReady - t0,
+      throttleMbit: mbit || null,
+      pageResponseMB: Math.round(bytes / 1e6),
       looks,
       download: dl.suggestedFilename(),
       downloaded: !!path,
