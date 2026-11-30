@@ -60,6 +60,8 @@ describe('LOOKS index', () => {
   });
 
   it('meta.ts, params.ts and what they import stay free of GLSL and packages (the CLI bundles them for Node)', () => {
+    // Vitest transforms `?raw` GLSL even in the node environment, so only a walk of the imports catches one.
+    // Packages are banned too, on purpose: this data has no reason to need one, and each would join the CLI bundle.
     const seen = new Set<string>();
     const queue = [new URL('./meta.ts', import.meta.url), new URL('../core/params.ts', import.meta.url)];
     const bad: string[] = [];
@@ -118,6 +120,12 @@ for (const info of LOOKS) {
           const ctl = info.params.slice(0, i).find((q) => q.id === c.param);
           expect(ctl?.kind, `${p.id} <- ${c.param}`).toBe('select');
           if (ctl?.kind !== 'select') continue;
+          // The renderer resolves params in person mode; that draws the same picture in every mode only while
+          // a mode-dependent param controls nothing.
+          expect(
+            ctl.when?.some((q) => 'subject' in q),
+            `${c.param} depends on the mode`,
+          ).not.toBe(true);
           expect(c.in.length).toBeGreaterThan(0);
           for (const v of c.in) expect(ctl.options.map((o) => o.value)).toContain(v);
         }

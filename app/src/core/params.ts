@@ -143,7 +143,8 @@ export function checkParams(info: LookInfo, raw: Record<string, unknown>): Param
 }
 
 function checkValue(p: Param, v: unknown): Omit<ParamProblem, 'param'> | undefined {
-  const got = JSON.stringify(v) ?? String(v);
+  // String() for numbers: JSON would print NaN and Infinity as null
+  const got = typeof v === 'number' ? String(v) : (JSON.stringify(v) ?? String(v));
   switch (p.kind) {
     case 'number': {
       const grid = `${p.min}..${p.max} step ${p.step}`;

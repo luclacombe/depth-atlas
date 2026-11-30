@@ -73,7 +73,9 @@ function setup(
         throw new Error('not in this test');
       }),
       compute: vi.fn(async () => RAW),
-      crop: vi.fn(async () => RAW.image),
+      crop: vi.fn(async () => {
+        throw new Error('not in this test');
+      }),
       run: vi.fn(async () => {
         throw new Error('not in this test');
       }),

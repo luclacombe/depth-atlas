@@ -274,7 +274,7 @@ describe('checkParams', () => {
       'invert: expected true or false, got "true"',
     );
     expect(checkParams(MOIRE, { lambda: Number.NaN })[0].message).toBe(
-      'lambda: expected a number in 3..10 step 0.1, got null',
+      'lambda: expected a number in 3..10 step 0.1, got NaN',
     );
   });
   it('agrees with validateValue: no problem exactly when the app keeps the value as given', () => {
