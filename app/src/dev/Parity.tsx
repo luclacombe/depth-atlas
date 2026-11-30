@@ -98,6 +98,12 @@ export default function Parity({
       if (!e) throw new Error(`unknown effect ${effect}`);
       return e;
     };
+    /** resolveParams, but an unknown preset id is an error (resolveParams would quietly use presets[0]). */
+    const paramsFor = (effect: EffectId, preset: string, overrides: Record<string, unknown> = {}) => {
+      const e = info(effect);
+      if (!e.presets.some((p) => p.id === preset)) throw new Error(`unknown preset ${effect}/${preset}`);
+      return resolveParams(e, preset, overrides);
+    };
     async function load(fixture: string) {
       if (!cache.has(fixture)) cache.set(fixture, loadFixture(fixture));
       if (current !== fixture) {
@@ -108,7 +114,7 @@ export default function Parity({
     async function draw(fixture: string, effect: EffectId, preset: string, overrides = {}) {
       await load(fixture);
       const t = performance.now();
-      r.render(effect, resolveParams(info(effect), preset, overrides));
+      r.render(effect, paramsFor(effect, preset, overrides));
       lastMs = performance.now() - t;
       setStatus(`${fixture} ${effect}/${preset}`);
     }
@@ -167,7 +173,7 @@ export default function Parity({
         await load(fixture);
         const out: PerfResult[] = [];
         for (const { effect, preset } of looks) {
-          const params = resolveParams(info(effect), preset);
+          const params = paramsFor(effect, preset);
           let t = performance.now();
           r.render(effect, params);
           sync();

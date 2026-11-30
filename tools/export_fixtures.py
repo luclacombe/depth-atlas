@@ -74,6 +74,11 @@ GOLDENS_FULL = [
     ("topo__ramp", "topo", "accent", {}),
     ("depth__scene", "depth", "raw", {}),
     ("depth__subject-sunset", "depth", "sunset", {}),
+    # options and params the goldens above leave at one value (app/src/effects/goldens.test.ts checks coverage):
+    # solid ink (classic / radial), the grating rotation (classic only) and invert
+    ("moire__classic-solid", "moire", "mono", {}),
+    ("moire__classic-angle30", "moire", "sunset", {"angle": 30}),
+    ("depth__subject-invert", "depth", "subject", {"invert": True}),
 ]
 GOLDENS_SMALL = [g for g in GOLDENS_FULL if g[0] in ("moire__classic", "bands__k3", "topo__two-tone")]
 EXAMPLES = [("moire", "sunset"), ("bands", "muted"), ("topo", "mono")]

@@ -1,6 +1,12 @@
 // Parity tests (docs/spec/effects.md §5): the WebGL2 shaders against the Python goldens. Drives the ?parity=1 page:
 // load a fixture, render, exportPNG(1024), area-downsample to 512 as the goldens were, blur sigma 0.75, then per
-// channel MAE <= 3/255 and p99 <= 20/255. Every golden in fixtures/<name>/golden/index.json runs.
+// channel MAE and p99 of the error. Every golden in fixtures/<name>/golden/index.json runs; src/effects/goldens.test.ts
+// checks that they cover every program variant and option.
+//
+// Limits (M2): the spec started at MAE 3/255 and p99 20/255. The port measures MAE <= 0.003 and p99 <= 0.1 on
+// SwiftShader and on Apple M3 / Metal, while a single wrong constant (moiré kd 0.12 -> 0.10, bands form, topo
+// width, ...) gives MAE 0.5-1 and p99 4-15, which the spec limits let through. So: MAE 0.25, p99 2, and at most
+// 200 pixels (of 262,144) off by more than 8 levels unblurred (measured: 0-44, moiré samples on a threshold).
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
@@ -8,22 +14,9 @@ import { areaDown2, compare, decodePng, encodePng, heatmap, type Rgba } from '..
 import { openParity } from './page';
 
 const FIXTURES = resolve(import.meta.dirname, '../../fixtures');
-const MAE_MAX = 3;
-const P99_MAX = 20;
-/** One golden per shader path (effects.md §5): fixture a has all 11, b the 3 main ones. */
-const SHADER_PATHS = [
-  'moire__classic',
-  'moire__radial',
-  'moire__rgb',
-  'moire__dots',
-  'moire__woven',
-  'bands__k3',
-  'bands__k4',
-  'topo__two-tone',
-  'topo__ramp',
-  'depth__scene',
-  'depth__subject-sunset',
-];
+const MAE_MAX = 0.25;
+const P99_MAX = 2;
+const RAW_OFF_MAX = 200;
 
 interface Golden {
   file: string;
@@ -94,12 +87,6 @@ for (const axis of ['y', 'x'] as const) {
   });
 }
 
-test('the goldens cover every shader path (a: all, b: moiré classic, bands k3, topo two-tone)', () => {
-  const stems = (f: string) => goldens(f).map((g) => g.file.replace(/\.png$/, ''));
-  expect([...stems('a')].sort()).toEqual([...SHADER_PATHS].sort());
-  expect(stems('b')).toEqual(['moire__classic', 'bands__k3', 'topo__two-tone']);
-});
-
 for (const fixture of ['a', 'b']) {
   for (const g of goldens(fixture)) {
     const stem = g.file.replace(/\.png$/, '');
@@ -128,10 +115,11 @@ for (const fixture of ['a', 'b']) {
       }
       const line =
         `MAE ${fmt(c.mae)} (max ${MAE_MAX}), p99 ${fmt(c.p99)} (max ${P99_MAX}); ` +
-        `raw max ${rawMax}, ${rawOff} px > 8; submit ${ms?.toFixed(1)} ms`;
+        `raw max ${rawMax}, ${rawOff} px > 8 (max ${RAW_OFF_MAX}); submit ${ms?.toFixed(1)} ms`;
       test.info().annotations.push({ type: 'parity', description: line });
       console.log(`parity ${title}: ${line}`);
-      const ok = c.mae.every((m) => m <= MAE_MAX) && c.p99.every((p) => p <= P99_MAX);
+      const ok =
+        c.mae.every((m) => m <= MAE_MAX) && c.p99.every((p) => p <= P99_MAX) && rawOff <= RAW_OFF_MAX;
       if (!ok) {
         await attach('actual', actual);
         await attach('golden', golden);
@@ -145,6 +133,7 @@ for (const fixture of ['a', 'b']) {
         c.p99.every((p) => p <= P99_MAX),
         `p99 per channel ${fmt(c.p99)} > ${P99_MAX}`,
       ).toBe(true);
+      expect(rawOff, `pixels off by more than 8 levels`).toBeLessThanOrEqual(RAW_OFF_MAX);
     });
   }
 }
