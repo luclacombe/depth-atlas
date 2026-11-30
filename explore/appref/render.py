@@ -1,9 +1,8 @@
 """Renderers (effects.md sections 2-4): Fields + params -> RGB float 0..1 at N x N.
 
 Mirrors the shader structure: one function per effect, styles dispatched inside, params = defaults + preset +
-overrides. Implemented so far: moire classic, bands (any k), topo two-tone and ramp, scene lines, depth.
-Other moire styles (radial, rgb, dots, woven) slot into MOIRE_STYLES (see effects.md 4.2) and use the same
-`supersample` helper.
+overrides. Implemented: moire classic, radial, rgb, dots, woven; bands (any k); topo two-tone and ramp; scene lines;
+depth. (The CLAHE-based moire fringes / engraved and topo engraving are deferred, effects.md 4.5.)
 
 Conventions (effects.md 2): y-down, sub-samples at X = i + {0, 1/2}, fields upsampled 2x with cv2.resize
 (INTER_LINEAR for the browser recipe; INTER_CUBIC = the lab, for the port regression), area-downsampled back.
@@ -97,7 +96,9 @@ MOIRE_PRESETS = {
     "sunset": {},
     "mono": dict(inkMode="solid", ink0="#e6edf3"),
     "accent": dict(ink0="#58a6ff", ink1="#bc8cff", ink2="#f778ba", inkMid=0.55),
-    "radial": dict(style="radial", ink0="#f6d77a", ink1="#fbeec2", ink2="#fff5e1", inkMid=0.5),
+    # the lab's 2-stop ramp #f6d77a -> #fff5e1 as a 3-stop ramp: ink1 = its midpoint (250.5, 230, 173.5) rounded to
+    # hex (M2: the M1 table had #fbeec2, which is not the midpoint)
+    "radial": dict(style="radial", ink0="#f6d77a", ink1="#fbe6ae", ink2="#fff5e1", inkMid=0.5),
     "rgb": dict(style="rgb"),
     "dots": dict(style="dots", inkMode="solid", ink0="#f0883e", lam=7.0),
     "woven": dict(style="woven", ink0="#f6d77a", ink1="#58a6ff", lam=6.0),
@@ -144,13 +145,24 @@ def _half(x):
     return (r > 0) & (r < 0.5)
 
 
+def cos_sin(theta, test="fract"):
+    """cos / sin of a grating angle. test="fract" (the spec): exact at multiples of 90 deg, as the shader's are
+    (float64 cos(pi / 2) = 6e-17 would put the X = 0 column a hair inside a stripe). test="sin": the lab's plain
+    np.cos / np.sin, for the port regression."""
+    c, s = np.cos(theta), np.sin(theta)  # np.float64: keeps u, v in float64 (a Python float would make them float32)
+    if test != "sin":
+        c, s = (np.round(x) if abs(x - np.round(x)) < 1e-12 else x for x in (c, s))
+    return c, s
+
+
 def _grating(X, Y, F, lam, theta=0.0, tilt=0.015, test="fract"):
     """Classic moire coverage at sub-samples. test="fract" (default, the spec since M1): exact-arithmetic test, as
     the shader does it. float64 sin at exact multiples of pi returns +-1e-16 with a pseudo-random sign; at lam = 5
     every sub-row Y = 2.5k sits exactly on a carrier boundary, so sin decided whole sub-rows at random (205 of 1024
     pixel rows, 6/255 mean error). test="sin" reproduces the lab (moire4) bit for bit, for the port regression."""
-    u = Y * np.cos(theta) + X * np.sin(theta)
-    v = X * np.cos(theta) - Y * np.sin(theta)
+    c, s = cos_sin(theta, test)
+    u = Y * c + X * s
+    v = X * c - Y * s
     if test == "sin":
         g1 = np.sin(2 * np.pi * u / lam) > 0
         g2 = np.sin(2 * np.pi * (u / lam + v / lam * tilt + F)) > 0
@@ -160,32 +172,98 @@ def _grating(X, Y, F, lam, theta=0.0, tilt=0.015, test="fract"):
     return (g1 & g2).astype(np.float32)
 
 
-def moire_phase(f: Fields, p):
+def moire_phase(f: Fields, p, bend=None):
     """F = Kb * depth + m15 * (Ks * eq + kd * detail), composed at texel resolution and THEN interpolated
-    (the lab upsamples F, not its inputs; m15 * eq is not linear, so the shader must interpolate F)."""
-    return f.depth * p["Kb"] + f.m15 * (f.eq * p["Ks"] + f.detail * p["kd"])
+    (the lab upsamples F, not its inputs; m15 * eq is not linear, so the shader must interpolate F).
+    bend: the rgb style's per-channel factor s_k on the subject term (lab moire4.rgb: bg + m * sub * k)."""
+    sub = f.eq * p["Ks"] + f.detail * p["kd"]
+    if bend is None:
+        return f.depth * p["Kb"] + f.m15 * sub
+    return f.depth * p["Kb"] + f.m15 * sub * bend
+
+
+def _ink(f: Fields, p):
+    if p["inkMode"] == "ramp":
+        return ramp3(f.eq, p["ink0"], p["ink1"], p["ink2"], p["inkMid"])
+    return hx(p["ink0"])
+
+
+def _dimmed(f: Fields, p, cov):
+    """comp(bg, ink, P * dim), dim = bgDim + (1 - bgDim) * m15 (classic, radial)."""
+    bd = p["bgDim"]
+    return comp(hx(p["bg"]), _ink(f, p), cov * (bd + (1 - bd) * f.m15))
 
 
 def _moire_classic(f: Fields, p, up, test="fract"):
     F = up(moire_phase(f, p))
     X, Y = subgrid(f.size)
-    return down(_grating(X, Y, F, p["lam"], np.deg2rad(p["angle"]) if p["angle"] else 0.0, p["tilt"], test))
+    cov = down(_grating(X, Y, F, p["lam"], np.deg2rad(p["angle"]) if p["angle"] else 0.0, p["tilt"], test))
+    return _dimmed(f, p, cov)
 
 
-MOIRE_STYLES = {"classic": _moire_classic}
+def _moire_radial(f: Fields, p, up, test="fract"):
+    """Concentric rings vs rings pushed by the phase field (lab moire4.radial):
+    P = [sin(2 pi r / lam) > 0] AND [sin(2 pi (r / lam + F)) > 0], r = |(X, Y) - (N/2, N/2)|. The lab takes r in
+    float32 (hypot of the float32 grids); the spec path takes it in float64, closer to exact arithmetic."""
+    F = up(moire_phase(f, p))
+    X, Y = subgrid(f.size)
+    lam = p["lam"]
+    if test == "sin":
+        r = np.hypot(X - f.size / 2, Y - f.size / 2)
+        cov = (np.sin(2 * np.pi * r / lam) > 0) & (np.sin(2 * np.pi * (r / lam + F)) > 0)
+    else:
+        r = np.hypot(X.astype(np.float64) - f.size / 2, Y.astype(np.float64) - f.size / 2)
+        cov = _half(r / lam) & _half(r / lam + F)
+    return _dimmed(f, p, down(cov.astype(np.float32)))
+
+
+RGB_CHANNELS = ((0, 1.0), (np.pi / 3, 1.2), (2 * np.pi / 3, 1.4))  # (theta, bend s_k) for R, G, B
+
+
+def _moire_rgb(f: Fields, p, up, test="fract"):
+    """Three classic gratings at 0 / 60 / 120 deg, one per channel, each bent by a different amount (lab
+    moire4.rgb): out = clamp(bg + 0.95 * (g0, g1, g2) * (0.3 + 0.7 * m15))."""
+    X, Y = subgrid(f.size)
+    chans = [down(_grating(X, Y, up(moire_phase(f, p, k)), p["lam"], th, p["tilt"], test)) for th, k in RGB_CHANNELS]
+    v = np.dstack(chans) * (0.3 + 0.7 * f.m15)[..., None]
+    return np.clip(hx(p["bg"]) + v * 0.95, 0, 1)
+
+
+def _moire_dots(f: Fields, p, up, test="fract"):
+    """Two dot screens, one shifted by the phase field and rotated 3 deg (lab moire4.dots): a rosette moire.
+    d = |fract(...) - 0.5|^2 < 0.05 has no sin, so the lab and the spec test are the same code."""
+    F = up(moire_phase(f, p))
+    X, Y = subgrid(f.size)
+    lam = p["lam"]
+    d1 = ((X / lam) % 1 - 0.5) ** 2 + ((Y / lam) % 1 - 0.5) ** 2 < 0.05
+    a = np.deg2rad(3)
+    Xr, Yr = X * np.cos(a) - Y * np.sin(a), X * np.sin(a) + Y * np.cos(a)
+    d2 = ((Xr / lam + F * 0.5) % 1 - 0.5) ** 2 + ((Yr / lam + F * 0.5) % 1 - 0.5) ** 2 < 0.05
+    v = down((d1 | d2).astype(np.float32))  # union: two halftone screens printed on top of each other
+    return comp(hx(p["bg"]), hx(p["ink0"]), np.clip(v * 1.3, 0, 1) * (0.3 + 0.7 * f.m15))
+
+
+def _moire_woven(f: Fields, p, up, test="fract"):
+    """Horizontal (F) and vertical (0.8 F) classic moires layered (lab moire4.woven):
+    out = comp(comp(bg, ink1, 0.85 vv), ink0, 0.9 h) * (0.35 + 0.65 m15)."""
+    X, Y = subgrid(f.size)
+    F = moire_phase(f, p)
+    h = down(_grating(X, Y, up(F), p["lam"], 0.0, p["tilt"], test))
+    vv = down(_grating(X, Y, up(F * 0.8), p["lam"], np.pi / 2, p["tilt"], test))
+    out = comp(hx(p["bg"]), hx(p["ink1"]), vv * 0.85)
+    out = comp(out, hx(p["ink0"]), h * 0.9)
+    return out * (0.35 + 0.65 * f.m15)[..., None]
+
+
+MOIRE_STYLES = {"classic": _moire_classic, "radial": _moire_radial, "rgb": _moire_rgb, "dots": _moire_dots,
+                "woven": _moire_woven}
 
 
 def moire(f: Fields, p, interp="linear", grating="fract"):
     style = p["style"]
     if style not in MOIRE_STYLES:
-        raise NotImplementedError(f"moire style {style!r} (effects.md 4.2) not ported yet")
-    cov = MOIRE_STYLES[style](f, p, upsampler(f.size, interp), grating)
-    if p["inkMode"] == "ramp":
-        ink = ramp3(f.eq, p["ink0"], p["ink1"], p["ink2"], p["inkMid"])
-    else:
-        ink = hx(p["ink0"])
-    bd = p["bgDim"]
-    return comp(hx(p["bg"]), ink, cov * (bd + (1 - bd) * f.m15))
+        raise NotImplementedError(f"moire style {style!r} (effects.md 4.2)")
+    return MOIRE_STYLES[style](f, p, upsampler(f.size, interp), grating)
 
 
 # ---------------- bands (4.3) ----------------
