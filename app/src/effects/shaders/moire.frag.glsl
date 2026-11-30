@@ -34,13 +34,18 @@ float grating(vec2 XY, float F, float c, float s, float tilt) {
 }
 
 #if STYLE_RADIAL
-// r = |(X, Y) - (N/2, N/2)|; P = [sin(2 pi r / lambda) > 0] AND [sin(2 pi (r / lambda + F)) > 0]. On the two
-// centre lines r is taken exactly (length() may be off by an ulp, which would decide the boundary samples
-// r = k * lambda / 2 on a whole sub-row at random).
+// r = |(X, Y) - (N/2, N/2)|; P = [sin(2 pi r / lambda) > 0] AND [sin(2 pi (r / lambda + F)) > 0].
+// Sub-samples exactly on a ring boundary (r = m * lambda / 2: the centre row and column, and Pythagorean points)
+// are off in exact arithmetic, but a GPU sqrt can land an ulp either side. r^2 is exact in float32 (d is a multiple
+// of 1/2 below 512), so those samples are found by comparing squares instead.
 float radial(vec2 XY, float F) {
   vec2 d = XY - vec2(0.5 * float(N));
-  float r = d.y == 0.0 ? abs(d.x) : (d.x == 0.0 ? abs(d.y) : length(d));
-  return (halfOnPeriod(r, uLambda) && halfOn(r / uLambda + F)) ? 1.0 : 0.0;
+  float r2 = dot(d, d);
+  float r = sqrt(r2);
+  float h = 0.5 * uLambda;
+  float b = floor(r / h + 0.5) * h; // nearest boundary
+  bool onBoundary = b * b == r2;
+  return (!onBoundary && halfOnPeriod(r, uLambda) && halfOn(r / uLambda + F)) ? 1.0 : 0.0;
 }
 #endif
 
