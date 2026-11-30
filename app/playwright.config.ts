@@ -45,7 +45,7 @@ export default defineConfig({
     {
       command: `npx vite --mode test --port ${DEV_PORT} --strictPort`,
       url: `http://localhost:${DEV_PORT}`,
-      reuseExistingServer: !CI,
+      reuseExistingServer: false, // a server already on the port may be another worktree's branch
       timeout: 120_000,
     },
     {
@@ -53,7 +53,7 @@ export default defineConfig({
       command: `npx vite build --outDir dist-e2e --emptyOutDir --logLevel warn && npx vite preview --outDir dist-e2e --port ${PROD_PORT} --strictPort`,
       url: `http://localhost:${PROD_PORT}/portrait-lab/`,
       env: { BASE_PATH: '/portrait-lab/' },
-      reuseExistingServer: !CI,
+      reuseExistingServer: false, // a server already on the port may be another worktree's branch
       timeout: 180_000,
     },
   ],
