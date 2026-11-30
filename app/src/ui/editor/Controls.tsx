@@ -88,7 +88,7 @@ export function PresetChips({ info, presetId, basePreset, onPreset }: PresetChip
         >
           <Pencil aria-hidden className="size-3.5" />
           Custom
-          {base && <span className="font-normal text-muted-foreground">from {base}</span>}
+          {base && <span className="font-normal text-muted-foreground"> from {base}</span>}
         </span>
       )}
     </div>

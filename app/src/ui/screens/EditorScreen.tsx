@@ -32,6 +32,8 @@ interface Props {
   getRenderer: () => Renderer | null;
   bus: RenderBus;
   problem?: RenderProblem;
+  /** The renderer has drawn these signals at least once (until then there is nothing to export). */
+  drawn: boolean;
   /** The cropped photo, for press-and-hold comparison. */
   original: ImageData | null;
   onChangeCrop?: () => void;
@@ -47,6 +49,7 @@ export function EditorScreen({
   getRenderer,
   bus,
   problem,
+  drawn,
   original,
   onChangeCrop,
   onNewPhoto,
@@ -57,7 +60,9 @@ export function EditorScreen({
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const [comparing, setComparing] = useState(false);
-  const [notice, setNotice] = useState('');
+  // `id` restarts the timer when the same notice is shown twice in a row
+  const [notice, setNotice] = useState({ text: '', id: 0 });
+  const say = (text: string) => setNotice((n) => ({ text, id: n.id + 1 }));
   const originalRef = useRef<HTMLCanvasElement>(null);
 
   // The original crop, drawn once per photo into the comparison layer.
@@ -70,8 +75,8 @@ export function EditorScreen({
   }, [original]);
 
   useEffect(() => {
-    if (!notice) return;
-    const t = setTimeout(() => setNotice(''), 4000);
+    if (!notice.text) return;
+    const t = setTimeout(() => setNotice((n) => ({ ...n, text: '' })), 4000);
     return () => clearTimeout(t);
   }, [notice]);
 
@@ -103,16 +108,22 @@ export function EditorScreen({
   };
   const onReset = () => applyPreset(basePreset);
   const onCopyLink = async () => {
-    const link = writeHash(effect, params);
+    const { link, written } = writeHash(effect, params);
     try {
       await navigator.clipboard.writeText(link);
-      setNotice('Link copied. It restores this look (never the photo).');
+      say('Link copied. It restores this look (never the photo).');
     } catch {
-      setNotice('Could not copy automatically: the link is in the address bar.');
+      say(
+        written
+          ? 'Could not copy automatically: the link is in the address bar.'
+          : 'Could not copy the link. Try again in a moment.',
+      );
     }
   };
 
   const unavailable = !!problem;
+  // A look that cannot be drawn closes the export dialog for good (it must not reopen when the problem clears).
+  if (unavailable && exportOpen) setExportOpen(false);
   const holdKeys = (e: KeyboardEvent, down: boolean) => {
     if (e.key !== ' ' && e.key !== 'Enter') return;
     e.preventDefault();
@@ -148,6 +159,7 @@ export function EditorScreen({
           <canvas
             ref={canvasRef}
             data-testid="preview"
+            data-rendered={drawn && !problem ? 'true' : undefined}
             role="img"
             aria-label={`Preview: ${label}`}
             className="block size-full rounded-lg border bg-card"
@@ -168,9 +180,15 @@ export function EditorScreen({
               Original
             </span>
           )}
+          {/* Live region for the problem message (the overlay below is visual) */}
+          <p role="status" className="sr-only">
+            {problem
+              ? `${problem.kind === 'unavailable' ? 'This look is not available yet' : 'This look could not be drawn'}: ${problem.message}`
+              : ''}
+          </p>
           {problem && !comparing && (
             <div
-              role="status"
+              aria-hidden // announced by the live region above
               data-testid="render-problem"
               className="absolute inset-0 flex flex-col items-center justify-center gap-2 rounded-lg border bg-card p-6 text-center"
             >
@@ -204,6 +222,8 @@ export function EditorScreen({
               onKeyUp={(e) => holdKeys(e, false)}
               onBlur={() => setComparing(false)}
               onContextMenu={(e) => e.preventDefault()}
+              // A screen reader's activation is a click with no pointer or key events: toggle instead.
+              onClick={(e) => e.detail === 0 && setComparing((c) => !c && !!original)}
               title="Press and hold to see the original photo"
               className="absolute right-2 bottom-2 touch-none bg-background/85 select-none"
             >
@@ -214,7 +234,8 @@ export function EditorScreen({
         </div>
       </div>
 
-      <div className="@container flex flex-col gap-4 md:sticky md:top-4 md:row-span-2 md:max-h-[calc(100svh-2rem)] md:self-start md:overflow-y-auto md:pr-1 md:pb-4">
+      {/* On phones, a focused control must not end up under the sticky preview: scroll margin above it. */}
+      <div className="@container flex flex-col gap-4 max-md:**:scroll-mt-[calc(46svh+2rem)] md:sticky md:top-4 md:row-span-2 md:max-h-[calc(100svh-2rem)] md:self-start md:overflow-y-auto md:pr-1 md:pb-4">
         <div className="grid grid-cols-2 gap-2 @sm:grid-cols-4">
           <Button variant="secondary" onClick={onShuffle}>
             <Shuffle aria-hidden />
@@ -228,13 +249,14 @@ export function EditorScreen({
             <Link2 aria-hidden />
             Copy link
           </Button>
-          <Button onClick={() => setExportOpen(true)} disabled={unavailable}>
+          <Button onClick={() => setExportOpen(true)} disabled={unavailable || !drawn}>
             <Download aria-hidden />
             Export
           </Button>
         </div>
-        <p role="status" className="min-h-4 text-xs text-muted-foreground empty:hidden">
-          {notice}
+        {/* Live regions stay in the DOM (empty) so their updates are announced; this one costs no extra gap. */}
+        <p role="status" className="-my-2 min-h-4 text-xs text-muted-foreground">
+          {notice.text}
         </p>
 
         <Tabs value={effect} onValueChange={selectEffect}>
@@ -275,7 +297,7 @@ export function EditorScreen({
       </div>
 
       <ExportDialog
-        open={exportOpen && !unavailable}
+        open={exportOpen}
         onOpenChange={setExportOpen}
         getRenderer={getRenderer}
         suggestedName={fileName(effect as EffectId, presetId)}

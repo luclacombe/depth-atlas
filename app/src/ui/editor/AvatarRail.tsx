@@ -46,6 +46,7 @@ export function AvatarRail({ getRenderer, bus, ok }: Props) {
     // Whether the renderer's last render() drew the current look. Tracked from the bus, not from props: a
     // refresh runs right after the render event, before React has re-rendered this component.
     let drawable = false;
+    let lastFlush = -Infinity;
     const refresh = async () => {
       const r = getRenderer();
       // after a failed render, toBitmap would still return the previous look
@@ -77,17 +78,27 @@ export function AvatarRail({ getRenderer, bus, ok }: Props) {
     };
     const t = throttle(() => void refresh(), RAIL_INTERVAL_MS);
     const off = bus.on((e) => {
+      // A release is reported before the last value is rendered: the commit refresh waits for that frame.
       if (e === 'rendered') {
         drawable = true;
         t.request();
-      } else if (e === 'failed') {
+      } else if (e === 'failed' || e === 'cleared') {
         drawable = false;
         seq++; // drop a refresh in flight
         t.cancel();
         setDrawn(false);
-      }
-      // A release is reported before the last value is rendered: refresh once that frame has been drawn.
-      else if (e === 'commit') requestAnimationFrame(() => requestAnimationFrame(() => alive && t.flush()));
+      } else if (e === 'commit')
+        requestAnimationFrame(() =>
+          requestAnimationFrame(() => {
+            if (!alive) return;
+            // Held arrow keys commit ~30 times a second: within the throttle window, just request.
+            if (performance.now() - lastFlush < RAIL_INTERVAL_MS) t.request();
+            else {
+              lastFlush = performance.now();
+              t.flush();
+            }
+          }),
+        );
     });
     return () => {
       alive = false;
@@ -127,23 +138,26 @@ export function AvatarRail({ getRenderer, bus, ok }: Props) {
         </h2>
         <p className="text-xs text-muted-foreground">GitHub sizes: 296, 96 and 40 px</p>
       </div>
-      <div className="grid gap-3 lg:grid-cols-2">
+      <div className="grid gap-3">
         {PAGES.map((page, pi) => (
           <figure
             key={page.id}
             data-testid={`rail-${page.id}`}
-            className="flex flex-col gap-3 rounded-lg border p-3"
+            className="@container/fig rounded-lg border p-3"
             style={{ background: page.bg }}
           >
-            {/* 296 on its own row (CSS-scaled down on narrow screens), then 96 and 40 */}
-            {circle(page, pi, 0)}
-            <div className="flex items-end gap-3">
-              {circle(page, pi, 1)}
-              {circle(page, pi, 2)}
-              <figcaption className={cn('ml-auto self-end text-right text-xs', page.fg)}>
-                {page.caption}
-                {!ok && <span className="block">No image for this look</span>}
-              </figcaption>
+            {/* 296 first, at true size whenever it fits (CSS-scaled down on narrow phones); 96 and 40 below it,
+                or beside it when the panel is wide enough */}
+            <div className="flex flex-col gap-3 @[540px]/fig:flex-row @[540px]/fig:items-end">
+              {circle(page, pi, 0)}
+              <div className="flex flex-1 items-end gap-3">
+                {circle(page, pi, 1)}
+                {circle(page, pi, 2)}
+                <figcaption className={cn('ml-auto self-end text-right text-xs', page.fg)}>
+                  {page.caption}
+                  {!ok && <span className="block">No image for this look</span>}
+                </figcaption>
+              </div>
             </div>
           </figure>
         ))}

@@ -12,7 +12,7 @@ function TabsList({ className, ...props }: React.ComponentProps<typeof TabsPrimi
     <TabsPrimitive.List
       data-slot="tabs-list"
       className={cn(
-        'inline-flex h-9 w-full items-center justify-center rounded-lg bg-secondary p-[3px] text-muted-foreground',
+        'inline-flex h-9 w-full items-center justify-center rounded-lg bg-secondary p-[3px] text-foreground/75',
         className,
       )}
       {...props}
