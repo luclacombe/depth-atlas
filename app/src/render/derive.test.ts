@@ -1,4 +1,5 @@
-// Derive step vs the Python reference (vectors from tools/export_derive_vectors.py, explore/appref/derive.py).
+// Derive step vs the Python reference (explore/appref/derive.py; vectors from tools/export_test_vectors.py: the v0
+// cases, and T3's from explore/appref/vectors_derive.py).
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { PNG } from 'pngjs';
@@ -11,6 +12,7 @@ import {
   gradient,
   normalsFromDs,
   packTextures,
+  lumNorm,
   rank,
   reflect,
   type Fields,
@@ -102,6 +104,25 @@ describe('blur (scipy.ndimage.gaussian_filter)', () => {
   });
 });
 
+describe('T3 lumN', () => {
+  it('lumN matches appref exactly (synthetic photo, the mask plays no part)', () => {
+    const c = loadCase('t3');
+    expect(Array.from(derive(rawFromCase(c)).lumN)).toEqual(Array.from(c.arrays.lumN));
+  });
+  it('lumN matches appref exactly on fixture a', () => {
+    const c = loadCase('t3_fixture_a');
+    const png = PNG.sync.read(readFileSync(`${FIXTURES}/a/image.png`));
+    const lum = derive({
+      size: 1024,
+      image: new Uint8ClampedArray(png.data),
+      depth: new Float32Array(1024 * 1024),
+      mask: new Float32Array(1024 * 1024),
+    }).lum;
+    const got = lumNorm(lum);
+    expect(Array.from(c.arrays.index, (i) => got[i])).toEqual(Array.from(c.arrays.lumN));
+  });
+});
+
 describe('rank, gradient, normals', () => {
   it('rank is searchsorted-left / len', () => {
     const r = rank([0, 0.1, 0.2, 0.3, 0.5, 0.9], Float64Array.from([0.1, 0.2, 0.2, 0.5]));
@@ -163,7 +184,7 @@ describe('derive vs appref (synthetic 64 x 64)', () => {
   });
   it('zero range and zero std give 0, never NaN', () => {
     const f = derive(rawFromCase(loadCase('flat')));
-    for (const a of [f.ds, f.detail, f.detBg, f.lumBg]) expect(a.every((v) => v === 0)).toBe(true);
+    for (const a of [f.ds, f.detail, f.detBg, f.lumBg, f.lumN]) expect(a.every((v) => v === 0)).toBe(true);
     for (const a of [f.eq, f.nx, f.ny, f.nz]) expect(a.every(Number.isFinite)).toBe(true);
   });
   it('a float32 blur of a flat region (ulp noise) is not blown up to +-1', () => {
@@ -202,13 +223,16 @@ describe('derive vs appref (fixture a, 1024 x 1024, 4096 sampled pixels)', () =>
       expect(fracOver(got, want, tol), `fixture a ${field}`).toBeLessThanOrEqual(0.001);
       expect(maxAbsDiff(got, want), `fixture a ${field} max`).toBeLessThan(Math.max(10 * tol, 1e-4));
     }
-    const { t0: T0, t1, t2 } = packTextures(f);
+    const { t0: T0, t1, t2, t3 } = packTextures(f);
     expect(T0.length).toBe(n * n * 4);
-    expect([T0[4 * 7], T0[4 * 7 + 1], t1[4 * 7 + 3], t2[4 * 7 + 3]]).toEqual([
+    expect(t3.length).toBe(n * n * 2);
+    expect([T0[4 * 7], T0[4 * 7 + 1], t1[4 * 7 + 3], t2[4 * 7 + 3], t3[2 * 7], t3[2 * 7 + 1]]).toEqual([
       f.depth[7],
       f.eq[7],
       f.lumBg[7],
       f.mask[7],
+      f.lumN[7],
+      f.ds[7],
     ]);
   });
 });

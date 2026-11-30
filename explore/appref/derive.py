@@ -115,6 +115,14 @@ def det_bg_from_depth(depth, bg, eps=0.0):
     return np.clip(safe_div(h, h[bg].std(), eps), -3, 3)
 
 
+def lum_n_field(lum):
+    """T3's lumN (engine.md 4.1): luminance stretched over the whole image, the lab's `bayer_hd` (its 1e-6, not
+    safe_div: the divisor is a range plus 1e-6, never zero). In float64, where the lab stays in float32: the browser's
+    selection percentile (core/numeric.ts) is numpy's float64 one, and the two differ by float32 rounding only."""
+    lum = np.asarray(lum, np.float64)
+    return np.clip((lum - pct(lum, 2)) / (np.ptp(lum) + 1e-6), 0, 1)
+
+
 def lum_bg_field(lum, bg, eps=0.0):
     l = blur(lum, 2.5)
     lo, hi = pct(l[bg], [1, 99])
@@ -124,7 +132,7 @@ def lum_bg_field(lum, bg, eps=0.0):
 @dataclass
 class Fields:
     """Derived fields at N x N (texture packing in the browser: T0 depth/eq/m15/m08, T1 detail/eqBg/detBg/lumBg,
-    T2 normal)."""
+    T2 normal + mask, T3 lumN/ds)."""
     depth: np.ndarray
     eq: np.ndarray
     m15: np.ndarray
@@ -134,10 +142,11 @@ class Fields:
     detBg: np.ndarray
     lumBg: np.ndarray
     normal: np.ndarray  # N x N x 3
-    # not textures, kept for diagnostics (mask = RawSignals.mask, used by the depth effect)
+    # mask: RawSignals.mask (T2.a, the depth effect's subject style); lumN, ds: T3; lum: not a texture
     mask: np.ndarray | None = None
     lum: np.ndarray | None = None
     ds: np.ndarray | None = None
+    lumN: np.ndarray | None = None
     subject_fallback: bool = False
     background_fallback: bool = False
 
@@ -187,5 +196,5 @@ def derive(image, depth, mask, *, detail=None, normal=None, det_bg=None, eps=0.0
         lum_bg = lum_bg_field(lum, bg, eps)
 
     return Fields(depth=depth, eq=eq, m15=blur(smask, 1.5), m08=blur(smask, 0.8), detail=detail, eqBg=eq_bg,
-                  detBg=det_bg, lumBg=lum_bg, normal=normal, mask=smask, lum=lum, ds=ds, subject_fallback=bool(sub_fb),
-                  background_fallback=bool(bg_fb))
+                  detBg=det_bg, lumBg=lum_bg, normal=normal, mask=smask, lum=lum, ds=ds, lumN=lum_n_field(lum),
+                  subject_fallback=bool(sub_fb), background_fallback=bool(bg_fb))

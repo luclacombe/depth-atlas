@@ -1,0 +1,22 @@
+{
+ "case": "t3",
+ "arrays": [
+  {
+   "name": "image",
+   "length": 12288
+  },
+  {
+   "name": "depth",
+   "length": 4096
+  },
+  {
+   "name": "maskIn",
+   "length": 4096
+  },
+  {
+   "name": "lumN",
+   "length": 4096
+  }
+ ],
+ "n": 64
+}

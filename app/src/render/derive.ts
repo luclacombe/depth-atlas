@@ -3,7 +3,7 @@
 // Port of explore/appref/derive.py. It follows numpy/scipy's dtypes and arithmetic order (float32 vs float64
 // intermediates, scipy's symmetric correlate1d sum order, numpy's percentile and gradient) so fields agree with the
 // reference to float32 rounding; unit tests compare against vectors exported from appref.
-import { percentileSorted } from '@/core/numeric';
+import { percentile, percentileSorted } from '@/core/numeric';
 import type { RawSignals } from '@/core/signals';
 
 export type F32 = Float32Array;
@@ -31,8 +31,10 @@ export interface Fields {
   nz: F32;
   /** The mask the effects use: RawSignals.mask, or all ones on the subject fallback. */
   mask: F32;
-  // diagnostics (not uploaded)
+  /** T3 (engine.md §4.1): luminance stretched over the whole image (lab bayer_hd), and ds. */
+  lumN: F32;
   ds: F32;
+  /** Not uploaded; the field groups read it (render/fields/types.ts GroupFields). */
   lum: F32;
   subjectFallback: boolean;
   backgroundFallback: boolean;
@@ -228,6 +230,23 @@ export function detailMasked(depth: F32, mask: F32, n: number): F32 {
   return b;
 }
 
+/**
+ * T3's lumN = clamp((lum - pct(lum, 2)) / (max(lum) - min(lum) + 1e-6)) over the whole image: the lab's bayer_hd
+ * (its + 1e-6, as the spec gives it). In float64 like appref's lum_n_field, so the selection percentile of
+ * core/numeric matches numpy to the last bit (the lab's float32 differs by float32 rounding only).
+ */
+export function lumNorm(lum: F32): F32 {
+  const p2 = percentile(lum, 2);
+  let mn = Infinity;
+  let mx = -Infinity;
+  for (const v of lum) {
+    if (v < mn) mn = v;
+    if (v > mx) mx = v;
+  }
+  const den = mx - mn + 1e-6;
+  return lum.map((v) => clamp((v - p2) / den, 0, 1));
+}
+
 /** Derive every field from RawSignals (image RGBA8, depth and mask 0..1 at size x size). */
 export function derive(raw: Pick<RawSignals, 'size' | 'image' | 'depth' | 'mask'>): Fields {
   const n = raw.size;
@@ -316,6 +335,7 @@ export function derive(raw: Pick<RawSignals, 'size' | 'image' | 'depth' | 'mask'
 
   return {
     size: n,
+    lumN: lumNorm(lum),
     depth,
     eq,
     m15,
@@ -335,14 +355,17 @@ export function derive(raw: Pick<RawSignals, 'size' | 'image' | 'depth' | 'mask'
   };
 }
 
-/** RGBA32F texture packing (effects.md §1): T0 = (depth, eq, m15, m08), T1 = (detail, eqBg, detBg, lumBg),
- * T2 = (nx, ny, nz, mask). Row 0 = image top (uploaded unflipped). */
-export function packTextures(f: Fields): { t0: F32; t1: F32; t2: F32 } {
+/** Texture packing (effects.md §1, engine.md §4.1): RGBA32F T0 = (depth, eq, m15, m08), T1 = (detail, eqBg,
+ * detBg, lumBg), T2 = (nx, ny, nz, mask); RG32F T3 = (lumN, ds). Row 0 = image top (uploaded unflipped). */
+export function packTextures(f: Fields): { t0: F32; t1: F32; t2: F32; t3: F32 } {
   const N2 = f.size * f.size;
   const t0 = new Float32Array(N2 * 4);
   const t1 = new Float32Array(N2 * 4);
   const t2 = new Float32Array(N2 * 4);
+  const t3 = new Float32Array(N2 * 2);
   for (let i = 0; i < N2; i++) {
+    t3[2 * i] = f.lumN[i];
+    t3[2 * i + 1] = f.ds[i];
     const o = 4 * i;
     t0[o] = f.depth[i];
     t0[o + 1] = f.eq[i];
@@ -357,5 +380,5 @@ export function packTextures(f: Fields): { t0: F32; t1: F32; t2: F32 } {
     t2[o + 2] = f.nz[i];
     t2[o + 3] = f.mask[i];
   }
-  return { t0, t1, t2 };
+  return { t0, t1, t2, t3 };
 }
