@@ -6,8 +6,9 @@
 import { defineConfig, devices } from '@playwright/test';
 
 const CI = !!process.env.CI;
-const DEV_PORT = 5174;
-const PROD_PORT = 4175;
+// Override per worktree when several test runs share the machine: E2E_DEV_PORT=5274 E2E_PROD_PORT=5275 npm run check
+const DEV_PORT = Number(process.env.E2E_DEV_PORT ?? 5174);
+const PROD_PORT = Number(process.env.E2E_PROD_PORT ?? 4175);
 const chromium = {
   ...devices['Desktop Chrome'],
   launchOptions: {
