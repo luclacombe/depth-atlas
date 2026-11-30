@@ -139,10 +139,9 @@ export default function LooksDev() {
 
   function openFixture(name: string, bitmap: ImageBitmap) {
     hasPhoto.current = true;
+    // Not closed when this action ends: a detached setPhoto still crops from it (a 1 x 1 bitmap here).
     void act(`loading fixture ${name}`, (e, signal) =>
-      e
-        .setPhoto(bitmap, { x: 0, y: 0, size: 1 }, want.current.subject, progress, signal)
-        .finally(() => bitmap.close()),
+      e.setPhoto(bitmap, { x: 0, y: 0, size: 1 }, want.current.subject, progress, signal),
     );
   }
 

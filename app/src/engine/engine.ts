@@ -93,7 +93,10 @@ function detach<T>(work: Promise<T>, ...signals: (AbortSignal | undefined)[]): P
   if (live.length === 0) return work;
   return new Promise<T>((resolve, reject) => {
     const abort = () => reject(new Cancelled());
-    if (live.some((s) => s.aborted)) return abort();
+    if (live.some((s) => s.aborted)) {
+      work.catch(() => {}); // nobody waits for it: its failure must not surface as unhandled
+      return abort();
+    }
     live.forEach((s) => s.addEventListener('abort', abort, { once: true }));
     void work.then(resolve, reject).finally(() => live.forEach((s) => s.removeEventListener('abort', abort)));
   });
