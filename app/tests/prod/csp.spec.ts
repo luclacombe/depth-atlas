@@ -1,9 +1,11 @@
 // Production build in CI (foundation.md §6): the CSP is only in the build, and the dev-server tests never touch
 // the model path. Here Hugging Face is stubbed with 404s (no downloads in CI), so a photo runs through the real
-// worker up to the model fetch: that fetch must reach the stub, nothing may go to another host, no CSP violation
-// may happen, and the failure must surface as an error the user can act on.
+// signals facade up to the model fetch: that fetch (from the page's model store since M5) must reach the stub,
+// nothing may go to another host, no CSP violation may happen, and the failure must surface as an error the user
+// can act on.
 // The page's <meta> CSP does not reach the signals worker (a worker loaded from a URL takes its policy from
-// response headers), so the worker enforces its own allowlist; the test checks it from inside the live worker.
+// response headers), so the worker enforces its own allowlist, the app's origin only (it gets model bytes from the
+// page); the test checks it from inside the live worker.
 import { resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
 
@@ -19,7 +21,7 @@ test('CSP holds, only allowed hosts, a model failure is shown and Cancel returns
   const hf: string[] = [];
   const foreign: string[] = [];
   const csp: string[] = [];
-  // Hold the stubbed model responses until the in-worker check below has run (the worker is retired on failure).
+  // Hold the stubbed model responses until the in-worker check below has run.
   let release = () => {};
   const held = new Promise<void>((r) => (release = r));
   await context.route(HF, async (route) => {
@@ -53,14 +55,23 @@ test('CSP holds, only allowed hosts, a model failure is shown and Cancel returns
   const signalsWorker = page.waitForEvent('worker', (w) => !w.url().includes('derive'));
   await page.getByRole('button', { name: 'Continue' }).click();
   const worker = await signalsWorker;
-  await expect.poll(() => hf.length, { message: 'the worker never reached Hugging Face' }).toBeGreaterThan(0);
-  const blocked = await worker.evaluate(() =>
-    fetch('https://cdn.jsdelivr.net/npm/onnxruntime-web/dist/ort.wasm').then(
-      () => 'fetched',
-      (e: Error) => e.message,
-    ),
-  );
-  expect(blocked).toMatch(/host allowlist/);
+  await expect
+    .poll(() => hf.length, { message: 'the model store never reached Hugging Face' })
+    .toBeGreaterThan(0);
+  for (const url of [
+    'https://cdn.jsdelivr.net/npm/onnxruntime-web/dist/ort.wasm',
+    'https://huggingface.co/onnx-community/depth-anything-v2-small/resolve/main/onnx/model.onnx',
+  ]) {
+    const blocked = await worker.evaluate(
+      (u) =>
+        fetch(u).then(
+          () => 'fetched',
+          (e: Error) => e.message,
+        ),
+      url,
+    );
+    expect(blocked, url).toMatch(/host allowlist/);
+  }
   release();
 
   await expect(page.getByRole('alert')).toBeVisible({ timeout: 60_000 });

@@ -30,14 +30,9 @@ test('the start screen links to the licence notices, which cover the models and 
     'onnx-community/dinov2-small',
   ])
     expect(text).toContain(`Files: https://huggingface.co/${repo}\n`);
-  // the main bundle, the signals worker (transformers.js, ONNX Runtime) and the CSS
-  for (const pkg of [
-    'react@',
-    'react-dom@',
-    '@huggingface/transformers@',
-    'onnxruntime-web@',
-    'tailwindcss@',
-  ])
+  // the main bundle, the signals worker (ONNX Runtime) and the CSS
+  for (const pkg of ['react@', 'react-dom@', 'onnxruntime-web@', 'tailwindcss@'])
     expect(text, pkg).toMatch(new RegExp(`^${pkg.replace(/[/.]/g, '\\$&')}\\S+\\nLicense: \\S+`, 'm'));
+  expect(text).not.toContain('@huggingface/transformers'); // gone since M5: the worker runs ONNX Runtime directly
   expect(text).not.toContain('ships no licence file');
 });
