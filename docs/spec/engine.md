@@ -13,7 +13,7 @@ flowchart LR
   F[photo + crop] --> SW
   subgraph SW[signals worker: ONNX Runtime]
     D[depth: DA-V2 Small]
-    M[mask: MODNet or BiRefNet_lite]
+    M[mask: MODNet, or BiRefNet_lite in its own worker]
     E[edges: TEED, lazy]
     X[features: DINOv2-small, lazy]
   end
@@ -101,20 +101,22 @@ One model per task in phase 1 (the catalogue, section 7, names it). Inputs are t
 | `edges` | `teed` | 1024 as is, BGR, 0..255 minus `(104.007, 116.669, 122.679)` | stretch p50..p99.5 to 0..1 (this export's floor is about 0.44, not 0) | 0.11 s / 0.74 s |
 | `features` | `dinov2-small` | same as depth: 518, antialiased bicubic, ImageNet mean/std (recomputed per call: a few ms, no extra worker state) | `last_hidden_state` without the CLS token: 37 x 37 x 384 | 0.09 s / 2.4 s |
 
-Preprocessing references: `explore/m4_models.py` (`SPEC`, `preprocess`, `to_mask`) and `explore/m4_looks.py` (edge stretch). U3a moves them into `explore/appref/signals_onnx.py`, the Python twin the browser code is tested against (v0 pattern).
+Preprocessing references: `explore/m4_models.py` (`SPEC`, `preprocess`, `to_mask`) and `explore/m4_looks.py` (edge stretch). U3a adds them to `explore/appref/signals_onnx.py` (which already holds v0's two models), the Python twin the browser code is tested against (v0 pattern).
 
 ### 3.2 ONNX Runtime directly; transformers.js goes
 
-v0 used transformers.js only to load two models (`AutoModel.from_pretrained`); preprocessing and postprocessing were already our own code. TEED cannot be loaded by transformers.js (its repo has no `config.json`), and the M4 spike ran TEED and the BiRefNet exports only through ONNX Runtime directly. Two loaders for five models would be more code than one, so all five load through `onnxruntime-web` (`onnxruntime-web/webgpu`, the same pinned build, 1.31.0-dev.20260914, already a dependency), with `InferenceSession.create(bytes, options)`. The M4 spike ran both v0 models this way and matched onnxruntime CPU (DA-V2 Small r 1.0, MODNet IoU 0.997), so the switch is measured, not hoped. What it buys: one loader, model files under our own control (the ModelStore, section 7), and a smaller worker bundle (not measured; U3 records it).
+v0 used transformers.js only to load two models (`AutoModel.from_pretrained`); preprocessing and postprocessing were already our own code. The M4 spike ran all five models through ONNX Runtime directly and matched onnxruntime CPU; whether transformers.js could load TEED and the BiRefNet exports was not tested (the M4 notes say its classes do not know them; not verified). The decision does not rest on that: one loader for five models is less code than a library plus a loader, so all five load through `onnxruntime-web` (`onnxruntime-web/webgpu`, the same pinned build, 1.31.0-dev.20260914, already a dependency), with `InferenceSession.create(bytes, options)`. The M4 spike ran both v0 models this way and matched onnxruntime CPU (DA-V2 Small r 1.0, MODNet IoU 0.997), so the switch is measured, not hoped. What it buys: one loader, model files under our own control (the ModelStore, section 7), and possibly a smaller worker bundle (not measured; U3 records the before and after sizes).
 
-Session options per model stay in code next to the task table: MODNet on WebGPU keeps `preferredLayout: 'NCHW'` (v0 Conv bug); WASM single-threaded (`ort.env.wasm.numThreads = 1`, no COOP/COEP on Pages); `ort.env.wasm.wasmPaths` = our own copies of the asyncify `.mjs` and `.wasm` (as v0). Without transformers.js re-hosting the ORT factory as a blob, the CSP may drop `blob:` from `script-src`: U3 removes it if the `prod` Playwright project stays green.
+U3 records each export's input and output tensor types in the task table. A float16 output is converted to float32 with the bit-level helper from `spikes/m4-models/src/bench.ts` (`Float16Array` is not in every target browser). Session options per model stay in code next to the task table: MODNet on WebGPU keeps `preferredLayout: 'NCHW'` (v0 Conv bug); WASM single-threaded (`ort.env.wasm.numThreads = 1`, no COOP/COEP on Pages); `ort.env.wasm.wasmPaths` = our own copies of the asyncify `.mjs` and `.wasm` (as v0). Without transformers.js re-hosting the ORT factory as a blob, the CSP may drop `blob:` from `script-src`: U3 removes it if the `prod` Playwright project stays green.
 
 ### 3.3 Loading, sessions and fallback
 
-- **Bytes come from the facade.** The main-thread facade (`signals/index.ts`) asks the ModelStore for the variant this device needs (downloading it if absent, with progress), reads the bytes and transfers them to the worker (`{ type: 'load', model, bytes }`; the facade created the buffer, so transferring it follows the copy-never-transfer rule). The worker never fetches models; its fetch allowlist (`signals/allowlist.ts`) shrinks to its own origin.
-- **Backend per worker, as v0.** On any WebGPU failure the facade terminates the worker, starts a WASM worker, reloads the sessions it needs (bytes from the store; the WASM variant may need a download) and retries. BiRefNet has no WASM build of the 1024 export, so a WebGPU failure there means the 512 export on WASM. If the fallback needs a file that is not stored and belongs to a `web-optional` model, it rejects with `ModelNotInstalled` instead of downloading (see the downloads rule below).
-- **Session policy (bounded memory).** Keep at most three sessions: depth, the current mask model, and the most recently used lazy model (`teed` or `dinov2-small`). Loading a fourth releases the oldest lazy one; switching person to object releases MODNet (it reloads from cached bytes in about 0.3 s when switching back). Why: v0 measured 0.67 + 0.85 GB for depth and 0.3 + 0.3 GB for MODNet on WebGPU; BiRefNet's and DINO's memory are not measured, and keeping every session alive is the one way to blow the 1.5 GB per-process budget. U3 measures them as M0 did and records the numbers.
-- **Downloads and consent.** `run()` downloads a missing `web-default` model itself, with progress (as v0 does). A missing `web-optional` model (DINOv2, BiRefNet) is never downloaded by `run()`: it rejects with `ModelNotInstalled { model, bytes }`, and the UI downloads it through the store after the user agrees (Waits on UX 3). This one rule gives consent for optional downloads without a flag, and covers the fallback case above.
+- **Bytes come from the facade.** The main-thread facade (`signals/index.ts`) picks the variant for the worker's backend (`pickVariant`, section 7.1), reads the bytes from the ModelStore (downloading a `web-default` model first, with progress) and transfers them to the worker (`{ type: 'load', model, bytes }`; the facade created the buffer, so transferring it follows the copy-never-transfer rule). Workers never fetch models; the fetch allowlist (`signals/allowlist.ts`) shrinks to the app's own origin.
+- **Two workers.** The *main* signals worker runs depth, MODNet, TEED and DINOv2, with v0's backend rule: on any WebGPU failure the facade terminates it, starts a WASM worker for the rest of the session (as v0, `signals/index.ts`), reloads the sessions it needs and retries. The *object* worker runs only `mask-object`: created when object mode is first used for a photo, terminated when the user leaves object mode. It tries the 1024 export on WebGPU; if that fails (or the adapter lacks `shader-f16`), it retries the 512 export on WASM in that worker only, so one optional model failing never demotes depth and MODNet. Why a separate worker: BiRefNet is the largest model (114.8 MB file), ONNX Runtime keeps its WebGPU buffer pool and WASM heap at their high-water mark after a session is released (`spikes/browser-models/REPORT.md`, memory section), and terminating a worker is the only way to give that memory back.
+- **Session policy in the main worker.** Keep depth, MODNet (until the user leaves person mode) and the most recently used of TEED and DINOv2; loading the other releases it. v0 measured 0.67 + 0.85 GB (GPU process + renderer) for depth and 0.3 + 0.3 GB for MODNet on WebGPU; DINOv2's and BiRefNet's are not measured.
+- **Memory decision rule for U3.** U3 measures, as M0 did (macOS `footprint` of Chrome's GPU and renderer processes, peak), four states: person mode with a features look, object mode with a features look, each on WebGPU and on WASM. The limit is the v0 rule: 1.5 GB per process. If a state exceeds it: (1) move `features` to the object-worker pattern too (its own worker, terminated after each run; features are cached per photo, so it runs once); (2) if still over, release the depth session after each photo's depth is computed (reloads from stored bytes in about 0.4 s on the next photo). U3 applies the first step that brings every state under the limit and records the numbers in `signals/README.md`.
+- **Downloads and consent.** `run()` downloads a missing `web-default` model itself, with progress (as v0 does). A missing `web-optional` model (DINOv2, BiRefNet) is never downloaded by `run()`: it rejects with `ModelNotInstalled { model, bytes }`, and the UI downloads it through the store after the user agrees (Waits on UX 3). The 512 fallback is the same model entry, so it needs the same consent: if its file is absent, the object worker rejects with `ModelNotInstalled` for that variant (98.5 MB).
+- **Cancellation.** A caller's `AbortSignal` only detaches that caller: its promise rejects with `Cancelled`, but a download keeps going and is stored (a re-crop at 90% of a 99 MB download does not start it again), and a model run already sent to a worker finishes (at most about 2 s) and its output is cached if the photo is still current, else dropped. Only the library's cancel button stops a download (`ModelStore.cancel`, section 7.2). A new photo stops nothing in flight; it only makes older results stale.
 - **Errors** stay the v0 types (`ModelLoadFailed`, `OutOfMemory`, `Cancelled`) plus `ModelNotInstalled` (`core/signals-api.ts`); a lazy task that fails leaves the photo's other state intact.
 
 ### 3.4 Where each new signal runs, when, memory, and the fallback
@@ -123,12 +125,12 @@ Session options per model stay in code next to the task table: MODNet on WebGPU 
 |---|---|---|---|---|
 | Normals (from depth) | derive worker, base fields (as v0) | every photo | part of T2 (16.8 MB GPU) | same code (CPU) |
 | FFT fields | derive worker (JS FFT) | first Fourier look per photo and mode | 33.6 MB GPU; about 150 MB transient in the worker (float64 complex arrays) | same code |
-| Relief (integrated normals + CLAHE) | derive worker | first relief look per photo and mode | 4.2 MB GPU | same code |
+| Relief (depth detail + CLAHE) | derive worker | first relief look per photo and mode | 4.2 MB GPU | same code |
 | TEED edges | signals worker (model), derive (upload) | first ink look per photo | model 0.2 MB; output 4.2 MB; 4.2 MB GPU | WASM, 0.74 s |
 | DINOv2 features | signals worker (model), derive worker (reduction to colours) | model: first features look per photo; reduction: per photo and mode | model 44.4 MB file, session memory not measured; output 2.1 MB; 33.6 MB GPU | WASM fp16, 2.4 s |
-| BiRefNet object mask | signals worker | object mode | 114.8 MB file, session memory not measured | 512 export on WASM, 4.7 s, 98.5 MB |
+| BiRefNet object mask | object worker (own, terminated when leaving object mode) | object mode, once per photo | 114.8 MB file, session memory not measured | 512 export on WASM in the object worker, 4.7 s, 98.5 MB |
 
-DINOv2 runs fp16 on both backends: fp16 on the GPU computes in half precision, but the colours are not sensitive to it (M4: r 0.9996 vs CPU, same PCA colours). This differs from depth, where half precision breaks topo lines.
+DINOv2 runs fp16 where it can (WebGPU with `shader-f16`, and WASM): fp16 on the GPU computes in half precision, but the colours are not sensitive to it (M4: r 0.9996 vs CPU, same PCA colours). This differs from depth, where half precision breaks topo lines.
 
 ### 3.5 Contract changes (`core/signals-api.ts`)
 
@@ -178,11 +180,25 @@ Derive time stays about 0.9 s. New percentile code uses selection instead of a f
 
 ### 4.2 Field groups
 
-Each group is a pure function in `render/fields/<group>.ts`, run in the derive worker on the photo's `Fields` (which the worker keeps per photo and mode) plus, for two groups, a model output. Each has a Python twin in `explore/appref/` and unit tests against vectors from it.
+Each group is a pure function in `render/fields/<group>.ts`, run in the derive worker on the five fields groups read (kept per photo and mode; the rest of `Fields` is dropped after packing) plus, for two groups, a model output. Each has a Python twin in `explore/appref/` and unit tests against vectors from it. The signature, so U4b and U4c can code against it before U4a lands (U4a creates the file):
+
+```ts
+// render/fields/types.ts
+export type GroupFields = Pick<Fields, 'size' | 'lum' | 'eq' | 'mask' | 'nx' | 'ds'>; // Fields from render/derive.ts
+export interface GroupTexture {
+  name: 'uRelief' | 'uEdges' | 'uF0' | 'uF1' | 'uD0' | 'uD1' | 'uBlocks';
+  format: 'R32F' | 'RGBA32F';
+  size: number;        // 1024, or 48 for uBlocks
+  data: Float32Array;  // size * size * channels, row-major, channels interleaved
+}
+export type GroupFn<G extends FieldGroup> = (f: GroupFields, input: FieldInputs[G]) => GroupTexture[];
+```
+
+Every group follows derive's numeric rules ([effects.md](effects.md) section 1): a division whose divisor has `|d| < 1e-6` returns 0, so a flat field (p99.5 = 0, std = 0) gives zeros, never NaN; `std` is the population std.
 
 | Group | Model input | Recipe (reference) | Textures | Time (Node V8, M3, measured) |
 |---|---|---|---|---|
-| `relief` | none | lab `relief_depth` (`explore/round2.py`): Frankot-Chellappa integration of the normals (nz clipped to 0.25..1), `det = Z - blur(Z, 10)` over its std inside the mask, `d = clip(eq + 0.08 det)`, 16-bit CLAHE (clip 2.5, 8 x 8 tiles; uint16 by truncation, as the lab's `astype`) | `uRelief` R32F | 227 ms (CLAHE 79 ms) |
+| `relief` | none | lab `relief_depth` (`explore/round2.py`), simplified: `det = ds - blur(ds, 10)` divided by its std over `mask > 0.5`, `d = clip(eq + 0.08 det)`, 16-bit CLAHE (clip 2.5, 8 x 8 tiles; uint16 by truncation, as the lab's `astype`). The lab integrates the normals (Frankot-Chellappa, 3 FFTs) to get the height `Z`; with normals derived from depth that integral is `ds` again up to scale (M4 row 3), and the scale cancels in the std division. It differs only where the lab clips `nz` at 0.25 (steep silhouettes) and at the borders (the FFT assumes a periodic image), so the lab regression for relief is approximate (looks.md 5) | `uRelief` R32F | under 0.23 s (the spike measured 227 ms with the 3 FFTs, CLAHE 79 ms of it; the simplified version is not timed on its own) |
 | `fourier` | none | lab `_phase_only`, `fourier_swap`, `fourier_bandpass`: phase-only reconstructions of `lum`, `eq`, `nx` (blur 1.3, divided by p99.5, clipped; the 0.55 gamma moves to the shader as a param), the swap (amplitude of `lum` with the phase of `eq`, scaled p1..p99.5, clipped 0..1), and three band-passes of `lum` (scaled `0.5 + r / (2 p99.5(abs r))`) at (f0, f1) = (0.0175, 0.035), (0.035, 0.07) (the lab's), (0.07, 0.14) | `uF0` RGBA32F (phase lum, phase eq, phase nx, swap), `uF1` RGBA32F (band low, mid, high, unused) | 571 ms |
 | `edges` | `edges` | none beyond the task's stretch: upload | `uEdges` R32F | (upload only) |
 | `dino` | `features` | browser recipe from `explore/m4_looks.py` `dino_fields`: PCA over the subject's patches (patch mask = area-resized mask > 0.5; all patches if fewer than 7, or in scene mode) to 6 components; each component bicubic to 1024 (cv2 `INTER_CUBIC`), guided filter with `lum` (r 8, eps 1e-3, cv2 box filter with reflect-101 borders); each normalised by its p2..p98 over `mask > 0.5`, clipped 0..1 (lab `dino_rgb`). Plus: the unguided bicubic components 0 to 2, normalised the same way (`dino_texture`, the lab's `dino_rgb(raw=True)`), `blur(g0, 2)` (`dino_topo`), and components 3 to 5 area-resized to 48 x 48 with their mask (`dino_blocks`) | `uD0` RGBA32F (g0, g1, g2, blur(g0, 2)), `uD1` RGBA32F (r0, r1, r2, `blur(eq * mask, 1)` for dino-moire), `uBlocks` 48 x 48 RGBA32F (b3, b4, b5, block mask) | 712 ms (covariance 138, eigen 344; the spike left out the three extra normalisations, the 48 x 48 resize and one blur, each a few ms) |
@@ -219,10 +235,12 @@ export type { EffectId } from './effects'; // kept: the v0 UI imports EffectId f
 ```
 
 - Texture units are fixed by name: `uT0` to `uT3` on units 0 to 3, then `uRelief` 4, `uEdges` 5, `uF0` 6, `uF1` 7, `uD0` 8, `uD1` 9, `uBlocks` 10 (WebGL2 guarantees 16). `render()` binds only the look's groups (read from `LookInfo.fields`). The renderer also learns array uniforms (`vec4[8]` for palettes, looks.md 2.3). U4a builds both, so look units never touch `render/`.
-- Group textures are created on first `addFields` and freed on `setSignals`. Context loss: the renderer keeps the packed arrays of every group it uploaded, as it already does for the base fields, and restores them all.
-- The derive worker keeps the current photo's `Fields`; `setSignals` replaces them. A stale group result (an older photo or mode) is dropped by a generation counter.
+- Group textures are created on first `addFields` and freed on `setSignals`. Context loss: the renderer restores the base textures from its packed copies (as v0) and drops every group; `hasFields` turns false and `render` throws `FieldsMissing`. Callers handle `FieldsMissing` one way everywhere: `prepare(look)`, then render, which recomputes the groups from cached model outputs in under 1 s. Keeping packed copies of the groups instead would hold up to 75.5 MB of CPU memory for a rare event.
+- The derive worker keeps the current photo's `GroupFields` (21 MB); `setSignals` replaces them. A stale group result (an older photo or mode) is dropped by a generation counter.
 
 GPU memory for fields: 58.7 MB base (T0 to T3) + 5.6 MB render target with mips, plus up to 75.5 MB of groups (relief 4.2, edges 4.2, fourier 33.6, dino 33.6): at most about 140 MB (MB = 10^6 bytes).
+
+Retained CPU memory (outside model sessions): the renderer's packed base copies 58.7 MB (v0 kept 50.3 MB for T0 to T2), the derive worker's `GroupFields` 21 MB, the engine's per-photo cache about 23 MB (crop, depth, up to two masks, edges 4.2 MB each, features 2.1 MB): about 103 MB, against about 50 MB in v0. The Fourier group adds about 150 MB transiently while it runs.
 
 ## 5. The engine
 
@@ -252,23 +270,23 @@ export interface Engine {
   exportPNG(size: number): Promise<Blob>;
   /** A copy of the current crop (the compare view). */
   original(): Uint8ClampedArray | undefined;
-  /** Dev / test: skip the models; lazy tasks missing from `outputs` fail with ModelLoadFailed. */
-  useFixture(raw: RawSignals, outputs: Partial<TaskOutputs>): Promise<void>;
   dispose(): void;
 }
 export interface EngineDeps { signals: SignalsApi; store: ModelStore; createRenderer: CreateRenderer }
 export type CreateEngine = (canvas: HTMLCanvasElement, deps: EngineDeps) => Engine;
 ```
 
+Fixtures (the parity, dev and CLI test pages, `tests/engine/`) need no hook on the engine: `engine/fixture-signals.ts` makes a `SignalsApi` that answers `crop` and `run` from a fixture's files (`loadFixture`, `loadFixtureOutputs`) and rejects tasks the fixture lacks with `ModelLoadFailed`. It is passed as `deps.signals`, so tests run the real engine code.
+
 Behaviour:
 
 - `setSubject` does not prepare: after it resolves, the caller calls `prepare(look)` again for the current look (its groups were dropped). Keeping the two apart keeps each call's cost visible.
 - `prepare(look)`: for each group in `look.fields` that the renderer lacks: get the model output it needs (`FIELD_TASK`: `edges` from `edges`, `dino` from `features`, `relief` and `fourier` from none) from the cache or by `signals.run`, then `renderer.addFields`. Groups the look does not need are not touched.
-- One operation at a time. A new `setPhoto` aborts whatever runs; a `prepare` for another look while one is running waits for it (the UI passes an `AbortSignal` when the user moves on). The same task is never run twice concurrently (in-flight promises are shared).
+- Cancellation follows 3.3: a caller's `AbortSignal` detaches that caller only. A new `setPhoto` makes everything for the old photo stale (a generation counter): downloads continue and are stored, model runs in flight finish and their outputs are dropped, stale field groups are discarded. A `prepare` for another look while one runs waits for it. The same task is never run twice concurrently for one photo (in-flight promises are shared).
 - Downloads follow the signals rule (3.3): `web-default` models download inside `setPhoto` / `prepare` with progress; a missing `web-optional` model makes `prepare` or `setSubject` reject with `ModelNotInstalled`. The UI reads `readiness()` first, asks the user with the size (provisional, Waits on UX 3), calls `store.download`, then `prepare`. The CLI checks `readiness()` and exits 3 when anything is missing (`render` never downloads).
 - The engine imports `LOOKS` itself (data, not a dependency worth injecting). `LooksDev.tsx` and the `?cli=1` page compose it with `createEngine(canvas, { signals, store, createRenderer })`; `main.tsx` does so for the UI in M8.
 
-Tests: Vitest with fakes for `SignalsApi`, `Renderer` and `ModelStore` (call logs): caching per photo and mode, what a mode change re-runs (only the missing mask) and drops (all groups), `prepare` only touches the look's groups, abort on a new photo, no duplicate task runs, `readiness` sizes for each backend. Playwright (`tests/engine/`, new folder, Chromium, fixtures): every look renders on `?dev=looks&fixture=a` and differs from its neighbours; scene and object modes on fixture c; `FieldsMissing` before `prepare`.
+Tests: Vitest with fakes for `SignalsApi`, `Renderer` and `ModelStore` (call logs): caching per photo and mode, what a mode change re-runs (only the missing mask) and drops (all groups), `prepare` only touches the look's groups, a new photo makes old results stale without stopping downloads, no duplicate task runs, `FieldsMissing` then `prepare` after a simulated context loss, `readiness` sizes for each backend. Playwright (`tests/engine/`, new folder, Chromium, fixtures): every look renders on `?dev=looks&fixture=a` and differs from its neighbours; scene and object modes on fixture c; `FieldsMissing` before `prepare`.
 
 ### 5.1 The dev page: `?dev=looks`
 
@@ -291,7 +309,7 @@ v0's four looks keep their ids (`depth`, `moire`, `bands`, `topo`), params and p
 ### 6.2 Contract (`core/effects.ts`)
 
 ```ts
-export type LookId = string; // v0: a union of 4 ids. Now checked at runtime against LOOKS (see 6.3)
+export type LookId = string; // v0: a union of 4 ids. Checked at runtime: isLookId(id) against LOOKS (URL, CLI)
 export type FamilyId = string;
 export interface Family { id: FamilyId; label: string } // FAMILIES: display order = array order
 
@@ -307,19 +325,17 @@ export type Param = ParamBase & (
 
 export interface Preset { id: string; label: string; params: Record<string, ParamValue> }
 
-/** At most this many of a look's `main` params are shown first; the rest go under "Advanced". */
-export const MAIN_MAX = 3;
-
 export interface LookInfo {
   id: LookId;
   label: string;
   family: FamilyId;
   fields: FieldGroup[];  // field groups beyond the base set; [] for most looks. Static (section 1).
-  main: string[];        // param ids in priority order; the first MAIN_MAX that are shown (`when`) come first
+  main: string[];        // param ids in priority order; the UI shows the first N that are visible (`when`), N its own constant
   params: Param[];       // Param.default = the default look
   presets: Preset[];     // >= 2; presets[0] = the default look, params {}
 }
-// effects/meta.ts exports LOOKS (all looks), FAMILIES, and EFFECTS (deprecated: the v0 four, which the v0 UI lists)
+// effects/meta.ts is an index: it concatenates effects/families/*.ts (v0's four looks move there too) and exports
+// LOOKS (all looks), FAMILIES, isLookId, and EFFECTS (deprecated: the v0 four, which the v0 UI lists)
 /** @deprecated M5 transition only, removed in M8 when the UI moves to the engine. */
 export type EffectInfo = LookInfo;
 export type EffectId = LookId;
@@ -329,10 +345,10 @@ Why each addition earns its place:
 
 | Field | Why | Instead of |
 |---|---|---|
-| `LookId = string` | Four look units add looks in parallel; a union in `core/` would make every unit edit the same line. Completeness moves to tests (6.3), which also catch what a type cannot (a look with no golden). | a 27-member union in core |
+| `LookId = string` | Looks arrive over several PRs, each filling a family stub (section 11). A union would either be edited by every look unit or name looks that do not exist yet, so the type would lie until M6 ends. Where an id comes from outside (URL, CLI), `isLookId` checks it; completeness moves to tests (6.3), which also catch what a type cannot (a look with no golden). | a 27-member union in core |
 | `family` | The UI needs grouping for ~27 looks; families are data so the UX session can regroup without code. | a family list in the UI |
 | `fields` | Lazy loading: the engine and the UI know before rendering what a look needs and what it would download. | the UI knowing which looks need DINO |
-| `main` + `MAIN_MAX` | Replaces the UI's per-effect `MAIN_PARAMS` (`ui/look.ts`), the last per-look knowledge in the UI. A priority list (not a flag per param) because `when` can hide a main param and the next one fills in, which v0's list already relies on. The budget is one constant. | per-look UI code |
+| `main` | Replaces the UI's per-effect `MAIN_PARAMS` (`ui/look.ts`), the last per-look knowledge in the UI. A priority list (not a flag per param) because `when` can hide a main param and the next one fills in, which v0's list already relies on. How many the UI shows first is a screen decision, so the number (v0: `MAIN_MAX = 4` in `ui/look.ts`) stays in the UI; new looks list at most 3 (provisional, Waits on UX 2). | per-look UI code |
 | `Condition.subject` | In scene mode, background params do nothing (section 2.2). The UI hides exactly what the shader ignores, as v0 promised for selects. | dead sliders in scene mode |
 | `palette` on select | ~10 looks pick a multi-stop colour ramp; the flag lets the UI draw swatches from `PALETTES` (exported data) instead of words. Open: Waits on UX 6. | a new param kind |
 
@@ -342,7 +358,7 @@ Not added, on purpose: param hints, control widgets other than v0's, preset thum
 
 ### 6.3 Invariants (tests, `effects/meta.test.ts`)
 
-For every look: unique id; known family; `presets.length >= 2`, `presets[0].params` is `{}`, every preset value valid and on its grid; every `main` id exists; for every combination of its select values and every subject mode, at least one and at most `MAIN_MAX` main params are shown; controllers declared before the params they control (v0 rule); every look has a program (`programs.test.ts`) and goldens covering its code paths (`goldens.test.ts`, [looks.md](looks.md) section 5); `fields` only names known groups. `meta.ts` and everything it imports stay free of DOM and GLSL imports, so Node (the CLI) can import it: a Vitest file in the `node` environment imports it.
+For every look: unique id; known family; `presets.length >= 2`, `presets[0].params` is `{}`, every preset value valid and on its grid; every `main` id exists; for every combination of its select values and every subject mode, at least one `main` param is visible; new looks list at most 3 `main` params (v0's lists stay as they are); controllers declared before the params they control (v0 rule); every look has a program (`programs.test.ts`) and goldens covering its code paths (`goldens.test.ts`, [looks.md](looks.md) section 5); `fields` only names known groups. `meta.ts` and everything it imports stay free of DOM and GLSL imports, so Node (the CLI) can import it: a Vitest file in the `node` environment imports it.
 
 ### 6.4 URL hash
 
@@ -380,9 +396,9 @@ export interface ModelEntry {
 }
 export const CATALOGUE: readonly ModelEntry[];
 export function modelFor(task: Task): ModelEntry; // phase 1: exactly one model per task (tested)
-/** First variant whose backend is the worker's and whose `requires` the adapter meets; else the first `wasm` variant,
- *  which runs on ONNX Runtime's WASM execution provider inside the WebGPU worker (its build includes it; U3 verifies). */
-export function pickVariant(entry: ModelEntry, backend: Backend, shaderF16: boolean): number; // index into variants
+/** Index of the first variant for this backend whose `requires` the adapter meets. Undefined only for birefnet-lite on
+ *  WebGPU without shader-f16: the object worker then starts in WASM (section 3.3). */
+export function pickVariant(entry: ModelEntry, backend: Backend, shaderF16: boolean): number | undefined;
 ```
 
 No `examples` field yet: the library screen's example images wait on UX (Waits on UX 8), and M8 adds the field with the script that renders them. `summary` and `speed` stay because `models list` in the CLI prints them. Simpler than local.md's draft, on purpose: one file per variant (every model here is one `.onnx` file), no `python` runtime and no `commercialUse` flag (phase 3 and non-commercial models are not built; adding either later is additive), and the repo per variant, because BiRefNet's two variants come from different repos.
@@ -406,17 +422,21 @@ export type ModelState =
   | { kind: 'absent' }
   | { kind: 'downloading'; loaded: number; total: number }
   | { kind: 'ready' }
-  | { kind: 'failed'; reason: 'network' | 'quota' | 'integrity'; retryable: boolean }
-  | { kind: 'evicted' }; // was ready last session, the browser removed it
+  | { kind: 'failed'; reason: 'network' | 'quota' | 'integrity' } // network: retry may work; quota: free space first; integrity: report
+  | { kind: 'evicted' }; // was ready last session, the browser removed it (until downloaded again or dismissed)
 
 /** A model and one of its variants (index into ModelEntry.variants), chosen by the caller with pickVariant. */
 export interface VariantRef { model: string; variant: number }
 
 export interface ModelStore {
   state(ref: VariantRef): Promise<ModelState>;
+  /** Calls for the same ref share one download. `signal` only detaches this caller; the download goes on. */
   download(ref: VariantRef, onProgress: (p: { loaded: number; total: number }) => void, signal?: AbortSignal): Promise<void>;
+  cancel(ref: VariantRef): void;                           // stops the shared download (the library's cancel button only)
   read(ref: VariantRef): Promise<Uint8Array>;              // rejects with ModelNotInstalled if absent; never downloads
   remove(model: string): Promise<void>;                    // every variant's file
+  dismiss(model: string): void;                            // evicted -> absent
+
   usedBytes(): Promise<number>;                            // sum of catalogue sizes of files present
   onChange(listener: (model: string) => void): () => void; // the library screen follows downloads the engine starts
 }
@@ -429,11 +449,12 @@ Browser store rules (from local.md section 4's measurements):
 - One cache, `portrait-lab-models-v1`, keyed by the file's Hugging Face resolve URL (`https://huggingface.co/{repo}/resolve/{revision}/{path}`). Whether a file is installed is never stored, always computed (`cache.match`), so it cannot drift from what is really there; `downloading` and `failed` live in memory for the current page only.
 - Download on the main thread with `fetch` and a stream reader into a buffer of the catalogue size (progress), then check the size and sha256 (`crypto.subtle.digest`), then `cache.put`. A cancelled or failed download stores nothing (the Cache API only keeps complete responses, so a restart starts from zero: accepted for files up to 115 MB). `QuotaExceededError` gives `failed: quota` (the reported quota cannot predict it, local.md 4).
 - Delete file by file (`cache.delete(url)`), immediate in Chrome and correct after a restart in WebKit (measured).
-- Eviction: a `localStorage` list of models seen ready; on start, a listed model whose file is gone is `evicted` until the user downloads or dismisses it.
+- Eviction: a `localStorage` list of models seen ready; on start, a listed model whose file is gone is `evicted` until the user downloads it or `dismiss` takes it off the list.
+- Sweep on start: delete every entry of `portrait-lab-models-v1` whose URL the catalogue does not name (any variant). A revision bump or the move of BiRefNet and TEED to the mirror would otherwise leave old files behind, invisible and counted against quota.
 - `navigator.storage.persist()` on the first `web-optional` download (Firefox shows its own prompt; Chrome and Safari decide silently).
-- One-time migration: v0 visitors have the default models in transformers.js's cache (`transformers-cache`), keyed by the same URLs. On first start, copy the entries the catalogue names into our cache, then delete `transformers-cache`. Saves returning visitors a 120 MB download and leaves no orphaned files.
+- One-time migration: v0 visitors have the default models in transformers.js's cache (`transformers-cache`), keyed by the same URLs. On first start, copy the entries the catalogue names into our cache after checking each one's size and sha256 like a download (a bad entry is skipped and downloads normally later), then delete `transformers-cache`. Saves returning visitors a 120 MB download and leaves no orphaned files.
 
-Tests (Vitest, fake `caches` and `fetch`): progress events, size or hash mismatch gives `integrity` and stores nothing, abort stores nothing, quota mapping, eviction detection, migration, `usedBytes`, `onChange` during a download. Playwright (`prod` project, Hugging Face stubbed as today): a download and a delete through `?dev=looks`.
+Tests (Vitest, fake `caches` and `fetch`): progress events, size or hash mismatch gives `integrity` and stores nothing, two callers share one download, a caller's abort does not stop it, `cancel` stores nothing, quota mapping, eviction detection and `dismiss`, the sweep, migration (including a corrupt entry), `usedBytes`, `onChange` during a download. Playwright (`prod` project, Hugging Face stubbed as today): a download and a delete through `?dev=looks`.
 
 ### 7.3 What the hosted site offers
 
@@ -471,36 +492,37 @@ Measured numbers are marked (M0, M3, M4, M5 spike); the rest are targets.
 | Frame time, any look at 1024 | < 16 ms on an integrated GPU; < 4 ms on an M3 | v0 measured 0.8 to 1.8 ms; the heaviest new shaders read about 48 texels per pixel (dither, cell 4: 16 pixels from 3 textures) or 5 per contour |
 | Shader compile, first use of a look | < 150 ms | v0 measured about 75 ms per program |
 | GPU memory for fields | < 150 MB | section 4.3: 64.3 MB base and target + 75.5 MB groups |
-| Memory per browser process, desktop | < 1.5 GB (v0 rule), with the session policy (3.3) | BiRefNet and DINO not measured: U3 measures |
+| Retained CPU memory outside model sessions | < 120 MB (v0: about 50 MB) | section 4.3: 58.7 MB packed base copies + 21 MB `GroupFields` + about 23 MB engine cache; the Fourier group adds about 150 MB while it runs |
+| Memory per browser process, desktop | < 1.5 GB (v0 rule) | BiRefNet and DINO not measured: U3 measures and applies the decision rule of section 3.3 |
 | Phones | object mode and features looks may not fit; then they show a clear error and the rest works | not measured: Owner action 3 |
 
 ## 11. Milestones and work units
 
-Each unit runs in its own worktree, owns the files listed (plus its own tests) and opens a PR, as in M2. Shared files (`core/`, `main.tsx`, `package.json`, CI workflows, `vite.config.ts`, `playwright.config.ts`) belong to the main session; a unit changes one only where the table grants it, and otherwise says what it needs in its report. "Starts" says what must be merged first. Nothing before M8 touches `app/src/ui/`, `tests/e2e/` or `docs/spec/ui.md`.
+Each unit runs in its own worktree, owns the files listed (plus its own tests) and opens a PR, as in M2. Shared files (`core/`, `main.tsx`, `package.json`, CI workflows, `vite.config.ts`, `playwright.config.ts`) belong to the main session; a unit changes one only where the table grants it, and otherwise says what it needs in its report. "Starts" says what must be merged first. Nothing before M8 touches `app/src/ui/`, `tests/e2e/` or `docs/spec/ui.md`, with one exception: U1 makes the mechanical type fixes the new contracts force on two UI test files, `app/src/ui/editor/Controls.test.tsx` (its `EffectInfo` literal gains `family`, `fields`, `main`) and `app/src/ui/PortraitApp.test.tsx` (its fake `Renderer` gains `addFields` / `hasFields` and a `setSignals` that resolves `{ subjectFound }`). Test files are type-checked by `npm run check`, so without this U1 could not go green. No UI source file changes.
 
-**Skeletons first, so parallel units never edit the same file.** Every index that several units add to is created once, with stub entries, by the unit that owns it: U1 creates `effects/families/{depth,lines,clay,print,features,fourier}.ts` (empty `LookInfo[]`) with `effects/meta.ts` concatenating them, and stub `dev/LooksDev.tsx` and `cli-page.tsx` for the two routes it adds; L0 does the same for `families/*.gl.ts` and `effects/programs.ts`; U4a creates `render/fields/index.ts` with stub `fourier.ts`, `relief.ts`, `dino.ts` (they throw "not built"); U3a makes `tools/export_fixtures.py` load every `explore/appref/looks_*.py` module it finds (each exports `GOLDENS` and `render`) and write that module's goldens to `golden/index-<family>.json`, which the parity test reads next to v0's `index.json`. A unit that fills a stub owns that file from then on and rebases onto the merged skeleton before its PR. Timings a unit measures go in its PR description; the main session copies them into the README of the folder.
+**Skeletons first, so parallel units never edit the same file.** Every index that several units add to is created once, with stub entries, by the unit that owns it: U1 creates `effects/families/{depth,lines,clay,print,features,fourier}.ts` (v0's depth moves into `depth.ts`, moiré, bands and topo into `lines.ts`, the rest empty) with `effects/meta.ts` concatenating them, and stub `dev/LooksDev.tsx` and `cli-page.tsx` for the two routes it adds; L0 does the same for `families/*.gl.ts` and `effects/programs.ts`; U4a creates `render/fields/index.ts` with stub `fourier.ts`, `relief.ts`, `dino.ts` (they throw "not built"); U3a makes `tools/export_fixtures.py` load every `explore/appref/looks_*.py` module it finds (each exports `GOLDENS` and `render`) and write that module's goldens to `golden/index-<family>.json`, which the parity test reads next to v0's `index.json`; and makes `tools/export_test_vectors.py` load every `explore/appref/vectors_*.py` module (each exports `CASES` and its output folder), so U3a (signals), U4a (T3), U4b and U4c each own one vectors module. A unit that fills a stub owns that file from then on and rebases onto the merged skeleton before its PR. Timings a unit measures go in its PR description; the main session copies them into the README of the folder.
 
 ### M5: engine foundation (starts now)
 
 | Unit | Owns | Starts | Done when |
 |---|---|---|---|
-| **U1 contracts** (main session, small) | `core/*` (types of sections 3.5, 4.3, 5, 6.2, 7.2; `effectiveParams` with subject; `checkParams`; hash `s=`), `effects/meta.ts` (v0 looks get `family`, `fields: []`, `main`; subject conditions, looks.md 4) and the family stubs, `main.tsx` (`?looks=all`; `?dev=looks` and `?cli=1` routes with stub pages), `playwright.config.ts` (`tests/engine`, `tests/cli` projects), the spec checkbox housekeeping | now | `npm run check` green with the v0 UI unchanged; `meta.test.ts` invariants (6.3) pass for the four v0 looks; params tests for subject conditions, `checkParams` and the hash |
-| **U2 model store** | `app/src/models/` (catalogue, `files.json`, browser store, `index.ts` `defaultStore()`), `tools/model_files.mjs`; granted: the `licences.txt` plugin in `vite.config.ts` (models from the catalogue instead of `MODEL_NOTICES`) | U1 | store tests (7.2) green; `files.json` generated at the pinned revisions; catalogue tests (one model per task, `pickVariant` for WebGPU with and without `shader-f16` and for WASM, sizes match `files.json`); `licences.txt` lists the five models |
-| **U3a reference signals + fixtures** | `explore/appref/signals_onnx.py` (TEED, DINOv2, BiRefNet), `tools/export_fixtures.py` (incl. the goldens registry), `app/fixtures/` (new files), `app/fixtures/README.md`, `core/fixtures.ts` (`loadFixtureOutputs`, granted) | U1 | fixtures `a`, `b` and new `c` (the CC0 cat from `tools/scenes/`) have `edges.u8` and `features.f16`; `c` also has `image.png`, `depth.u16`, `mask.u8` (MODNet), `mask-object.u8` (BiRefNet 1024 export on CPU); preprocessing vectors for the new tasks; v0 goldens regenerate byte-identical through the registry; pytest green |
-| **U3 signals v2** | `app/src/signals/*`, `app/src/dev/SignalsDev.tsx`; granted: drop `@huggingface/transformers` from `package.json`, the CSP and `optimizeDeps` lines of `vite.config.ts` | U1, U2; U3a for the integration test | section 3 acceptance: transformers.js gone; `compute()` unchanged for the v0 UI (dev page r >= 0.9999, IoU >= 0.99 on both backends); `run()` for all five tasks with the dev page numbers of 3.6; `ModelNotInstalled` for optional models; forced fallbacks recover; memory recorded; `signals/README.md` |
-| **U4a field plumbing** | `app/src/render/*` except the group files of U4b and U4c (incl. array uniforms, binding from `LookInfo.fields`, `FieldsMissing`), `render/fields/index.ts` + stubs, `render/fields/edges.ts`, `app/src/dev/Parity.tsx`, `tests/parity/*` (reads `index-*.json` and `subject`, fixture c, a `PW_BROWSER=webkit` option in its own config), `explore/appref/derive.py` (T3) | U1 | T3 uploaded and v0 fields bit-identical; `addFields` / `hasFields` / `FieldsMissing`; group textures survive context loss (test with `WEBGL_lose_context`); parity page adds groups from fixture outputs; all v0 parity green |
-| **U4b Fourier and relief fields** | `render/fields/fft.ts`, `fourier.ts`, `relief.ts`, `clahe.ts`, `explore/appref/fourier.py` | U1 (pure functions); the PR merges after U4a | unit tests vs appref vectors (FFT round trip and vs numpy, CLAHE vs cv2 on 3 inputs, each output channel MAE < 1e-5 on fixture a); timings in Chrome in the PR |
-| **U4c DINO fields** | `render/fields/dino.ts`, `linalg.ts`, `resize.ts`, `guided.ts`, `explore/appref/dino.py` | U1 (pure functions); the PR merges after U4a | unit tests vs appref vectors: eigenvectors match numpy with the sign rule (abs cos > 0.999999 for components 0 to 5 on fixture a's features), cv2 resizes and box filter exact to 1e-6, every output channel MAE < 1e-4; timing in the PR |
-| **U5 engine** | `app/src/engine/*`, `app/src/dev/LooksDev.tsx` (fills U1's stub), `tests/engine/*` | U1 (fakes); U2 to U4 for the real wiring | section 5 tests green; `?dev=looks` runs every merged look on fixtures and on a real photo in Chrome with WebGPU and with `&backend=wasm` |
+| **U1 contracts** (main session, small) | the two UI test files above (type fixes only), `core/*` (types of sections 3.5, 4.3, 5, 6.2, 7.2; `effectiveParams` with subject; `checkParams`; hash `s=`), `effects/meta.ts` and `effects/families/*.ts` (v0 looks move there and get `family`, `fields: []`, `main`, subject conditions: looks.md 4), `main.tsx` (`?looks=all`; `?dev=looks` and `?cli=1` routes with stub pages), `playwright.config.ts` (`tests/engine`, `tests/cli` projects), the spec checkbox housekeeping | now | `npm run check` green with the v0 UI unchanged; `meta.test.ts` invariants (6.3) pass for the four v0 looks; params tests for subject conditions, `checkParams` and the hash |
+| **U2 model store** | `app/src/models/` (catalogue, `files.json`, browser store, `index.ts` `defaultStore()`), `tools/model_files.mjs`; granted: the `licences.txt` plugin in `vite.config.ts` (models from the catalogue instead of `MODEL_NOTICES`) and `tests/prod/licences.spec.ts` (the model list) | U1 | store tests (7.2) green; `files.json` generated at the pinned revisions; catalogue tests (one model per task, `pickVariant` for WebGPU with and without `shader-f16` and for WASM, sizes match `files.json`); `licences.txt` lists the five models |
+| **U3a reference signals + fixtures** | `explore/appref/signals_onnx.py` (adds TEED, DINOv2, BiRefNet), `explore/appref/vectors_signals.py`, `tools/export_fixtures.py` and `tools/export_test_vectors.py` (both registries), `app/fixtures/` (new files), `app/fixtures/README.md`, `core/fixtures.ts` (`loadFixtureOutputs`, granted) | U1 | fixtures `a`, `b` and new `c` (the CC0 cat from `tools/scenes/`) have `edges.u8` and `features.f16`; `c` also has `image.png`, `depth.u16`, `mask.u8` (MODNet), `mask-object.u8` (BiRefNet 1024 export on CPU); preprocessing vectors for the new tasks; v0 goldens regenerate byte-identical through the registry; pytest green |
+| **U3 signals v2** | `app/src/signals/*` (incl. the object worker), `app/src/dev/SignalsDev.tsx`, `tests/prod/csp.spec.ts` (the HF fetch now comes from the page, not the worker), `tests/real/*`; granted: drop `@huggingface/transformers` from `package.json`, the CSP and `optimizeDeps` lines of `vite.config.ts`, the bundle-package lines of `tests/prod/licences.spec.ts` (after U2's change) | U1, U2; U3a for the integration test | section 3 acceptance: transformers.js gone; `compute()` unchanged for the v0 UI (dev page r >= 0.9999, IoU >= 0.99 on both backends); `run()` for all five tasks with the dev page numbers of 3.6; `ModelNotInstalled` for optional models; forced fallbacks recover, and a forced BiRefNet failure leaves the main worker on WebGPU; tensor types per export and memory recorded, decision rule of 3.3 applied; `signals/README.md` |
+| **U4a field plumbing** | `app/src/render/*` except the group files of U4b and U4c (incl. array uniforms, binding from `LookInfo.fields`, `FieldsMissing`), `render/fields/types.ts` (as 4.2), `index.ts` + stubs, `edges.ts`; granted: the `UniformValue` type in `effects/programs.ts` (adds the `vec4` array case, before L0 exists); `explore/appref/vectors_derive.py`, `app/src/dev/Parity.tsx`, `tests/parity/*` (reads `index-*.json` and `subject`, fixture c, a `PW_BROWSER=webkit` option in its own config), `explore/appref/derive.py` (T3) | U1 | T3 uploaded and v0 fields bit-identical; `addFields` / `hasFields` / `FieldsMissing`; after a context loss (`WEBGL_lose_context`) the base fields come back and groups throw `FieldsMissing` until added again; parity page adds groups from fixture outputs; all v0 parity green |
+| **U4b Fourier and relief fields** | `render/fields/fft.ts`, `fourier.ts`, `relief.ts`, `clahe.ts`, `explore/appref/fourier.py`, `explore/appref/vectors_fourier.py` | U1 (pure functions); the PR merges after U4a | unit tests vs appref vectors (FFT round trip and vs numpy, CLAHE vs cv2 on 3 inputs, each output channel MAE < 1e-5 on fixture a); timings in Chrome in the PR |
+| **U4c DINO fields** | `render/fields/dino.ts`, `linalg.ts`, `resize.ts`, `guided.ts`, `explore/appref/dino.py`, `explore/appref/vectors_dino.py` | U1 (pure functions); the PR merges after U4a | unit tests vs appref vectors: eigenvectors match numpy with the sign rule (abs cos > 0.999999 for components 0 to 5 on fixture a's features), cv2 resizes and box filter exact to 1e-6, every output channel MAE < 1e-4; timing in the PR |
+| **U5 engine** | `app/src/engine/*` (incl. `fixture-signals.ts`), `app/src/dev/LooksDev.tsx` (fills U1's stub), `tests/engine/*` | U1 (fakes); U2 to U4 for the real wiring | section 5 tests green; `?dev=looks` runs every merged look on fixtures and on a real photo in Chrome with WebGPU and with `&backend=wasm` |
 
 ### M6: looks (each unit lands behind the dev flag)
 
 | Unit | Owns | Starts | Done when |
 |---|---|---|---|
-| **L0 look kit** | `effects/palettes.ts`, `effects/params-kit.ts`, the shared GLSL files, `effects/programs.ts` (auto uniforms, ramp and light helpers) and the `families/*.gl.ts` stubs, `explore/appref/looks_common.py`, `effects/goldens.test.ts` (exemption list); granted: the depth `palette: true` line in `meta.ts`; and the `normals` look end to end in `families/depth.*` as the pattern | U1, U4a (array uniforms) | [looks.md](looks.md) section 2 in code; `normals` passes parity on fixtures a and b |
-| **L1 clay family** (clay, studio, chrome, foil, scan, engraved, xray, glow) | `effects/families/clay.*`, their shaders, `explore/appref/looks_clay.py`, their goldens and `index-clay.json` | L0 | parity green for 8 looks; regression vs `round2.py` within looks.md 5 tolerances |
-| **L2 lines and print** (terrain, topo `sunset` preset, dither, ink, ink-topo) | `effects/families/lines.*`, `print.*`, their shaders, `explore/appref/looks_print.py`, goldens; granted: the topo preset line in `meta.ts` | L0, U3a | parity green; dither covers both sources; ink regression vs `m4_looks.py` prototypes |
-| **L3 Fourier and relief** (fourier-rgb, fourier-swap, fourier-band, relief) | `effects/families/fourier.*`, the relief entry in `families/depth.*` (L0 has merged), shaders, `explore/appref/looks_fourier.py`, goldens | L0, U4b | parity green |
+| **L0 look kit** | `effects/palettes.ts`, `effects/params-kit.ts`, the shared GLSL files, `effects/programs.ts` (auto uniforms, ramp and light helpers) and the `families/*.gl.ts` stubs, `explore/appref/looks_common.py`, `effects/goldens.test.ts` (exemption list); and the `normals` look end to end in `families/depth.*` as the pattern (also giving v0 depth's `palette` select `palette: true`) | U1, U3a (goldens registry), U4a (array uniforms) | [looks.md](looks.md) section 2 in code; `normals` passes parity on fixtures a and b |
+| **L1 clay family** (clay, studio, chrome, foil, scan, engraved, xray, glow) | `effects/families/clay.*`, their shaders, `explore/appref/looks_clay.py`, their goldens and `index-clay.json` | L0, U3a | parity green for 8 looks; regression vs `round2.py` within looks.md 5 tolerances |
+| **L2 lines and print** (terrain, topo `sunset` preset, dither, ink, ink-topo) | `effects/families/lines.*`, `print.*`, their shaders, `explore/appref/looks_print.py`, goldens; the topo `sunset` preset (v0 topo lives in `families/lines.ts`) | L0, U3a | parity green; dither covers both sources; ink regression vs `m4_looks.py` prototypes |
+| **L3 Fourier and relief** (fourier-rgb, fourier-swap, fourier-band, relief) | `effects/families/fourier.*`, the relief entry in `families/depth.*` (L0 has merged), shaders, `explore/appref/looks_fourier.py`, goldens | L0, U3a, U4b | parity green |
 | **L4 features** (dino, dino-texture, dino-blocks, dino-clay, dino-moire, dino-topo) | `effects/families/features.*`, shaders, `explore/appref/looks_features.py`, goldens | L0, U4c, U3a | parity green |
 
 Each look unit also renders a contact sheet of its looks with every preset on fixtures b and c (a `tools/` script of its own, CC0 inputs only, output not committed) for the owner's taste check (Owner action 5).
@@ -509,20 +531,23 @@ Each look unit also renders a contact sheet of its looks with every preset on fi
 
 | Unit | Owns | Starts | Done when |
 |---|---|---|---|
-| **P1 server, store, CLI basics** | `local/` (package, esbuild bundle that resolves the app's `@/` imports, server, disk store, `looks`, `models`, `serve`), `app/src/models/local-store.ts`; granted: the `VITE_LOCAL` switch in `models/index.ts` and the CSP `connect-src` line in `vite.config.ts` | U1, U2 | [local.md](local.md) 8 and 9 acceptance for these commands; security tests |
-| **P2 render and publish** | `app/src/cli-page.tsx` (fills U1's stub), `local/src/render.ts`, `tests/cli/`; granted: `.github/workflows/publish-local.yml` and one Linux smoke job in the CI workflow; README "Using it from an agent" | U5, P1 | `render` on the Mac with Chrome (by hand, real models); CI smoke on Linux; publish dry run |
+| **P1 server, store, CLI basics** | `local/` (package, esbuild bundle that resolves the app's `@/` imports, server, disk store, `looks`, `models`, `serve`), `app/src/models/local-store.ts`; granted: the `VITE_LOCAL` switch in `models/index.ts` and the CSP `connect-src` line in `vite.config.ts` | U1, U2 | the P1 checklist in [local.md](local.md) section 12 |
+| **P2 render and publish** | `app/src/cli-page.tsx` (fills U1's stub), `local/src/render.ts`, `tests/cli/`; granted: `.github/workflows/publish-local.yml` and one Linux smoke job in the CI workflow; README "Using it from an agent" | U5, P1 | the P2 checklist in [local.md](local.md) section 12 |
 
 ### M8: UI integration (waits on UX)
 
 Built from the UX session's spec, not from this one: the UI moves from `SignalsApi` + `Renderer` to `CreateEngine`; look picker with families (and the thumbnails script, `export_fixtures.py --thumbs`, if the UX keeps static thumbnails); subject mode control; library screen (adds `examples` to the catalogue); download confirmations; controls from `main` and `MAIN_MAX` (delete `MAIN_PARAMS`); remove the deprecated aliases and the `?looks=all` flag; e2e in `tests/e2e/`; README update (new looks, modes, demo). Release 0.2.0.
 
-Order in practice: U1 first (hours); then U2, U3a, U4a, U4b, U4c and U5 in parallel; then U3 (after U2), L0 (after U4a) and P1; then L1 to L4 in parallel; then P2. M8 whenever the UX spec is ready; it needs U5 and at least L0.
+Order in practice: U1 first (hours); then U2, U3a, U4a, U4b, U4c and U5 in parallel; then U3 (after U2), L0 (after U3a and U4a) and P1; then L1 to L4 in parallel; then P2. M8 whenever the UX spec is ready; it needs U5 and at least L0.
 
 ## 12. Not measured
 
 - The field groups in Chrome, Safari and on phones: the M5 spike timed them in Node's V8 on an M3 only. U4b and U4c re-measure in Chrome.
 - Session memory of BiRefNet 1024 and DINOv2-small, alone and next to depth; anything on phones (iOS WebGPU limits for the 1024 export).
 - The worker bundle saving from dropping transformers.js.
+- Whether releasing an ONNX Runtime session in the main worker returns memory (M0 suggests the buffer pool keeps its high-water mark; the object worker and the decision rule of 3.3 do not depend on it).
+- That exact ports of cv2's 16-bit CLAHE and `INTER_AREA` meet the 1e-5 and 1e-6 tolerances of U4b and U4c (planned, not yet shown).
+- npm trusted publishing before the package exists (Owner action 2).
 - Frame times of the new shaders (estimated from texel reads, section 10) and compile time for 27 programs.
 - Download times at 50 Mbit/s for the new models (computed from sizes, not measured).
 - Whether ORT-direct output equals v0's transformers.js output to the dev page thresholds (the M4 spike matched CPU with ORT direct; U3 proves it on the fixtures).
@@ -532,7 +557,7 @@ Order in practice: U1 first (hours); then U2, U3a, U4a, U4b, U4c and U5 in paral
 Each point is a UX decision that touches the engine. The engine is built on the provisional default; changing it is the cost noted.
 
 1. **Look picker.** Default: families, then looks, then preset chips; a static thumbnail per look (`app/public/looks/<look>.webp`, 256 px, rendered from fixture b by `tools/export_fixtures.py --thumbs`, appref renders). Change cost: data only (families) or the thumbnail script.
-2. **Controls budget.** Default: at most `MAIN_MAX = 3` main controls, the rest under Advanced, at least 2 presets per look. Change cost: one constant, plus `main` lists if the number grows.
+2. **Controls budget.** Default: the UI shows the first visible params of a look's `main` list, the rest under Advanced; v0 shows up to 4 (`MAIN_MAX` in `ui/look.ts`), new looks list at most 3; at least 2 presets per look. Change cost: the UI constant, plus `main` lists if the number grows.
 3. **Download consent.** Default: automatic for `web-default` models (the v0 set, TEED at 0.2 MB) with progress; a confirm with size and licence before a `web-optional` model (DINOv2 44.4 MB, BiRefNet 114.8 MB). Change cost: none in the engine (the UI calls `prepare` when it decides).
 4. **Subject mode.** Default: Person on start; the share link carries `s=` for scene and object; when `subjectFound` is false, the UI suggests Whole scene or Object. Change cost: none in the engine.
 5. **Dead controls in scene mode.** Default: hidden (`when` with `subject`). Alternative: shown disabled, which needs only `isActive` in the UI.

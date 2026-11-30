@@ -53,9 +53,9 @@ Lab light vectors become two params, so the light is a dial and not three number
 - `az` azimuth, degrees, [-180..180] step 1; `el` elevation, degrees, [5..90] step 1.
 - `L = (cos el · cos az, cos el · sin az, sin el)` in the normal's frame (x right, y down, z toward the viewer), computed in TS and passed as `uLight` (vec3).
 - `shade(L) = clamp(dot(n, L), 0, 1)` (lab `shade`), `rim(p) = clamp(1 - nz, 0, 1)^p` (lab `rim`).
-- Lab vectors as az / el: `clayshade` (-0.7, -0.5, 0.55) = (-144.46°, 32.59°) → defaults **-144, 33**; studio key (-0.8, -0.4, 0.45) = (-153.43°, 26.72°) → **-153, 27**. The rounding moves `L` by under 0.01, which the regression tolerance (section 5) absorbs. Integer degrees because nobody tunes a light to a tenth of a degree.
+- Lab vectors as az / el: `clayshade` (-0.7, -0.5, 0.55) = (-144.46°, 32.59°) → defaults **-144, 33**; studio key (-0.8, -0.4, 0.45) = (-153.43°, 26.72°) → **-153, 27**. The rounding moves `L` by under 0.01. Integer degrees because nobody tunes a light to a tenth of a degree; the lab regression (section 5) passes the exact lab angles to the Python twin, so the rounding does not eat into its tolerance.
 
-`relief` (shared factory, number [0.25..2] step 0.05, default 1): scales `nx, ny` before renormalising, so normals look like the derive constant `k = 500` were `500 · relief`. Exact, because `n ∝ (-k gx, -k gy, 1)`. Used by normals and the clay family where listed.
+`bump` (shared factory, number [0.25..2] step 0.05, default 1): scales `nx, ny` before renormalising, so normals look like the derive constant `k = 500` were `500 · bump`. Exact, because `n ∝ (-k gx, -k gy, 1)`. Used by normals and the clay family where listed. (Not called `relief`: that is a look, a field group and the `uRelief` sampler, and the uniform rule would map a `relief` param onto the same name.)
 
 ### 2.3 Palettes
 
@@ -91,7 +91,7 @@ Files per family: `effects/families/<family>.ts` (the `LookInfo` data, DOM-free,
 
 ### 2.6 Param factories (`params-kit.ts`)
 
-`azParam(default)`, `elParam(default)`, `reliefParam()`, `bgParam(default)` (colour with `when: [{ subject: ['person', 'object'] }]`), `paletteParam(ids, default)`, `hueParam()` ([0..359] step 1, default 0, unit `deg`), `satParam()` ([0..2] step 0.05, default 1). Plain functions returning `Param` objects; they exist because 20 looks repeat these exact params.
+`azParam(default)`, `elParam(default)`, `bumpParam()`, `bgParam(default)` (colour with `when: [{ subject: ['person', 'object'] }]`), `paletteParam(ids, default)`, `hueParam()` ([0..359] step 1, default 0, unit `deg`), `satParam()` ([0..2] step 0.05, default 1). Plain functions returning `Param` objects; they exist because 20 looks repeat these exact params.
 
 ## 3. Looks
 
@@ -99,9 +99,9 @@ Format per look: recipe (shader, on base fields unless noted), params (`id` [ran
 
 ### 3.1 Depth family
 
-**normals**: `onBg(n' · 0.5 + 0.5, bg)` with `n'` = `n` scaled by relief.
-Params: **relief** [0.25..2] 1; **bg** `#000000`.
-Presets: `default`; `soft` (relief 0.5, bg `#0d1117`).
+**normals**: `onBg(n' · 0.5 + 0.5, bg)` with `n'` = `n` scaled by bump.
+Params: **bump** [0.25..2] 1; **bg** `#000000`.
+Presets: `default`; `soft` (bump 0.5, bg `#0d1117`).
 
 **relief** (field `relief`): `onBg(ramp(R), bg)` with `R` = the relief field.
 Params: **palette** {grey, sunset} grey; **invert** false (`R → 1 - R` inside the subject); **bg** `#000000`.
@@ -117,34 +117,34 @@ Presets: `default`; `night` (palette sunset, bg `#0d1117`, contour 0.7).
 
 ### 3.3 Clay family
 
-Every clay look shades the subject with `shade` (and `rim`) and puts it over `bg`. All take `relief` as an advanced param (default 1) except glow.
+Every clay look shades the subject with `shade` (and `rim`) and puts it over `bg`. All take `bump` as an advanced param (default 1) except glow.
 
 **clay**: `onBg(tint · (ambient + (1 - ambient) · shade), bg)`.
-Params: **az** -144; **el** 33; **tint** `#f5ebdb`; ambient [0..0.5] 0.12; relief; bg `#000000`.
+Params: **az** -144; **el** 33; **tint** `#f5ebdb`; ambient [0..0.5] 0.12; bump; bg `#000000`.
 Presets: `default`; `terracotta` (tint `#e0875f`, bg `#0d1117`, az -120).
 
 **studio**: three coloured lights: `key · shade(Lkey) + fill · shade(Lfill) + rimColour · rimGain · rim(2.5)`, `Lfill` = the lab's (0.7, 0.1, 0.7) normalised (fixed, opposite side of the key).
-Params: **key** colour `#ff9e52`; **fill** colour `#731f6b`; **rimColour** `#33d9ff`; az -153; el 27; rimGain [0..2] 1.3; relief; bg `#080610`.
+Params: **key** colour `#ff9e52`; **fill** colour `#731f6b`; **rimColour** `#33d9ff`; az -153; el 27; rimGain [0..2] 1.3; bump; bg `#080610`.
 Presets: `default`; `cool` (key `#9ecbff`, fill `#3b1f73`, rimColour `#f778ba`).
 
 **chrome**: mirror: `r = 2 nz · n - (0, 0, 1)`, `t = -ry`; `env = t > 0 ? ramp(sky, t) : ramp(ground, -t)`; `env += exp(-60 |t|) · horizon`; `env += glare · clamp(dot(r, Lh))^80` with `Lh` the lab's (-0.5, -0.7, 0.5) normalised (fixed); `onBg(env, bg)`.
-Params: **sky** select {sunset, ice} sunset (each a fixed sky + ground ramp pair in `families/clay.gl.ts`: sunset sky `#ffaa5a` @0, `#f55a46` @.15, `#781e64` @.45, `#140a32` @1, ground `#965046` @0, `#3c2332` @.4, `#19121e` @1; ice sky `#e6f4ff` @0, `#7cc4ff` @.2, `#2a4a8c` @.5, `#0a1024` @1, ground `#5a6470` @0, `#1c222c` @.4, `#0a0c10` @1); **glare** [0..3] 1.5; **horizon** `#ffe6b3`; relief; bg `#0a0814`.
+Params: **sky** select {sunset, ice} sunset (each a fixed sky + ground ramp pair in `families/clay.gl.ts`: sunset sky `#ffaa5a` @0, `#f55a46` @.15, `#781e64` @.45, `#140a32` @1, ground `#965046` @0, `#3c2332` @.4, `#19121e` @1; ice sky `#e6f4ff` @0, `#7cc4ff` @.2, `#2a4a8c` @.5, `#0a1024` @1, ground `#5a6470` @0, `#1c222c` @.4, `#0a0c10` @1); **glare** [0..3] 1.5; **horizon** `#ffe6b3`; bump; bg `#0a0814`.
 Presets: `default`; `ice` (sky ice, horizon `#ffffff`, bg `#05070c`).
 
 **foil**: thin-film hue: `a = 0.6 nx + 0.4 ny + 1.8 (1 - nz) + 0.5 eq`; `hsv2rgb(fract(a · hueScale), saturation, clamp(0.35 + 0.75 · shade))`; `onBg`.
-Params: **hueScale** [0.5..3] 1.3; **saturation** [0..1] 0.55; **az** -144; el 33; relief; bg `#0c0c12`.
+Params: **hueScale** [0.5..3] 1.3; **saturation** [0..1] 0.55; **az** -144; el 33; bump; bg `#0c0c12`.
 Presets: `default`; `pastel` (saturation 0.3, hueScale 0.8).
 
 **scan**: structured light: `stripes = sin(2π (X / lambda + ds · K)) > 0`; `c = colour · (0.25 + 0.75 · shade) · stripes + rim(3) · rimLevel`; `onBg`.
-Params: **lambda** [4..16] 9 (unit px); **K** [10..60] 30; **colour** `#8cd9ff`; rimLevel [0..0.5] 0.15; az -144; el 33; relief; bg `#04060c`.
+Params: **lambda** [4..16] 9 (unit px); **K** [10..60] 30; **colour** `#8cd9ff`; rimLevel [0..0.5] 0.15; az -144; el 33; bump; bg `#04060c`.
 Presets: `default`; `fine` (lambda 5, K 45, colour `#e6edf3`).
 
 **engraved**: `base = tint · (0.2 + 0.8 · shade)`; `l = contour(eq · n, 1)`; `c = base · (1 - lineDepth · l) + lineInk · l`; `onBg`.
-Params: **n** [20..90] step 1, 45; **lineDepth** [0..1] 0.75; **tint** `#f7e6c7`; lineInk `#57380f`; az -144; el 33; relief; bg `#14100e`.
+Params: **n** [20..90] step 1, 45; **lineDepth** [0..1] 0.75; **tint** `#f7e6c7`; lineInk `#57380f`; az -144; el 33; bump; bg `#14100e`.
 Presets: `default`; `etching` (tint `#e6edf3`, lineInk `#000000`, lineDepth 0.9, bg `#0d1117`).
 
 **xray**: `e = 0.9 · rim(power) + fill · shade`; `onBg(colour · gain · e, bg)`.
-Params: **colour** `#66ffe6`; **power** [0.5..4] 1.4; **fill** [0..0.5] 0.12; gain [0.5..2] 1.2; az -144; el 33; relief; bg `#02060a`.
+Params: **colour** `#66ffe6`; **power** [0.5..4] 1.4; **fill** [0..0.5] 0.12; gain [0.5..2] 1.2; az -144; el 33; bump; bg `#02060a`.
 Presets: `default`; `amber` (colour `#ffb347`).
 
 **glow**: `onBg(ramp(eq) · (base + light · shade), bg)`.
@@ -171,11 +171,11 @@ Presets: `default`; `mono` (palette mono).
 
 **dino**: `onBg(recolour(g), bg)`. Params: **hue** 0; **saturation** 1; bg `#000000`. Presets: `default`; `shifted` (hue 120).
 
-**dino-texture**: `onBg(recolour(r), bg)` (unguided: blockier, follows features not edges). Params: **hue**; **saturation**; bg. Presets: `default`; `muted` (saturation 0.5, bg `#0d1117`).
+**dino-texture**: `onBg(recolour(r), bg)` (unguided: blockier, follows features not edges). Params: **hue**; **saturation**; bg `#000000`. Presets: `default`; `muted` (saturation 0.5, bg `#0d1117`).
 
-**dino-blocks**: block `(floor(X · 3 / 64), floor(Y · 3 / 64))` of `uBlocks` (48 x 48, exact for 1024 / 48 nearest-neighbour indexing as cv2 `INTER_NEAREST` does it); `blockMask > 0.5 ? recolour(b) : bg`. Params: **hue**; **saturation**; bg. Presets: `default`; `shifted` (hue 200).
+**dino-blocks**: block `(floor(X · 3 / 64), floor(Y · 3 / 64))` of `uBlocks` (48 x 48, exact for 1024 / 48 nearest-neighbour indexing as cv2 `INTER_NEAREST` does it); `blockMask > 0.5 ? recolour(b) : bg`. Params: **hue**; **saturation**; bg `#000000`. Presets: `default`; `shifted` (hue 200).
 
-**dino-clay**: `onBg(recolour(g) · (0.2 + 0.95 · shade), bg)`. Params: **az** -144; **el** 33; **hue**; saturation; relief; bg `#08080c`. Presets: `default`; `side` (az 180, el 20).
+**dino-clay**: `onBg(recolour(g) · (0.2 + 0.95 · shade), bg)`. Params: **az** -144; **el** 33; **hue**; saturation; bump; bg `#08080c`. Presets: `default`; `side` (az 180, el 20).
 
 **dino-moire**: `s = 0.5 + 0.5 sin(2π (Y / lambda + d · K))` with `d = D1.a` (= `blur(eq · mask, 1)`); `onBg(recolour(g) · (0.25 + 0.85 s), bg)`. Params: **lambda** [3..10] 5 (px); **K** [4..20] 10; **hue**; saturation; bg `#000000`. Presets: `default`; `fine` (lambda 3.5, K 14).
 
@@ -204,14 +204,14 @@ Presets: `default`; `fine` (band high).
 | `bands` | lines | [] | n, k, c1, c2 |
 | `topo` | lines | [] | inkMode, n, majorInk, minorInk, ink0, ink1 |
 
-These are v0's `MAIN_PARAMS` lists unchanged (the UI shows the first `MAIN_MAX` visible ones). With `MAIN_MAX` 3 instead of v0's 4, moiré classic shows style, lambda, ink0 and moves ink1 to Advanced: the UX session's call (engine.md Waits on UX 2). U1 also adds `when: [{ subject: ['person', 'object'] }]` to v0 params that only change the area outside the subject (for example topo `bgInk` and `bgAlpha`, moiré `bgDim`), checking each against the v0 shader. Goldens do not change: they render in person mode.
+These are v0's `MAIN_PARAMS` lists unchanged; U1 moves them into the look data (with the looks themselves, into `families/depth.ts` and `families/lines.ts`). How many the UI shows first stays a UI constant (v0: 4); whether that changes is the UX session's call (engine.md Waits on UX 2). U1 also adds `when: [{ subject: ['person', 'object'] }]` to v0 params that only change the area outside the subject (for example topo `bgInk` and `bgAlpha`, moiré `bgDim`), checking each against the v0 shader. Goldens do not change: they render in person mode.
 
 ## 5. Reference and parity
 
 v0's pattern, extended. Each look unit:
 
 1. **Python twin** in `explore/appref/looks_<family>.py`: the recipe of section 3 in numpy on appref's fields (v0 derive + the new groups), in float32 where the shader is float32.
-2. **Regression vs the lab**: a pytest renders each new look at its default and compares with the lab function (`round2.py`, or `m4_looks.py` for ink and DINO) on the same fields (v0 depth-derived normals, the browser DINO recipe): MAE <= 1/255, max <= 4/255 per channel. The gaps are the integer-degree lights and hex-rounded colours. Exempt: `topo` `sunset` (an approximation by design) and `dino-blocks` (components 3 to 5 have close eigenvalues, and the lab's float32 SVD can rotate them differently from the twin's float64 eigensolver; parity against the twin still holds it exactly); dither's `light` source is checked against `clay_dither` with its lab constants.
+2. **Regression vs the lab**: a pytest renders each new look at its default and compares with the lab function (`round2.py`, or `m4_looks.py` for ink and DINO) on the same fields (v0 depth-derived normals, the browser DINO recipe), with the lab's exact light vectors passed to the twin as float angles (the twin does not snap to the step grid): MAE <= 1/255, max <= 4/255 per channel. What is left is hex-rounded colours, at most 0.5/255 per channel by construction; still, each look unit first measures the gap on fixtures a and b and records it in its PR, and only then commits the tolerance (tighter if the numbers allow; a look that cannot meet 1/255 is reported, not loosened silently). Approximate, recorded but not gated: `relief` (simplified field, engine.md 4.2). Exempt: `topo` `sunset` (an approximation by design) and `dino-blocks` (components 3 to 5 have close eigenvalues, and the lab's float32 SVD can rotate them differently from the twin's float64 eigensolver; parity against the twin still holds it exactly); dither's `light` source is checked against `clay_dither` with its lab constants.
 3. **Goldens**: `tools/export_fixtures.py --goldens` renders, on fixture `a`, each look's default plus one golden per select value that switches a code path (dither source light; fourier-rgb is one path for all orders). Each family's goldens are listed in `golden/index-<family>.json` (written by its appref module through the export registry, engine.md section 11), with an optional `subject` (default `person`). Fixture `c` (the cat) adds 6 goldens in other modes: `depth` subject-sunset, `clay`, `dino`, `ink` in `object` mode and `clay`, `bands` in `scene` mode. Fixture `b`: one look per family.
 4. **`goldens.test.ts`** (extended by L0): every look has a golden at its default; every select and boolean value that changes the program's code is covered; exempt: selects with `palette: true`, chrome `sky`, fourier-rgb `order`, fourier-band `band` (uniform-only choices that cannot break separately).
 5. **Parity**: the v0 thresholds (MAE 0.25/255, p99 2/255, at most 200 pixels over 8 levels), Chromium on SwiftShader in CI and by hand on Metal.

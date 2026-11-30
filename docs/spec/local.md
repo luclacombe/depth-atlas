@@ -333,3 +333,22 @@ Browser for the CLI: installed Chrome or Edge first (`channel: 'chrome'`, which 
 | Where model files live | `~/.portrait-lab/models` (`PORTRAIT_LAB_HOME` overrides) | section 8 |
 | Platforms | Mac tested; Windows and Linux "should work, untested", Linux CI smoke test | section 9; [engine.md](engine.md) section 11, unit P2 |
 | What `render --json` returns | the PNG path and the resolved params | section 9 |
+
+## 12. Acceptance (phase 2, units P1 and P2)
+
+P1: server, store, CLI basics ([engine.md](engine.md) section 11).
+
+- [ ] `npx portrait-lab --help` and every command's `--help` list the looks, params (range, step, unit, options, default) and presets from `LOOKS`, with no hand-written look text.
+- [ ] `looks --json` prints one JSON document (`schemaVersion` 1) with every look, family, param and preset; a test compares it with `LOOKS`.
+- [ ] `models list --json` shows each catalogue model with size, licence, tier and its state on disk; `models pull <id>` downloads to `~/.portrait-lab/models/<id>/<revision>/<path>` via `.part`, checks sha256, resumes after a kill (range request, tested with a stub server that drops the connection); `models rm <id>` deletes the folder; `PORTRAIT_LAB_HOME` moves everything.
+- [ ] `serve` starts on `127.0.0.1` only and serves the `VITE_LOCAL` build; the app shows the local store's states and downloads through the server API.
+- [ ] Security tests (each a unit or HTTP test): a wrong `Host` header gets 403; no response carries CORS headers; a state-changing call without the right `Origin` or token gets 403; a request naming a path or URL instead of a model id gets 400; a path that resolves outside `dist/` or the models folder gets 404; downloads go only to the catalogue's Hugging Face URLs (stubbed fetch records them).
+- [ ] Exit codes 0, 2, 3, 4, 5 and 1 each have a test; `--json` keeps stdout to one document and logs to stderr.
+
+P2: render and publish.
+
+- [ ] `render photo.jpg -o out.png --look moire --preset sunset --json` on the owner's Mac with Chrome and real models (by hand): the PNG matches an export of the same photo, crop and params from the web app (identical, or within the parity thresholds if headless Chrome picks a different GPU path), and the JSON has the fields of section 9.
+- [ ] `--set` and `--params-json` out of range or off the step grid exit 2 with the allowed range and the nearest valid value (from `checkParams`); a look or mode whose model is missing exits 3 and names `models pull <id>`; no Chrome or Edge exits 6 with the install hint.
+- [ ] CI smoke on Linux (no GPU, no models; `tests/cli/`): the CLI drives `?cli=1&fixture=a` through `serve`, renders three looks from the fixture signals (`engine/fixture-signals.ts`) on SwiftShader, checks the PNGs are 1024 x 1024 and differ from each other, and checks the `--json` output against its schema.
+- [ ] The publish workflow runs `npm publish --dry-run` with provenance on a tag; the package contains only `dist/`, the CLI bundle, `README`, `LICENSE` and the licence notices.
+- [ ] README "Using it from an agent": three example calls with their JSON output.

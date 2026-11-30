@@ -25,6 +25,7 @@ warm-up run.
 
 - All three groups fit in the derive worker in plain JS, under 1 s each on this machine. No WebGPU compute, no
   WGSL, no second code path. Spec: [docs/spec/engine.md](../../docs/spec/engine.md) section 4.
+- The spec later simplified the relief field (no Frankot-Chellappa: with normals derived from depth the integral is the depth again), so it costs less than the 227 ms timed here.
 - New percentile code uses selection, not a full sort (13x faster at 1 M values, identical result).
 - The eigen solver is a full symmetric decomposition (deterministic, matches LAPACK closely), not an iterative top-k
   method whose result depends on convergence: the DINO colours flip or rotate if components 3 to 5 come out
