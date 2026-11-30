@@ -39,17 +39,17 @@ export function AvatarRail({ getRenderer, bus, ok }: Props) {
   // canvases[page][size index]
   const canvases = useRef<(HTMLCanvasElement | null)[][]>(PAGES.map(() => RAIL_SIZES.map(() => null)));
   const [drawn, setDrawn] = useState(false);
-  const okRef = useRef(ok);
-  useEffect(() => {
-    okRef.current = ok;
-  }, [ok]);
 
   useEffect(() => {
     let seq = 0;
     let alive = true;
+    // Whether the renderer's last render() drew the current look. Tracked from the bus, not from props: a
+    // refresh runs right after the render event, before React has re-rendered this component.
+    let drawable = false;
     const refresh = async () => {
       const r = getRenderer();
-      if (!r || !okRef.current) return;
+      // after a failed render, toBitmap would still return the previous look
+      if (!r || !drawable) return;
       const mine = ++seq;
       const dpr = Math.max(1, window.devicePixelRatio || 1);
       let bitmaps: ImageBitmap[] = [];
@@ -77,8 +77,15 @@ export function AvatarRail({ getRenderer, bus, ok }: Props) {
     };
     const t = throttle(() => void refresh(), RAIL_INTERVAL_MS);
     const off = bus.on((e) => {
-      if (e === 'rendered') t.request();
-      else if (e === 'failed') t.cancel();
+      if (e === 'rendered') {
+        drawable = true;
+        t.request();
+      } else if (e === 'failed') {
+        drawable = false;
+        seq++; // drop a refresh in flight
+        t.cancel();
+        setDrawn(false);
+      }
       // A release is reported before the last value is rendered: refresh once that frame has been drawn.
       else if (e === 'commit') requestAnimationFrame(() => requestAnimationFrame(() => alive && t.flush()));
     });
