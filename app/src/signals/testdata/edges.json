@@ -1,0 +1,27 @@
+{
+ "case": "edges",
+ "arrays": [
+  {
+   "name": "image",
+   "length": 23040
+  },
+  {
+   "name": "edgesIn",
+   "length": 23040
+  },
+  {
+   "name": "raw",
+   "length": 1517
+  },
+  {
+   "name": "stretched",
+   "length": 1517
+  }
+ ],
+ "h": 80,
+ "w": 96,
+ "raw_dims": [
+  37,
+  41
+ ]
+}

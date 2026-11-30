@@ -1,0 +1,15 @@
+{
+ "case": "features",
+ "arrays": [
+  {
+   "name": "hidden",
+   "length": 40
+  },
+  {
+   "name": "features",
+   "length": 36
+  }
+ ],
+ "grid": 3,
+ "dims": 4
+}

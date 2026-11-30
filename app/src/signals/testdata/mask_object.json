@@ -1,0 +1,29 @@
+{
+ "case": "mask_object",
+ "arrays": [
+  {
+   "name": "image",
+   "length": 19200
+  },
+  {
+   "name": "objectIn",
+   "length": 3072
+  },
+  {
+   "name": "objectAsIs",
+   "length": 19200
+  },
+  {
+   "name": "logits",
+   "length": 256
+  },
+  {
+   "name": "mask",
+   "length": 1600
+  }
+ ],
+ "n": 80,
+ "in_size": 32,
+ "logits_size": 16,
+ "mask_size": 40
+}

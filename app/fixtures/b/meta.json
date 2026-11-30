@@ -24,6 +24,10 @@
     ],
     "max_side": 2048
   },
-  "depthModel": "onnx-community/depth-anything-v2-small@4472b7362082ad9968fee890ca0f1e5aca36b93d:fp32 (onnxruntime CPU, 518, bicubic)",
-  "maskModel": "Xenova/modnet@fa2fa546052fba4c08921230a26cc69a333fca12:fp32 (onnxruntime CPU, 512, bilinear)"
+  "models": {
+    "depth": "onnx-community/depth-anything-v2-small@4472b7362082ad9968fee890ca0f1e5aca36b93d:fp32 (onnxruntime CPU, 518, bicubic)",
+    "mask-person": "Xenova/modnet@fa2fa546052fba4c08921230a26cc69a333fca12:fp32 (onnxruntime CPU, 512, bilinear)",
+    "edges": "Shaboomi/teed-onnx@21b62020eba372c54ef1d9c07f9a3eb8adc364ab:fp32 (onnxruntime CPU, 1024 BGR, stretch p50..p99.5)",
+    "features": "onnx-community/dinov2-small@8b1f705a3a7f6f062f6bdd21986c1583d3ef105d:fp32 (onnxruntime CPU, 518, bicubic, CLS dropped)"
+  }
 }
