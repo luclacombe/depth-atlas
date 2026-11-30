@@ -2,15 +2,29 @@
 
 export type ParamValue = number | string | boolean;
 
+/** One condition of `when`: another (select) param has one of these values. */
+export interface Condition {
+  param: string;
+  in: string[];
+}
+
+/** A number's unit, appended as is to its readout: short ' px' / '°', long (screen readers) ' pixels' / ' degrees'. */
+export interface Unit {
+  short: string;
+  long: string;
+}
+
 interface ParamBase {
   id: string;
   label: string;
-  when?: { param: string; in: string[] }; // shown/used only when another param (e.g. style) has one of these values
+  // M3: a list, shown/used only when every condition holds (e.g. style is classic or radial, and ink is ramp).
+  // Always an array (never a single condition) so code reading it has one shape to handle.
+  when?: Condition[];
 }
 
 export type Param = ParamBase &
   (
-    | { kind: 'number'; min: number; max: number; step: number; default: number }
+    | { kind: 'number'; min: number; max: number; step: number; default: number; unit?: Unit }
     | { kind: 'color'; default: string } // '#rrggbb'
     | { kind: 'select'; options: { value: string; label: string }[]; default: string }
     | { kind: 'boolean'; default: boolean }

@@ -10,12 +10,33 @@ export function defaultParams(info: EffectInfo): Params {
   return out;
 }
 
-/** Coerce one value to the param's kind, or undefined if it cannot be used. Numbers are clamped to [min, max]. */
+/** Number of decimals a step implies (0.01 -> 2, 0.5 -> 1, 1 -> 0, 1e-7 -> 7). */
+export function decimals(step: number): number {
+  const s = String(step);
+  const exp = s.match(/e-(\d+)$/);
+  if (exp) return Number(exp[1]);
+  const dot = s.indexOf('.');
+  return dot < 0 ? 0 : s.length - dot - 1;
+}
+
+type NumberParam = Extract<Param, { kind: 'number' }>;
+
+/** Snap to the param's step grid (counted from min, rounded to the step's decimals) and clamp to [min, max]. */
+export function snapToStep(p: NumberParam, v: number): number {
+  const n = Math.round((v - p.min) / p.step);
+  const s = Number((p.min + n * p.step).toFixed(Math.max(decimals(p.step), decimals(p.min))));
+  return Math.min(p.max, Math.max(p.min, s));
+}
+
+/**
+ * Coerce one value to the param's kind, or undefined if it cannot be used. Numbers are snapped to the step grid
+ * and clamped to [min, max] (M3: so a hand-edited URL cannot give topo a fractional `majorEvery`).
+ */
 export function validateValue(param: Param, value: unknown): ParamValue | undefined {
   switch (param.kind) {
     case 'number': {
       if (typeof value !== 'number' || !Number.isFinite(value)) return undefined;
-      return Math.min(param.max, Math.max(param.min, value));
+      return snapToStep(param, value);
     }
     case 'color':
       return isHex(value) ? value.toLowerCase() : undefined;
@@ -26,7 +47,7 @@ export function validateValue(param: Param, value: unknown): ParamValue | undefi
   }
 }
 
-/** Keep only known params with usable values (unknown keys dropped, numbers clamped). */
+/** Keep only known params with usable values (unknown keys dropped, numbers snapped and clamped). */
 export function validateParams(info: EffectInfo, raw: unknown): Params {
   const out: Params = {};
   if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return out;
@@ -56,10 +77,29 @@ export function resolveParams(
   };
 }
 
-/** Is a param used under the current params? (`when`: another param has one of the listed values.) */
-export function isActive(param: Param, params: Params): boolean {
-  if (!param.when) return true;
-  return param.when.in.includes(String(params[param.when.param]));
+/** Does every condition of the param's `when` hold for these values? */
+const conditionsHold = (param: Param, values: Params): boolean =>
+  (param.when ?? []).every((c) => c.in.includes(String(values[c.param])));
+
+/**
+ * The params as they take effect (`when`, docs/spec/effects.md §4): a param whose conditions do not hold is at its
+ * default, and missing params get their defaults. Conditions read the controlling param's *effective* value, so a
+ * hidden select counts as its default (moiré woven reads the hidden `inkMode` as `ramp`, so `ink1` applies).
+ * Controllers are declared before the params they control (effects/meta.test.ts), so one pass in declaration order
+ * resolves every chain.
+ */
+export function effectiveParams(info: EffectInfo, params: Params): Params {
+  const out: Params = {};
+  for (const p of info.params) {
+    const v = params[p.id] ?? p.default;
+    out[p.id] = conditionsHold(p, out) ? v : p.default;
+  }
+  return out;
+}
+
+/** Is a param used under the current params? (Every condition of its `when` holds; see effectiveParams.) */
+export function isActive(info: EffectInfo, param: Param, params: Params): boolean {
+  return conditionsHold(param, effectiveParams(info, params));
 }
 
 // ---- URL hash: `e=<effect>&p=<base64url(JSON params)>` (no leading '#') ----

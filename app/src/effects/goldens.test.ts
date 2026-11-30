@@ -49,7 +49,7 @@ describe('parity goldens', () => {
           const p = e.params.find((q) => q.id === id);
           expect(p, `${g.file}: ${id}`).toBeDefined();
           expect(params[id], `${g.file}: ${id} must survive validation`).toEqual(v);
-          expect(isActive(p!, params), `${g.file}: ${id} does not apply`).toBe(true);
+          expect(isActive(e, p!, params), `${g.file}: ${id} does not apply`).toBe(true);
         }
       }
     });

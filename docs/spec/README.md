@@ -77,13 +77,15 @@ export interface RawSignals {
 
 // core/effects.ts
 export type ParamValue = number | string | boolean;
+export interface Condition { param: string; in: string[] } // another (select) param has one of these values
+export interface Unit { short: string; long: string }        // appended to readouts: ' px' / ' pixels', '°' / ' degrees'
 interface ParamBase {
   id: string;
   label: string;
-  when?: { param: string; in: string[] }; // shown/used only when another param (e.g. style) has one of these values
+  when?: Condition[]; // shown/used only when every condition holds (M3: was a single condition)
 }
 export type Param = ParamBase & (
-  | { kind: 'number'; min: number; max: number; step: number; default: number }
+  | { kind: 'number'; min: number; max: number; step: number; default: number; unit?: Unit }
   | { kind: 'color'; default: string } // '#rrggbb'
   | { kind: 'select'; options: { value: string; label: string }[]; default: string }
   | { kind: 'boolean'; default: boolean });
@@ -122,6 +124,8 @@ export type Progress =
   | { stage: 'depth' | 'mask'; done: boolean }
   | { stage: 'backend'; backend: 'webgpu' | 'wasm' };   // M1 addition, see below
 ```
+
+M3: `Param.when` is a list of conditions that must all hold (always an array, so code reading it has one shape), and a condition reads the controlling param's *effective* value: a param that does not apply counts as its default (`core/params.ts` `effectiveParams`, which is also what the shader sees). Controllers are declared before the params they control. This lets moiré say "style is classic or radial, and ink is ramp" for `ink2` and `inkMid`. Number params gained an optional `unit` (moiré `lambda` px, `angle` degrees), which the UI's readouts and `aria-valuetext` read. `validateValue` snaps numbers to the `step` grid (counted from `min`) as well as clamping them; every default and preset value already sat on its grid (`effects/meta.test.ts`).
 
 M1: `Progress` gained `{ stage: 'backend' }`, sent before each attempt (again on the WASM fallback), so the processing screen can say "slower mode" while the user waits instead of after the result. Aborting `compute()` now rejects with `Cancelled` at once, even during the model download; the worker finishes loading in the background and the next `compute()` reuses the models.
 

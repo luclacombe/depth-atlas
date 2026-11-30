@@ -62,7 +62,7 @@ Extract `app/src/core/` from the working skeleton, matching the types in [README
 - `core/fixtures.ts`: `loadFixture(name): Promise<RawSignals>` (dev/test only).
 - `core/color.ts`: `hex(s) -> [r,g,b]` in 0..1, and the GitHub dark palette constants used across effects and UI:
   `canvas #0d1117, subtle #161b22, border #30363d, fg #e6edf3, muted #7d8590, blue #58a6ff, purple #bc8cff, pink #f778ba, green #3fb950, orange #f0883e`.
-- `core/params.ts`: `resolveParams(info, presetId?, overrides?)` (defaults <- preset <- overrides), `encodeParams/decodeParams` for the URL hash (`#e=moire&p=<base64url JSON>`), with validation against the `Param` list (unknown keys dropped, numbers clamped).
+- `core/params.ts`: `resolveParams(info, presetId?, overrides?)` (defaults <- preset <- overrides), `encodeParams/decodeParams` for the URL hash (`#e=moire&p=<base64url JSON>`), with validation against the `Param` list (unknown keys dropped, numbers clamped; M3: and snapped to their `step`).
 
 Unit tests for `params.ts` (round trip, clamping, unknown keys) and `color.ts`.
 

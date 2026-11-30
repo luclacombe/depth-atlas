@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { isHex } from '@/core/color';
-import { resolveParams } from '@/core/params';
+import { resolveParams, snapToStep } from '@/core/params';
 import { EFFECTS } from './meta';
 
 describe('EFFECTS metadata', () => {
@@ -34,14 +34,31 @@ describe('EFFECTS metadata', () => {
           if (p.kind === 'select') expect(p.options.map((o) => o.value)).toContain(p.default);
         }
       });
-      it('`when` refers to an existing select param and its options', () => {
+      it('`when` conditions refer to a select param declared earlier, and to its options', () => {
+        // declared earlier: effectiveParams resolves controllers in one pass, in declaration order
+        info.params.forEach((p, i) => {
+          for (const c of p.when ?? []) {
+            const ctl = info.params.slice(0, i).find((q) => q.id === c.param);
+            expect(ctl?.kind, `${p.id} <- ${c.param}`).toBe('select');
+            if (ctl?.kind !== 'select') continue;
+            expect(c.in.length).toBeGreaterThan(0);
+            for (const v of c.in) expect(ctl.options.map((o) => o.value)).toContain(v);
+          }
+        });
+      });
+      it('every number default, preset value and max sits on its step grid', () => {
+        const off: string[] = [];
         for (const p of info.params) {
-          if (!p.when) continue;
-          const ctl = info.params.find((q) => q.id === p.when!.param);
-          expect(ctl?.kind).toBe('select');
-          if (ctl?.kind !== 'select') continue;
-          for (const v of p.when.in) expect(ctl.options.map((o) => o.value)).toContain(v);
+          if (p.kind !== 'number') continue;
+          const values: [string, unknown][] = [
+            ['default', p.default],
+            ['max', p.max],
+            ...info.presets.map((pr): [string, unknown] => [pr.id, pr.params[p.id]]),
+          ];
+          for (const [where, v] of values)
+            if (typeof v === 'number' && snapToStep(p, v) !== v) off.push(`${p.id} ${where} = ${v}`);
         }
+        expect(off).toEqual([]);
       });
       it('presets only set known params to valid, non-default values', () => {
         for (const preset of info.presets) {

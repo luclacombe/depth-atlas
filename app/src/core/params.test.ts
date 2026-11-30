@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { EFFECTS, MOIRE, TOPO } from '@/effects/meta';
-import { decodeParams, defaultParams, encodeParams, isActive, resolveParams, validateParams } from './params';
+import type { EffectInfo } from './effects';
+import {
+  decodeParams,
+  defaultParams,
+  effectiveParams,
+  encodeParams,
+  isActive,
+  resolveParams,
+  validateParams,
+  validateValue,
+} from './params';
 
 describe('resolveParams', () => {
   it('defaults <- preset <- overrides', () => {
@@ -44,11 +54,116 @@ describe('resolveParams', () => {
 describe('when', () => {
   it('follows the controlling param', () => {
     const angle = MOIRE.params.find((p) => p.id === 'angle')!;
-    expect(isActive(angle, resolveParams(MOIRE))).toBe(true);
-    expect(isActive(angle, resolveParams(MOIRE, 'radial'))).toBe(false);
+    expect(isActive(MOIRE, angle, resolveParams(MOIRE))).toBe(true);
+    expect(isActive(MOIRE, angle, resolveParams(MOIRE, 'radial'))).toBe(false);
     const gain = TOPO.params.find((p) => p.id === 'gain')!;
-    expect(isActive(gain, resolveParams(TOPO, 'mono'))).toBe(false);
-    expect(isActive(gain, resolveParams(TOPO, 'accent'))).toBe(true);
+    expect(isActive(TOPO, gain, resolveParams(TOPO, 'mono'))).toBe(false);
+    expect(isActive(TOPO, gain, resolveParams(TOPO, 'accent'))).toBe(true);
+  });
+
+  // a controls b; c needs a = x AND b = on; d needs b = on (b is hidden unless a = x)
+  const CHAIN: EffectInfo = {
+    id: 'depth',
+    label: 'Chain',
+    params: [
+      {
+        id: 'a',
+        label: 'A',
+        kind: 'select',
+        options: [
+          { value: 'x', label: 'X' },
+          { value: 'y', label: 'Y' },
+        ],
+        default: 'x',
+      },
+      {
+        id: 'b',
+        label: 'B',
+        kind: 'select',
+        options: [
+          { value: 'on', label: 'On' },
+          { value: 'off', label: 'Off' },
+        ],
+        default: 'on',
+        when: [{ param: 'a', in: ['x'] }],
+      },
+      {
+        id: 'c',
+        label: 'C',
+        kind: 'number',
+        min: 0,
+        max: 1,
+        step: 0.5,
+        default: 0,
+        when: [
+          { param: 'a', in: ['x'] },
+          { param: 'b', in: ['on'] },
+        ],
+      },
+      {
+        id: 'd',
+        label: 'D',
+        kind: 'number',
+        min: 0,
+        max: 1,
+        step: 0.5,
+        default: 0,
+        when: [{ param: 'b', in: ['on'] }],
+      },
+    ],
+    presets: [{ id: 'p', label: 'P', params: {} }],
+  };
+  const c = CHAIN.params[2];
+  const d = CHAIN.params[3];
+
+  it('several conditions must all hold', () => {
+    expect(isActive(CHAIN, c, { a: 'x', b: 'on' })).toBe(true);
+    expect(isActive(CHAIN, c, { a: 'x', b: 'off' })).toBe(false);
+    expect(isActive(CHAIN, c, { a: 'y', b: 'on' })).toBe(false);
+  });
+  it('a hidden controller counts as its default', () => {
+    // a = y hides b, so b reads as its default 'on' and d applies, whatever b holds
+    expect(isActive(CHAIN, d, { a: 'y', b: 'off' })).toBe(true);
+    expect(isActive(CHAIN, d, { a: 'x', b: 'off' })).toBe(false);
+  });
+  it('effectiveParams resets params that do not apply and fills in missing ones', () => {
+    expect(effectiveParams(CHAIN, { a: 'x', b: 'off', c: 1, d: 1 })).toEqual({
+      a: 'x',
+      b: 'off',
+      c: 0,
+      d: 0,
+    });
+    expect(effectiveParams(CHAIN, { a: 'y', b: 'off', c: 1, d: 1 })).toEqual({ a: 'y', b: 'on', c: 0, d: 1 });
+    expect(effectiveParams(CHAIN, {})).toEqual({ a: 'x', b: 'on', c: 0, d: 0 });
+  });
+  it('moiré: ramp-only inks hide with solid ink; woven keeps ink1 whatever the hidden ink mode', () => {
+    const ids = (params: Record<string, unknown>) =>
+      MOIRE.params
+        .filter((p) => isActive(MOIRE, p, resolveParams(MOIRE, undefined, params)))
+        .map((p) => p.id);
+    expect(ids({ inkMode: 'solid' })).toEqual(expect.arrayContaining(['inkMode', 'ink0']));
+    for (const id of ['ink1', 'ink2', 'inkMid']) expect(ids({ inkMode: 'solid' })).not.toContain(id);
+    expect(ids({ inkMode: 'ramp' })).toEqual(expect.arrayContaining(['ink0', 'ink1', 'ink2', 'inkMid']));
+    const woven = ids({ style: 'woven', inkMode: 'solid' });
+    expect(woven).toEqual(expect.arrayContaining(['ink0', 'ink1']));
+    for (const id of ['inkMode', 'ink2', 'inkMid']) expect(woven).not.toContain(id);
+  });
+});
+
+describe('validateValue', () => {
+  it('snaps numbers to the step grid (from min) and clamps them', () => {
+    const p = (id: string) => [...MOIRE.params, ...TOPO.params].find((q) => q.id === id)!;
+    expect(validateValue(p('majorEvery'), 2.6)).toBe(3);
+    expect(validateValue(p('majorEvery'), 2.4)).toBe(2);
+    expect(validateValue(p('lambda'), 5.04)).toBe(5);
+    expect(validateValue(p('lambda'), 5.06)).toBe(5.1);
+    expect(validateValue(p('Ks'), 10.8)).toBe(11);
+    expect(validateValue(p('tilt'), 0.0151)).toBe(0.015);
+    expect(validateValue(p('angle'), -200)).toBe(-90);
+  });
+  it('a hand-edited URL cannot give topo a fractional majorEvery', () => {
+    const hash = encodeParams('topo', { ...resolveParams(TOPO), majorEvery: 4.5, n: 60.4 });
+    expect(decodeParams(hash, EFFECTS)?.params).toMatchObject({ majorEvery: 5, n: 60 });
   });
 });
 
