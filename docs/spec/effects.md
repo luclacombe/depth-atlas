@@ -38,14 +38,14 @@ Budget: < 1.5 s for all fields at 1024 in a worker on a mid laptop.
 - One WebGL2 context per `Renderer`; full-screen triangle; one program per (effect, style), compiled lazily and cached.
 - **Always render at 1024.** `render()` draws the effect into an off-screen `RGBA8` texture at `N x N`, generates mipmaps, and draws that texture into the preview canvas (trilinear downscale). `toBitmap(size)` (avatar rail) and `exportPNG(size)` read the same texture. So the preview, the rail and the export always show the same pattern, and shaders never scale coordinates. Export sizes below 1024 use `createImageBitmap(..., { resizeQuality: 'high' })`.
 - **Pixel coordinates** (y-down, matching the lab): `i = floor(gl_FragCoord.x)`, `j = N - 1 - floor(gl_FragCoord.y)`. Sub-sample positions are `X = i + s.x`, `Y = j + s.y` with `s ∈ {0, ½}²`.
-- **Reading fields at sub-samples** (moiré, bands): the lab upsamples fields with `cv2.resize`, which puts sub-sample `X` at texel coordinate `X - 0.25`. The shader does bilinear interpolation by hand at `(X - 0.25, Y - 0.25)` with four `texelFetch` reads, clamped at edges. Interpolate the **composed** quantity the lab upsamples: for moiré, compute the phase `F` at each of the four texels and interpolate `F` (not depth, eq, m15, detail separately: `m15 · eq` is not linear); for bands, interpolate `V`. The goldens use bilinear upsampling to match (the lab used bicubic; the difference is invisible, and bilinear is what a shader does naturally).
+- **Reading fields at sub-samples** (moiré, bands): the lab upsamples fields with `cv2.resize`, which puts sub-sample `X` at texel coordinate `X - 0.25`. The shader does bilinear interpolation by hand at `(X - 0.25, Y - 0.25)` with four `texelFetch` reads, clamped at edges. Interpolate the **composed** quantity the lab upsamples: for moiré, compute the phase `F` at each of the four texels and interpolate `F` (not depth, eq, m15, detail separately: `m15 · eq` is not linear); for bands, interpolate `V`. The goldens use bilinear upsampling to match (the lab used bicubic; the difference is invisible, and bilinear is what a shader does naturally). M2: the four sub-samples of one pixel only ever touch the 3 x 3 texels around it, with weights 0.25 / 0.75, so the shader evaluates `F` (or `V`) once at those 9 texels and interpolates from them (`subsamples()` in `common.glsl`): the same numbers, 18 texel reads per moiré pixel instead of 32.
 - **Supersampling per effect** (matches the lab exactly):
   - Moiré: pattern coverage `P` at the 2x2 sub-samples, averaged; then dimming, gain, clip and colour once per pixel.
   - Bands: band colour picked per sub-sample and averaged; form shading applied once per pixel.
   - Topo and scene lines: one sample per pixel at the texel (`texelFetch` at `(i, j)`), no supersampling. Line slope `w = |∂V/∂x| + |∂V/∂y| + 1e-4` from central differences of neighbouring texels (one-sided at the border), exactly `np.gradient`. No `dFdx`.
   - Depth: one sample per pixel.
-- `render()` under 16 ms on an integrated GPU (M-series, recent Intel/AMD).
-- Handle `webglcontextlost` / `restored` (re-create programs and textures from the cached derived fields).
+- `render()` under 16 ms on an integrated GPU (M-series, recent Intel/AMD). M2: about 1 ms for every preset on an Apple M3 (Chrome, ANGLE Metal), see `app/src/render/README.md`.
+- Handle `webglcontextlost` / `restored` (re-create programs and textures from the cached derived fields). M2: while lost, `render()` records the look and returns, and `toBitmap` / `exportPNG` reject (never an older look); on restore the last look is redrawn.
 
 ## 3. Shared pieces
 
@@ -62,6 +62,8 @@ Budget: < 1.5 s for all fields at 1024 in a worker on a mid laptop.
 
 Each effect = `EffectInfo` (params + presets) + one fragment shader (styles via `#define`). `Param.default` holds the default look; `presets[0]` is that look with `params: {}`; other presets list only what they change. Bracketed ranges are slider ranges. `when` says which styles a param applies to (the UI hides it otherwise).
 
+M2: styles are one-hot defines (`#define STYLE_RADIAL 1`, the others 0; GLSL ES rejects undefined names in `#if`): moiré `STYLE_*`, topo `INK_TWO_TONE` / `INK_RAMP`, depth `STYLE_SCENE` / `STYLE_SUBJECT`; bands `k` and the depth palette are uniforms. `when` is also enforced by the renderer: a param that does not apply under the current params is replaced by its default before the uniforms are built (`effects/programs.ts` `shaderParams`), so a hidden slider or a hand-edited URL can never change the picture (unit tested for every preset, together with "every param that applies reaches the shader").
+
 ### 4.1 Depth
 
 Params: `style` select {`scene`, `subject`}, `palette` select {`grey`, `sunset`}, `invert` boolean.
@@ -77,6 +79,8 @@ Params: `style` select {classic, radial, rgb, dots, woven}; `lambda` wavelength 
 
 Gratings: write `[sin(2πx) > 0]` as `[0 < fract(x) < 0.5]` in GLSL (identical in exact arithmetic; phase arguments reach ~1400 rad, and some GPUs reduce large `sin` arguments poorly). ~~The Python reference keeps `sin`.~~ M1: the Python reference uses the same exact test (`appref.render._half`, `0 < mod(x, 1) < 0.5`). float64 `sin` at exact multiples of π returns ±1e-16 with a pseudo-random sign; at λ = 5 every sub-row `Y = 2.5k` sits exactly on a carrier boundary, so `sin` decided 205 of 1024 pixel rows at random on fixture `a` (blurred MAE 6/255, fails parity by design). The lab's `sin` stays available as `grating="sin"` for the moire4 regression. In GLSL the carrier `u/λ` is tested as a remainder (`halfOnPeriod(u, λ)`: `r = u - λ·floor(u/λ)`, then `0 < r < λ/2`), because `fract(u/λ)` rounds `u/λ` first and misjudges exact boundaries the same way.
 
+M2: grating angles on the axes are exact: θ = 90° (woven's vertical grating, classic at ±90°) is `(cos, sin) = (0, 1)` in the shader (`cosSin()` in `programs.ts`) and in the reference (`appref.render.cos_sin`); float64 `cos(π/2) = 6e-17` would put the `X = 0` column a hair inside a stripe. Radial tests the ring carrier as a remainder of `r` too, and treats sub-samples exactly on a ring boundary (`r = m·λ/2`: the centre row and column and Pythagorean points) as off, as exact arithmetic does: they are found by comparing `r²` (exact in float32) with `(m·λ/2)²`, because a GPU `sqrt` can land them an ulp inside (Metal did, at 137 pixels). The reference takes `r` in float64 (the lab's float32 `hypot` is kept for the regression). Dots has no `sin`, so the lab and the spec test are the same code.
+
 Styles (`u = Y cosθ + X sinθ`, `v = X cosθ - Y sinθ`; "dim" = `bgDim + (1 - bgDim)·m15`; `ink = ramp3(eq, ink0..2, inkMid)` or solid `ink0`, evaluated once per pixel):
 - **classic**: `P = [sin(2πu/λ) > 0] AND [sin(2π(u/λ + v/λ·tilt + F)) > 0]`; `out = comp(bg, ink, P · dim)`.
 - **radial**: `r = |(X, Y) - (N/2, N/2)|`; `P = [sin(2πr/λ) > 0] AND [sin(2π(r/λ + F)) > 0]`; `out = comp(bg, ink, P · dim)`.
@@ -91,7 +95,7 @@ Presets (the lab's `moire4.py` looks; first is default):
 | `sunset` | classic | ramp `#c2366e`, `#ff8a3d`, `#ffe6c2`, mid 0.5 | |
 | `mono` | classic | solid `#e6edf3` | |
 | `accent` | classic | ramp `#58a6ff`, `#bc8cff`, `#f778ba`, mid 0.55 | |
-| `radial` | radial | ramp `#f6d77a`, `#fbeec2`, `#fff5e1`, mid 0.5 (= the lab's 2-stop ramp) | |
+| `radial` | radial | ramp `#f6d77a`, `#fbe6ae`, `#fff5e1`, mid 0.5 (= the lab's 2-stop ramp; M2: the M1 table had `#fbeec2`, which is not its midpoint; `#fbe6ae` is the midpoint (250.5, 230, 173.5) rounded, within 0.5/255 of the lab) | |
 | `rgb` | rgb | n/a | |
 | `dots` | dots | solid `#f0883e` | λ 7 |
 | `woven` | woven | ink0 `#f6d77a`, ink1 `#58a6ff` | λ 6 |
@@ -132,7 +136,7 @@ Moiré `fringes` and `engraved`, topo `engraving`. They are the only users of a 
 
 The point: an objective target that says "the shader matches the lab", so nobody has to judge pixels by eye after every change.
 
-`tests/parity/parity.spec.ts` (Chromium, drives the `?parity=1` page): load the fixture, `render`, `exportPNG(1024)`, area-downsample to 512 exactly as the goldens were, compare with `fixtures/<name>/golden/<effect>__<style>.png`. M1: `golden/index.json` lists each golden's effect, preset and overrides, so the test needs no naming convention; names are `moire__classic`, `bands__k3`, `bands__k4`, `topo__two-tone`, `topo__ramp`, `depth__scene`, `depth__subject-sunset`. Fixture `a` has the 7 the Python reference supports today (moiré radial/rgb/dots/woven come with their port in M2); `b` has moiré classic, bands k3, topo two-tone. Goldens for shader paths not ported yet run as `test.fixme`.
+`tests/parity/parity.spec.ts` (Chromium, drives the `?parity=1` page): load the fixture, `render`, `exportPNG(1024)`, area-downsample to 512 exactly as the goldens were, compare with `fixtures/<name>/golden/<effect>__<style>.png`. M1: `golden/index.json` lists each golden's effect, preset and overrides, so the test needs no naming convention; names are `moire__classic`, `bands__k3`, `bands__k4`, `topo__two-tone`, `topo__ramp`, `depth__scene`, `depth__subject-sunset`. Fixture `a` has the 7 the Python reference supports today (moiré radial/rgb/dots/woven come with their port in M2); `b` has moiré classic, bands k3, topo two-tone. Goldens for shader paths not ported yet run as `test.fixme`. M2: fixture `a` has all 11 (`moire__radial`, `moire__rgb`, `moire__dots`, `moire__woven` added) and no `fixme` is left; a test checks that the goldens cover every shader path. `tools/export_fixtures.py --goldens NAME` re-renders the goldens from the committed fixture files without running the models (the existing goldens came out byte-identical). Results on both fixtures: blurred MAE at most 0.003/255 per channel on every path, p99 at most 0.1/255, on SwiftShader (CI) and on an Apple M3 (Metal). Next to the parity run: `presets.spec.ts` (all 16 presets render) and `context-loss.spec.ts`.
 
 - **One golden per shader path**, not per colour preset (sunset, mono and accent run the same code): depth scene + subject-sunset, moiré classic/radial/rgb/dots/woven, bands 3-colour + 4-colour, topo two-tone + ramp. About 11 goldens on fixture `a`; 3 (moiré classic, bands, topo) on fixture `b`.
 - Comparison (node, `pngjs`): blur both with Gaussian sigma 0.75 px (at 512; patterns shift by a pixel at threshold crossings, and the blur compares what the eye sees), then per channel mean abs error <= 3/255. Also report the 99th percentile; start with a limit of 20/255 and loosen it with a note if it proves noisy.
@@ -144,8 +148,8 @@ Goldens come from `tools/export_fixtures.py` via `explore/appref/render.py` `gol
 ## 6. Acceptance
 
 - [ ] `derive.ts` unit tests: blur vs scipy on a delta and a step, percentile vs numpy values, rank, normals of a plane/sphere, the empty-mask and empty-background fallbacks.
-- [ ] All 16 presets implemented; `EFFECTS` metadata matches this spec, including `when`.
-- [ ] Parity tests pass in Chromium (CI); spot-checked once in Safari and Firefox.
-- [ ] `render()` under 16 ms on an M-series laptop (`performance.now()` around the draw plus a sync: `fenceSync` + `clientWaitSync`, or a 1-pixel `readPixels`); derive under 1.5 s.
-- [ ] Context loss recovery tested (`WEBGL_lose_context`).
-- [ ] `render/README.md`: pipeline diagram, how to add an effect (meta entry + shader + golden).
+- [x] All 16 presets implemented; `EFFECTS` metadata matches this spec, including `when`. (M2)
+- [ ] Parity tests pass in Chromium (CI); spot-checked once in Safari and Firefox. M2: Chromium passes on SwiftShader and on Apple M3 / Metal; Safari and Firefox not checked yet (no WebDriver for them on the build machine).
+- [x] `render()` under 16 ms on an M-series laptop (`performance.now()` around the draw plus a sync: `fenceSync` + `clientWaitSync`, or a 1-pixel `readPixels`); derive under 1.5 s. M2: `tests/parity/perf.gpu.ts` (1-pixel `readPixels`), Apple M3: 0.8-1.1 ms median, at most 1.3 ms p95, every preset; derive 0.87 s in the worker.
+- [x] Context loss recovery tested (`WEBGL_lose_context`). M2: `tests/parity/context-loss.spec.ts`.
+- [x] `render/README.md`: pipeline diagram, how to add an effect (meta entry + shader + golden). M2: `app/src/render/README.md`.
