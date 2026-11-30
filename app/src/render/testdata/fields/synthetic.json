@@ -1,0 +1,66 @@
+{
+ "case": "synthetic",
+ "arrays": [
+  {
+   "name": "lum",
+   "length": 4096
+  },
+  {
+   "name": "eq",
+   "length": 4096
+  },
+  {
+   "name": "mask",
+   "length": 4096
+  },
+  {
+   "name": "nx",
+   "length": 4096
+  },
+  {
+   "name": "ds",
+   "length": 4096
+  },
+  {
+   "name": "relief",
+   "length": 4096
+  },
+  {
+   "name": "tone",
+   "length": 4096
+  },
+  {
+   "name": "toneBlur",
+   "length": 4096
+  },
+  {
+   "name": "phaseLum",
+   "length": 4096
+  },
+  {
+   "name": "phaseEq",
+   "length": 4096
+  },
+  {
+   "name": "phaseNx",
+   "length": 4096
+  },
+  {
+   "name": "swap",
+   "length": 4096
+  },
+  {
+   "name": "bandLow",
+   "length": 4096
+  },
+  {
+   "name": "bandMid",
+   "length": 4096
+  },
+  {
+   "name": "bandHigh",
+   "length": 4096
+  }
+ ],
+ "n": 64
+}

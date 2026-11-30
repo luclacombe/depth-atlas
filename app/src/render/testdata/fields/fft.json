@@ -1,0 +1,30 @@
+{
+ "case": "fft",
+ "arrays": [
+  {
+   "name": "re",
+   "length": 1024
+  },
+  {
+   "name": "im",
+   "length": 1024
+  },
+  {
+   "name": "fftRe",
+   "length": 1024
+  },
+  {
+   "name": "fftIm",
+   "length": 1024
+  },
+  {
+   "name": "ifftRe",
+   "length": 1024
+  },
+  {
+   "name": "ifftIm",
+   "length": 1024
+  }
+ ],
+ "n": 32
+}
