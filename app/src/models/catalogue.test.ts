@@ -82,7 +82,7 @@ describe('catalogue', () => {
       expect(variant(id, 'wasm', false).dtype, id).toBe('fp16');
   });
 
-  it('puts only the default set and TEED on the automatic tier', () => {
+  it('keeps BiRefNet and DINOv2 optional (downloaded only with consent) and the rest automatic', () => {
     expect(CATALOGUE.filter((m) => m.tier === 'web-optional').map((m) => m.id)).toEqual([
       'birefnet-lite',
       'dinov2-small',

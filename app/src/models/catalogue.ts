@@ -47,9 +47,9 @@ export interface ModelEntry {
  */
 export const MIRROR = '<account>/depth-atlas-models';
 
-/** Where a file is downloaded from, and the store's cache key. */
+/** Where a file is downloaded from, and the store's cache key (normalised, as the Cache API returns keys). */
 export function fileUrl(f: Pick<ModelFile, 'repo' | 'revision' | 'path'>): string {
-  return `https://huggingface.co/${f.repo}/resolve/${f.revision}/${f.path}`;
+  return new URL(`https://huggingface.co/${f.repo}/resolve/${f.revision}/${f.path}`).href;
 }
 
 const META: Partial<Record<string, { bytes: number; sha256: string }>> = files;

@@ -181,6 +181,7 @@ describe('browser model store', () => {
       expect(await store.state(smallA)).toEqual({ kind: 'failed', reason: 'network' });
     }
     const broken = store.download(smallA, () => {});
+    expect(await store.state(smallA)).toMatchObject({ kind: 'downloading' }); // not the old error
     await vi.waitFor(() => expect(net.requests).toHaveLength(1));
     net.requests[0].fail(new TypeError('connection reset'));
     await expect(broken).rejects.toBeInstanceOf(ModelLoadFailed);
@@ -258,6 +259,55 @@ describe('browser model store', () => {
     await expect(d2).rejects.toBeInstanceOf(Cancelled);
     expect(await store.state(smallA)).toEqual({ kind: 'absent' });
     expect(caches.ours.entries.size).toBe(0);
+  });
+
+  it('stores nothing when cancelled after the last byte, while the file is being hashed', async () => {
+    const { store, caches } = setup();
+    const d = store.download(smallA, (p) => {
+      if (p.loaded === p.total) store.cancel(smallA);
+    });
+    await expect(d).rejects.toBeInstanceOf(Cancelled);
+    expect(caches.ours.entries.size).toBe(0);
+    expect(await store.state(smallA)).toEqual({ kind: 'absent' });
+  });
+
+  it('a download right after cancel starts afresh instead of joining the cancelled one', async () => {
+    const net = manualFetch();
+    const { store } = setup({ fetch: net.fetch });
+    const old = store.download(smallA, () => {});
+    await vi.waitFor(() => expect(net.requests).toHaveLength(1));
+    store.cancel(smallA);
+    const fresh = store.download(smallA, () => {});
+    await expect(old).rejects.toBeInstanceOf(Cancelled);
+    await vi.waitFor(() => expect(net.requests).toHaveLength(2));
+    expect(await store.state(smallA)).toMatchObject({ kind: 'downloading' }); // the old job did not clear it
+    net.requests[1].push(bytesA);
+    net.requests[1].end();
+    await fresh;
+    expect(await store.state(smallA)).toEqual({ kind: 'ready' });
+  });
+
+  it('a throwing listener does not fail the shared download', async () => {
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+    const { store } = setup();
+    store.onChange(() => {
+      throw new Error('ui bug');
+    });
+    await store.download(smallA, () => {
+      throw new Error('ui bug');
+    });
+    expect(await store.state(smallA)).toEqual({ kind: 'ready' });
+    expect(error).toHaveBeenCalled();
+    error.mockRestore();
+  });
+
+  it('tries the start-up again after it failed', async () => {
+    const caches = new FakeCaches();
+    const open = vi.spyOn(caches, 'open').mockRejectedValueOnce(new Error('SecurityError'));
+    const { store } = setup({ caches });
+    await expect(store.state(smallA)).rejects.toThrow('SecurityError');
+    expect(await store.state(smallA)).toEqual({ kind: 'absent' });
+    expect(open).toHaveBeenCalledTimes(2);
   });
 
   it('reports evicted for a model seen ready whose file is gone, until dismissed or downloaded', async () => {
@@ -347,8 +397,9 @@ describe('browser model store', () => {
     const changed: string[] = [];
     const off = store.onChange((m) => changed.push(m));
     const d = store.download(bigC, () => {});
+    expect(changed).toEqual(['big']); // started, before any await
+    expect(await store.state(bigC)).toEqual({ kind: 'downloading', loaded: 0, total: bytesC.length });
     await vi.waitFor(() => expect(net.requests).toHaveLength(1));
-    expect(changed).toEqual(['big']); // started
     net.requests[0].push(bytesC.slice(0, 3));
     await vi.waitFor(() => expect(changed).toHaveLength(2)); // progress
     net.requests[0].push(bytesC.slice(3));

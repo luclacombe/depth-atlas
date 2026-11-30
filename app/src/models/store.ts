@@ -53,6 +53,16 @@ async function verify(file: ModelFile, bytes: Uint8Array<ArrayBuffer>) {
   if ((await sha256(bytes)) !== file.sha256) throw new DownloadFailed('integrity', 'sha256 mismatch');
 }
 
+/** Listeners belong to the UI: one that throws must not fail a download that every caller shares. */
+function notify<T>(fns: Iterable<(x: T) => void>, x: T) {
+  for (const fn of fns)
+    try {
+      fn(x);
+    } catch (e) {
+      console.error(e);
+    }
+}
+
 /** The caller's promise: settles with `p`, or rejects with Cancelled when `signal` aborts first. */
 function detach<T>(p: Promise<T>, signal?: AbortSignal): Promise<T> {
   if (!signal) return p;
@@ -73,11 +83,10 @@ export function createBrowserStore(deps: StoreDeps): ModelStore {
   const jobs = new Map<string, Job>(); // by URL
   const listeners = new Set<(model: string) => void>();
   const evicted = new Set<string>();
-  const seen = loadSeen();
   let askedPersist = false;
   let opened: Promise<Cache> | undefined;
 
-  const emit = (model: string) => listeners.forEach((l) => l(model));
+  const emit = (model: string) => notify(listeners, model);
 
   function lookup(ref: VariantRef) {
     const entry = catalogue.find((m) => m.id === ref.model);
@@ -93,7 +102,10 @@ export function createBrowserStore(deps: StoreDeps): ModelStore {
       return new Set();
     }
   }
-  function saveSeen() {
+  /** Read, change, write: another tab may have changed the list since this page started. */
+  function updateSeen(change: (seen: Set<string>) => void) {
+    const seen = loadSeen();
+    change(seen);
     try {
       deps.storage?.setItem(SEEN_KEY, JSON.stringify([...seen].sort()));
     } catch {
@@ -101,23 +113,29 @@ export function createBrowserStore(deps: StoreDeps): ModelStore {
     }
   }
 
-  /** The cache, after the start-up work: migration, sweep, eviction check. Runs once, on first use. */
+  /** The cache, after the start-up work: migration, sweep, eviction check. Runs once, on first use; a failed
+   * start is tried again on the next call. */
   function cache(): Promise<Cache> {
-    return (opened ??= start());
+    return (opened ??= start().catch((e: unknown) => {
+      opened = undefined;
+      throw e;
+    }));
   }
 
   async function start(): Promise<Cache> {
+    if (!deps.caches) throw new Error('the Cache API is unavailable here (it needs HTTPS or localhost)');
     const c = await deps.caches.open(CACHE);
     await migrate(c);
     // Sweep: a revision bump or a move to the mirror would otherwise leave old files behind, invisible and
     // counted against the quota.
     for (const req of await c.keys()) if (!files.has(req.url)) await c.delete(req);
+    const seen = loadSeen();
+    const present: string[] = [];
     for (const m of catalogue) {
-      const present = (await Promise.all(urlsOf(m).map((u) => c.match(u)))).some(Boolean);
-      if (present) seen.add(m.id);
+      if ((await Promise.all(urlsOf(m).map((u) => c.match(u)))).some(Boolean)) present.push(m.id);
       else if (seen.has(m.id)) evicted.add(m.id); // on the list until downloaded again or dismissed
     }
-    saveSeen();
+    updateSeen((s) => present.forEach((id) => s.add(id)));
     return c;
   }
 
@@ -127,14 +145,14 @@ export function createBrowserStore(deps: StoreDeps): ModelStore {
     if (!(await deps.caches.has(LEGACY_CACHE))) return;
     const legacy = await deps.caches.open(LEGACY_CACHE);
     for (const [url, file] of files) {
-      const res = await legacy.match(url);
-      if (!res || (await c.match(url))) continue;
       try {
+        const res = await legacy.match(url);
+        if (!res || (await c.match(url))) continue;
         const bytes = new Uint8Array(await res.arrayBuffer());
         await verify(file, bytes);
         await c.put(url, new Response(bytes));
       } catch {
-        // corrupt entry, or no room: this file downloads normally when it is needed
+        // unreadable or corrupt entry, or no room: this file downloads normally when it is needed
       }
     }
     await deps.caches.delete(LEGACY_CACHE);
@@ -149,11 +167,16 @@ export function createBrowserStore(deps: StoreDeps): ModelStore {
   ): Promise<Uint8Array<ArrayBuffer>> {
     let res: Response;
     try {
-      res = await deps.fetch(url, { signal });
+      // no-store: the Cache API keeps the file; the HTTP cache would keep a second copy on disk
+      res = await deps.fetch(url, { signal, cache: 'no-store' });
     } catch (e) {
       throw signal.aborted ? e : new DownloadFailed('network', String(e));
     }
-    if (!res.ok || !res.body) throw new DownloadFailed('network', `HTTP ${res.status}`);
+    // A 404 (a repo gone) is `network` too: the contract has no closer reason, and the mirror is the cure.
+    if (!res.ok || !res.body) {
+      void res.body?.cancel();
+      throw new DownloadFailed('network', `HTTP ${res.status}`);
+    }
     const buf = new Uint8Array(file.bytes);
     const reader = res.body.getReader();
     let loaded = 0;
@@ -178,21 +201,25 @@ export function createBrowserStore(deps: StoreDeps): ModelStore {
 
   function startJob(entry: ModelEntry, file: ModelFile, url: string): Job {
     const job: Job = { abort: new AbortController(), listeners: new Set(), done: Promise.resolve() };
+    // A cancelled job can still be settling when a new one starts: only the current one may touch the maps.
+    const current = () => jobs.get(url) === job;
+    const progress = (loaded: number) => {
+      memory.set(url, { kind: 'downloading', loaded, total: file.bytes });
+      notify(job.listeners, { loaded, total: file.bytes });
+      emit(entry.id);
+    };
     job.done = (async () => {
       const c = await cache();
       if (await c.match(url)) return;
       if (entry.tier === 'web-optional' && !askedPersist) {
-        askedPersist = true; // Firefox prompts; Chrome and Safari decide silently. The answer changes nothing here.
+        askedPersist = true;
+        // Firefox prompts; Chrome and Safari decide silently, and the answer changes nothing here. Called inside
+        // a promise so that a missing navigator.storage (a synchronous throw) is ignored like a refusal.
         void Promise.resolve()
           .then(deps.persist)
           .catch(() => {});
       }
-      const progress = (loaded: number) => {
-        memory.set(url, { kind: 'downloading', loaded, total: file.bytes });
-        job.listeners.forEach((l) => l({ loaded, total: file.bytes }));
-        emit(entry.id);
-      };
-      progress(0);
+      notify(job.listeners, { loaded: 0, total: file.bytes }); // the total, before the first byte
       const bytes = await fetchFile(url, file, job.abort.signal, progress);
       await verify(file, bytes);
       job.abort.signal.throwIfAborted(); // cancelled while hashing: store nothing
@@ -203,32 +230,34 @@ export function createBrowserStore(deps: StoreDeps): ModelStore {
         if ((e as Error).name === 'QuotaExceededError') throw new DownloadFailed('quota', String(e));
         throw e;
       }
-      seen.add(entry.id);
-      saveSeen();
+      updateSeen((s) => s.add(entry.id));
       evicted.delete(entry.id);
     })()
       .then(
         () => {
-          memory.delete(url);
+          if (current()) memory.delete(url);
         },
         (e: unknown) => {
           if (job.abort.signal.aborted) {
-            memory.delete(url);
+            if (current()) memory.delete(url);
             throw new Cancelled();
           }
           const reason = e instanceof DownloadFailed ? e.reason : 'network';
-          memory.set(url, { kind: 'failed', reason });
+          if (current()) memory.set(url, { kind: 'failed', reason });
           throw new ModelLoadFailed(`${entry.label}: download failed (${reason})`, { cause: e });
         },
       )
       .finally(() => {
-        jobs.delete(url);
+        if (current()) jobs.delete(url);
         emit(entry.id);
       });
     // Callers see a failure through their own await, everyone else through state(); a job whose callers all
     // detached must not surface as an unhandled rejection.
     job.done.catch(() => {});
     jobs.set(url, job);
+    // the state is `downloading` from the call on, not from the first byte (a retry must not show the old error)
+    memory.set(url, { kind: 'downloading', loaded: 0, total: file.bytes });
+    emit(entry.id);
     return job;
   }
 
@@ -245,8 +274,10 @@ export function createBrowserStore(deps: StoreDeps): ModelStore {
     async download(ref, onProgress, signal) {
       const { entry, file, url } = lookup(ref);
       if (signal?.aborted) throw new Cancelled();
-      // registered before the first await, so two calls in the same tick share the job
-      const job = jobs.get(url) ?? startJob(entry, file, url);
+      // registered before the first await, so two calls in the same tick share the job; a cancelled one is not
+      // joined, since this caller did not cancel
+      const live = jobs.get(url);
+      const job = live && !live.abort.signal.aborted ? live : startJob(entry, file, url);
       job.listeners.add(onProgress);
       try {
         await detach(job.done, signal);
@@ -277,16 +308,14 @@ export function createBrowserStore(deps: StoreDeps): ModelStore {
         memory.delete(url);
         await c.delete(url);
       }
-      seen.delete(model);
-      saveSeen();
+      updateSeen((s) => s.delete(model));
       evicted.delete(model);
       emit(model);
     },
 
     dismiss(model) {
       if (!evicted.delete(model)) return;
-      seen.delete(model);
-      saveSeen();
+      updateSeen((s) => s.delete(model));
       emit(model);
     },
 
