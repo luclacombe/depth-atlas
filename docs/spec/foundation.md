@@ -4,10 +4,10 @@ Repo, tooling, CI/deploy, the `core/` contracts, fixtures and the test harness. 
 
 ## 1. Repo layout
 
-The repo is the existing `portrait-lab` folder. The app lives in `app/` so the Python lab stays alongside it as the reference implementation.
+The repo is the existing `depth-atlas` folder. The app lives in `app/` so the Python lab stays alongside it as the reference implementation.
 
 ```
-portrait-lab/
+depth-atlas/
   app/                      Vite + React app (everything shipped)
     src/
       core/                 contracts + small shared utils (main session only)

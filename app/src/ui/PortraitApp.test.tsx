@@ -233,7 +233,7 @@ describe('PortraitApp editor', () => {
     const sizes = within(dialog).getByRole('radiogroup', { name: 'Size' });
     expect(within(sizes).getByRole('radio', { name: '1024 px' }).getAttribute('aria-checked')).toBe('true');
     expect((within(dialog).getByLabelText('File name') as HTMLInputElement).value).toBe(
-      'portrait-lab-moire-sunset.png',
+      'depth-atlas-moire-sunset.png',
     );
     expect(within(dialog).getByText(/GitHub crops avatars to a circle/)).toBeTruthy();
     fireEvent.click(within(sizes).getByRole('radio', { name: '460 px' }));

@@ -9,7 +9,7 @@ The owner's request: a simpler web version, plus a local version that is easy to
 **No Docker, no desktop app. Build one web app with a model library, then ship the local version as one npm command that serves that same app and adds a CLI.**
 
 1. **Phase 1, model library in the web app.** The site gets a "Models" screen: a catalogue with size, licence and example renders per model, download with progress, delete, used space. Models live in the browser's Cache API, where transformers.js already puts them today. This works the same on the hosted site and on a local copy. Every model that runs in a browser (ONNX, WebGPU or WASM) is covered here, and the measurements below show that browsers hold 1.5 GB without trouble.
-2. **Phase 2, `npx portrait-lab`.** A small Node package that (a) serves the same built app on `127.0.0.1`, with model files kept as plain files on disk instead of in the browser, and (b) is also a CLI: `looks --json`, `models list | pull | rm`, `render photo.jpg --look moire --preset sunset -o out.png`. The CLI renders by driving the real app in headless Chrome, so its PNG is the same image the web app exports.
+2. **Phase 2, `npx depth-atlas`.** A small Node package that (a) serves the same built app on `127.0.0.1`, with model files kept as plain files on disk instead of in the browser, and (b) is also a CLI: `looks --json`, `models list | pull | rm`, `render photo.jpg --look moire --preset sunset -o out.png`. The CLI renders by driving the real app in headless Chrome, so its PNG is the same image the web app exports.
 3. **Phase 3, only if the model spike picks a model worth it: a Python helper** for models a browser cannot run (PyTorch, for example Marigold normals). `serve` starts it on demand through `uv`, which installs PyTorch the first time. It runs natively on the host, so it gets the Mac's GPU (MPS) or an NVIDIA GPU (CUDA).
 
 Why, in plain terms:
@@ -37,7 +37,7 @@ Why, in plain terms:
 
 | | (a) Web app with model library | (b) (a) plus local package (Node server, CLI, optional Python helper) | (c) Docker image | (d1) Native Python tool (`uv tool install`) | (d2) Desktop app (Tauri) |
 |---|---|---|---|---|---|
-| Stranger types | nothing: opens the URL. Locally: `npx portrait-lab serve` or any static server | `npx portrait-lab serve` (Node 22+). Python models: nothing more, `uv` is installed on first use after a prompt, or the user installs uv once | install Docker Desktop, then `docker run -p 127.0.0.1:5390:5390 -v portrait-lab:/models ghcr.io/luclacombe/portrait-lab` | install uv, then `uv tool install portrait-lab` | download a .dmg / .msi / .AppImage, accept OS warnings unless signed |
+| Stranger types | nothing: opens the URL. Locally: `npx depth-atlas serve` or any static server | `npx depth-atlas serve` (Node 22+). Python models: nothing more, `uv` is installed on first use after a prompt, or the user installs uv once | install Docker Desktop, then `docker run -p 127.0.0.1:5390:5390 -v depth-atlas:/models ghcr.io/luclacombe/depth-atlas` | install uv, then `uv tool install depth-atlas` | download a .dmg / .msi / .AppImage, accept OS warnings unless signed |
 | GPU, macOS | WebGPU on Metal (Chrome, Safari 26+, Firefox) | same for browser models; Python models get MPS natively | none in containers (CPU only). Browser models still use the host browser's GPU, since they run in the browser, not the container | MPS natively | WKWebView: WebGPU in Safari 26+ engines |
 | GPU, Windows | WebGPU on D3D12 | same; Python models get CUDA (NVIDIA) or CPU | NVIDIA only, through WSL 2 | CUDA or CPU | WebView2 (Chromium): WebGPU |
 | GPU, Linux | Chrome WebGPU where supported, else WASM | same; Python: CUDA, ROCm builds, or CPU | NVIDIA through the Container Toolkit (`--gpus all`); AMD needs other images | CUDA, ROCm or CPU | WebKitGTK: WebGPU uneven, WASM fallback |
@@ -109,7 +109,7 @@ The app's own MIT licence does not change in any of these cases; model licences 
 |---|---|---|
 | The hosted site mirrors the weights (serves them from github.io) | the project Shares them | Sharing only for NonCommercial purposes, with the attribution of section 3(a) (creator, licence notice, link, and a note if modified: an ONNX conversion may count as Adapted Material, "derived from or based upon the Licensed Material"). The project would then have to stay non-commercial for as long as it serves them. **Avoid.** |
 | The hosted site makes the user's browser download them from Hugging Face | Hugging Face distributes; the user's browser reproduces | The project copies nothing, but it offers the model as a feature of a public site to anyone, for any purpose. The licence text does not address an app that points to a model. **Avoid on the hosted site**: this is the "licence compatible with an MIT app" rule the owner already set for the web tiers. |
-| The local package lets the user run `models pull da-v2-large` from Hugging Face to their disk | the user, who is then the licensee | The user may reproduce it for NonCommercial purposes. Portrait Lab ships only code and a catalogue entry (repo, revision, file hashes), never the weights. **Acceptable**, with the licence shown and an explicit opt-in (section 7). |
+| The local package lets the user run `models pull da-v2-large` from Hugging Face to their disk | the user, who is then the licensee | The user may reproduce it for NonCommercial purposes. Depth Atlas ships only code and a catalogue entry (repo, revision, file hashes), never the weights. **Acceptable**, with the licence shown and an explicit opt-in (section 7). |
 
 Two things the licence text does not settle, which the app must not claim either way: whether its NonCommercial condition reaches the **images produced** with the model (the text says nothing about outputs), and whether a given personal use (a profile picture on a work account, for example) is "primarily intended for commercial advantage". The app shows the licence name, a link to it and the NonCommercial definition, says the model is for non-commercial use, and leaves the judgement to the user.
 
@@ -191,7 +191,7 @@ Rules: `id` and `source.revision` never change for an entry (a new revision is a
 
 ## 7. States and flows (for the UX session)
 
-**M5:** the build version is [engine.md](engine.md) section 7.2: the app downloads models itself (ONNX Runtime directly, transformers.js removed) into its own cache `portrait-lab-models-v1`, migrates v0's `transformers-cache` once, and drops the `unavailable` and `deleting` states (no model needs them yet). The flows below still describe what the user sees.
+**M5:** the build version is [engine.md](engine.md) section 7.2: the app downloads models itself (ONNX Runtime directly, transformers.js removed) into its own cache `depth-atlas-models-v1`, migrates v0's `transformers-cache` once, and drops the `unavailable` and `deleting` states (no model needs them yet). The flows below still describe what the user sees.
 
 ### Model states (per model, on this device)
 
@@ -234,12 +234,12 @@ export interface ModelStore {
 
 ## 8. Local package (phase 2)
 
-A new folder `local/` (Node, TypeScript strict), published to npm as `portrait-lab` (the name was free on 2026-11-30). It contains the app built with `VITE_LOCAL=1`, which uses the local `ModelStore` (`app/src/models/local-store.ts`: reads model files from the server's `/models/` and drives its download API; **M5**, replaces the transformers.js `env.remoteHost` setting) and narrows the CSP `connect-src` to `'self'` (the browser never contacts Hugging Face; the server does, from the catalogue only).
+A new folder `local/` (Node, TypeScript strict), published to npm as `depth-atlas` (the name was free on 2026-11-30). It contains the app built with `VITE_LOCAL=1`, which uses the local `ModelStore` (`app/src/models/local-store.ts`: reads model files from the server's `/models/` and drives its download API; **M5**, replaces the transformers.js `env.remoteHost` setting) and narrows the CSP `connect-src` to `'self'` (the browser never contacts Hugging Face; the server does, from the catalogue only).
 
-`portrait-lab serve [--port 5390] [--open]`
+`depth-atlas serve [--port 5390] [--open]`
 
 - Serves `dist/`, the model files from disk, and a small API: `GET /api/models`, `POST /api/models/:id/download` (progress as server-sent events), `DELETE /api/models/:id`.
-- Model files in one folder per model and revision: `~/.portrait-lab/models/<id>/<revision>/<path>` (overridable with `PORTRAIT_LAB_HOME`). Downloaded to `*.part`, sha256 checked, then renamed; interrupted downloads resume with HTTP range requests.
+- Model files in one folder per model and revision: `~/.depth-atlas/models/<id>/<revision>/<path>` (overridable with `DEPTH_ATLAS_HOME`). Downloaded to `*.part`, sha256 checked, then renamed; interrupted downloads resume with HTTP range requests.
 
 Security (the rules, each small):
 
@@ -257,14 +257,14 @@ The owner: "We could also ship locally both a UI and a CLI. CLI is more for peop
 ### Smallest useful command set
 
 ```text
-portrait-lab looks [--json]                         # looks, families, params (kind, range, step, options, default, main), presets, fields
-portrait-lab models list [--json]                   # catalogue + state on this machine
-portrait-lab models pull <id>
-portrait-lab models rm <id>
-portrait-lab render <image> -o <out.png>
+depth-atlas looks [--json]                         # looks, families, params (kind, range, step, options, default, main), presets, fields
+depth-atlas models list [--json]                   # catalogue + state on this machine
+depth-atlas models pull <id>
+depth-atlas models rm <id>
+depth-atlas render <image> -o <out.png>
     [--look moire] [--preset sunset] [--set key=value ...] [--params-json '{...}']
     [--crop x,y,size] [--size 1024|512|460] [--subject person|scene|object] [--json]
-portrait-lab serve [--port 5390] [--open]           # the UI
+depth-atlas serve [--port 5390] [--open]           # the UI
 ```
 
 **M5** (owner answers and the engine spec): `effects` is now `looks` and `--effect` is `--look` (the app's term; v0 effect ids are look ids). `--subject` replaces `--depth-model` and `--mask-model`: phase 1 has one model per task, and the subject mode picks the mask model. A look or mode whose model is not installed exits 3 and names `models pull <id>`; `render` never downloads (an agent sees every download it causes). `render --json` prints:
@@ -304,7 +304,7 @@ Browser for the CLI: installed Chrome or Edge first (`channel: 'chrome'`, which 
 
 ### Packaging
 
-`npx portrait-lab@<version> <command>`, or `npm i -g portrait-lab`. Needs Node 22 or later and a Chromium browser. Published from GitHub Actions with npm provenance. A single binary (Node SEA or Bun) gains little while a browser is needed anyway: later, if asked. `uv` only runs the phase 3 Python helper.
+`npx depth-atlas@<version> <command>`, or `npm i -g depth-atlas`. Needs Node 22 or later and a Chromium browser. Published from GitHub Actions with npm provenance. A single binary (Node SEA or Bun) gains little while a browser is needed anyway: later, if asked. `uv` only runs the phase 3 Python helper.
 
 ### Later, not in the first CLI
 
@@ -329,8 +329,8 @@ Browser for the CLI: installed Chrome or Edge first (`channel: 'chrome'`, which 
 | Node for the local version | Node 22+ and Chrome or Edge: accepted | section 8, `engines` in `local/package.json` |
 | Non-commercial models | not offered (no NC models anywhere) | catalogue has no `commercialUse` flag yet; adding one later is additive |
 | Optional bigger models on the hosted site | yes: Object (BiRefNet_lite) and DINOv2-small as `web-optional` | [engine.md](engine.md) section 7.3 |
-| Package name | `portrait-lab` on npm | section 9, Packaging |
-| Where model files live | `~/.portrait-lab/models` (`PORTRAIT_LAB_HOME` overrides) | section 8 |
+| Package name | `depth-atlas` on npm | section 9, Packaging |
+| Where model files live | `~/.depth-atlas/models` (`DEPTH_ATLAS_HOME` overrides) | section 8 |
 | Platforms | Mac tested; Windows and Linux "should work, untested", Linux CI smoke test | section 9; [engine.md](engine.md) section 11, unit P2 |
 | What `render --json` returns | the PNG path and the resolved params | section 9 |
 
@@ -338,9 +338,9 @@ Browser for the CLI: installed Chrome or Edge first (`channel: 'chrome'`, which 
 
 P1: server, store, CLI basics ([engine.md](engine.md) section 11).
 
-- [ ] `npx portrait-lab --help` and every command's `--help` list the looks, params (range, step, unit, options, default) and presets from `LOOKS`, with no hand-written look text.
+- [ ] `npx depth-atlas --help` and every command's `--help` list the looks, params (range, step, unit, options, default) and presets from `LOOKS`, with no hand-written look text.
 - [ ] `looks --json` prints one JSON document (`schemaVersion` 1) with every look, family, param and preset; a test compares it with `LOOKS`.
-- [ ] `models list --json` shows each catalogue model with size, licence, tier and its state on disk; `models pull <id>` downloads to `~/.portrait-lab/models/<id>/<revision>/<path>` via `.part`, checks sha256, resumes after a kill (range request, tested with a stub server that drops the connection); `models rm <id>` deletes the folder; `PORTRAIT_LAB_HOME` moves everything.
+- [ ] `models list --json` shows each catalogue model with size, licence, tier and its state on disk; `models pull <id>` downloads to `~/.depth-atlas/models/<id>/<revision>/<path>` via `.part`, checks sha256, resumes after a kill (range request, tested with a stub server that drops the connection); `models rm <id>` deletes the folder; `DEPTH_ATLAS_HOME` moves everything.
 - [ ] `serve` starts on `127.0.0.1` only and serves the `VITE_LOCAL` build; the app shows the local store's states and downloads through the server API.
 - [ ] Security tests (each a unit or HTTP test): a wrong `Host` header gets 403; no response carries CORS headers; a state-changing call without the right `Origin` or token gets 403; a request naming a path or URL instead of a model id gets 400; a path that resolves outside `dist/` or the models folder gets 404; downloads go only to the catalogue's Hugging Face URLs (stubbed fetch records them).
 - [ ] Exit codes 0, 2, 3, 4, 5 and 1 each have a test; `--json` keeps stdout to one document and logs to stderr.

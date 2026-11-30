@@ -1,10 +1,12 @@
-# Portrait Lab
+# Depth Atlas
+
+**Neural depth maps and real-time shaders that redraw any photo.**
 
 Turn a portrait photo into a profile picture (sized for GitHub) made from the photo's depth: moiré interference, contour bands, topographic lines or the depth map itself. Everything runs in your browser.
 
 Built with TypeScript, React, Vite and Tailwind; ML inference with transformers.js (WebGPU, or WASM as a fallback); rendering with WebGL2 shaders; a Python reference implementation for testing. A static site on GitHub Pages.
 
-**Live: [luclacombe.github.io/portrait-lab](https://luclacombe.github.io/portrait-lab/)**
+**Live: [luclacombe.github.io/depth-atlas](https://luclacombe.github.io/depth-atlas/)**
 
 ![The editor: dragging the wavelength slider updates the preview and the GitHub-size avatars, then a tour of moiré, bands, topo and depth looks](docs/img/demo.gif)
 
@@ -152,7 +154,7 @@ A few scripts (`fal_*.py`, `moire_fal*.py`) call hosted models on fal.ai with yo
 | transformers.js 4.3.2 | Apache-2.0 | [huggingface/transformers.js](https://github.com/huggingface/transformers.js) |
 | onnxruntime-web | MIT | [onnxruntime-web on npm](https://www.npmjs.com/package/onnxruntime-web) |
 
-Model revisions are pinned by commit hash ([docs/spec/signals.md](docs/spec/signals.md)). Every build also writes [licences.txt](https://luclacombe.github.io/portrait-lab/licences.txt) (linked from the start screen): the model licences and the licence text of each of the 51 npm packages bundled into the site.
+Model revisions are pinned by commit hash ([docs/spec/signals.md](docs/spec/signals.md)). Every build also writes [licences.txt](https://luclacombe.github.io/depth-atlas/licences.txt) (linked from the start screen): the model licences and the licence text of each of the 51 npm packages bundled into the site.
 
 ## Credits
 

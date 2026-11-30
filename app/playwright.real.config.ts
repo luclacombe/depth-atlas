@@ -1,10 +1,10 @@
 // Real-browser run (not CI): installed Chrome with WebGPU on this machine, real model downloads from Hugging Face.
 //   npm run test:real
-// Two servers: the production build under /portrait-lab/ (as on GitHub Pages, with the CSP) for the user flow,
+// Two servers: the production build under /depth-atlas/ (as on GitHub Pages, with the CSP) for the user flow,
 // and the dev server (`--mode test`, serves fixtures) for the ?dev=signals fixture checks.
 import { defineConfig } from '@playwright/test';
 
-export const PROD = 'http://localhost:4174/portrait-lab/';
+export const PROD = 'http://localhost:4174/depth-atlas/';
 export const DEV = 'http://localhost:5175/';
 
 export default defineConfig({
@@ -27,7 +27,7 @@ export default defineConfig({
     {
       command: 'npx vite build && npx vite preview --port 4174 --strictPort',
       url: PROD,
-      env: { BASE_PATH: '/portrait-lab/' },
+      env: { BASE_PATH: '/depth-atlas/' },
       reuseExistingServer: false,
       timeout: 180_000,
     },

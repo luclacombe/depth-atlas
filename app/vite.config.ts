@@ -47,7 +47,7 @@ const fixturesMiddleware: Connect.NextHandleFunction = (req, res, next) => {
 // with its licence text in <outDir>/licences.txt, after the models, which are not bundled: the browser
 // downloads them from Hugging Face. Model pins: src/signals/models.ts; licences checked on the model cards.
 const NOTICES_FILE = 'licences.txt'; // main.tsx links to it
-const MODEL_NOTICES = `Portrait Lab is MIT licensed: https://github.com/luclacombe/portrait-lab
+const MODEL_NOTICES = `Depth Atlas is MIT licensed: https://github.com/luclacombe/depth-atlas
 
 Models (downloaded from Hugging Face by your browser, not part of this site)
 - Depth Anything V2 Small: Apache-2.0
@@ -131,9 +131,9 @@ function licenceNotices(): { main: Plugin; worker: Plugin } {
         }
   };
   return {
-    worker: { name: 'portrait-lab:licences-worker', apply: 'build', generateBundle: collect },
+    worker: { name: 'depth-atlas:licences-worker', apply: 'build', generateBundle: collect },
     main: {
-      name: 'portrait-lab:licences',
+      name: 'depth-atlas:licences',
       apply: 'build',
       buildStart() {
         // a fresh list per build (watch mode rebuilds in one process); workers are bundled after this hook
@@ -152,7 +152,7 @@ function licenceNotices(): { main: Plugin; worker: Plugin } {
             type: 'asset',
             fileName: NOTICES_FILE,
             source: [
-              'Portrait Lab: licences',
+              'Depth Atlas: licences',
               '',
               MODEL_NOTICES,
               `Bundled npm packages (${keys.length})`,
@@ -168,17 +168,17 @@ function licenceNotices(): { main: Plugin; worker: Plugin } {
 
 const notices = licenceNotices();
 
-const portraitLab = (): Plugin[] => [
+const depthAtlas = (): Plugin[] => [
   notices.main,
   {
-    name: 'portrait-lab:fixtures',
+    name: 'depth-atlas:fixtures',
     apply: 'serve',
     configureServer: (server) => {
       server.middlewares.use(fixturesMiddleware);
     },
   },
   {
-    name: 'portrait-lab:csp',
+    name: 'depth-atlas:csp',
     apply: 'build',
     transformIndexHtml: {
       order: 'pre',
@@ -194,7 +194,7 @@ const portraitLab = (): Plugin[] => [
 export default defineConfig({
   // GitHub Pages serves the app under /<repo>/; deploy.yml sets BASE_PATH.
   base: process.env.BASE_PATH ?? '/',
-  plugins: [react(), tailwindcss(), portraitLab()],
+  plugins: [react(), tailwindcss(), depthAtlas()],
   resolve: { alias: { '@': resolve(import.meta.dirname, 'src') } },
   server: { port: 5173, strictPort: true },
   preview: { port: 4173, strictPort: true },

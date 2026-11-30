@@ -5,7 +5,7 @@ import { ReloadNotice } from '@/ui/ErrorBoundary';
 import { cn } from '@/ui/lib/utils';
 import type { Example } from '@/ui/types';
 
-const REPO = 'https://github.com/luclacombe/portrait-lab';
+const REPO = 'https://github.com/luclacombe/depth-atlas';
 
 interface Props {
   examples: Example[];
@@ -38,7 +38,7 @@ export function StartScreen({
   return (
     <section className="flex flex-col gap-6">
       <div className="flex flex-col gap-2">
-        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Portrait Lab</h1>
+        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Depth Atlas</h1>
         <p className="text-muted-foreground">
           Turn your photo into a depth-made avatar. Runs entirely in your browser.
         </p>
@@ -53,14 +53,14 @@ export function StartScreen({
 
       {noWebGL ? (
         <div role="alert" className="rounded-lg border border-destructive/60 bg-card p-4 text-sm">
-          <p className="font-medium">This browser cannot run Portrait Lab: WebGL2 is not available.</p>
+          <p className="font-medium">This browser cannot run Depth Atlas: WebGL2 is not available.</p>
           <p className="mt-1 text-muted-foreground">
             It works in current Chrome, Edge, Firefox and Safari (desktop and mobile). Check that hardware
             acceleration is turned on.
           </p>
         </div>
       ) : rendererFailed !== undefined ? (
-        <ReloadNotice title="Portrait Lab could not start its image renderer." detail={rendererFailed}>
+        <ReloadNotice title="Depth Atlas could not start its image renderer." detail={rendererFailed}>
           Reloading the page usually fixes this. If it keeps happening, try another browser or turn on
           hardware acceleration.
         </ReloadNotice>

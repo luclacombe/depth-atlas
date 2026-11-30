@@ -55,7 +55,7 @@ async function demoGif() {
     height: Math.round(rail.y + rail.height + pad - (p.y - pad)),
   };
 
-  const dir = mkdtempSync(join(tmpdir(), 'portrait-lab-gif-'));
+  const dir = mkdtempSync(join(tmpdir(), 'depth-atlas-gif-'));
   const frames = []; // [file, seconds]
   const settle = () => page.waitForTimeout(450); // render + the rail's 200 ms throttle
   const shot = async (seconds) => {

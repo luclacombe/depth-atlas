@@ -1,5 +1,5 @@
 // Real-browser run (M1 acceptance, not CI): installed Chrome, WebGPU, real models from Hugging Face.
-// 1. Production build under /portrait-lab/ with the CSP: upload a public-domain portrait, get the sunset moiré,
+// 1. Production build under /depth-atlas/ with the CSP: upload a public-domain portrait, get the sunset moiré,
 //    export; cold (empty cache), warm in the same session, and warm after a reload (models from the browser cache).
 // 2. ?dev=signals on the fixtures: depth r / mask IoU vs the Python reference for WebGPU, WASM and the forced
 //    WebGPU failure (fallback to a fresh WASM worker).
@@ -82,7 +82,7 @@ test('production build: portrait -> sunset moiré -> export, cold and warm', asy
   const coldMs = await photoToPreview(page, 'plain-lindgren.jpg');
   const backend = await page.locator('main').getAttribute('data-backend');
   const { name, png } = await exportPng(page);
-  expect(name).toBe('portrait-lab-moire-sunset.png');
+  expect(name).toBe('depth-atlas-moire-sunset.png');
   expect([png.width, png.height]).toEqual([1024, 1024]);
 
   await page.getByRole('button', { name: 'New photo' }).click();

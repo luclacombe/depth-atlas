@@ -91,7 +91,7 @@ export function PortraitApp({ deps }: { deps: AppDeps }) {
       // The renderer is an external system bound to the mounted canvas; its one-time verdict becomes state.
       if ((e as Error)?.name === 'WebGL2Unavailable') setNoWebGL(true);
       else {
-        console.error('Portrait Lab: the renderer could not be created', e);
+        console.error('Depth Atlas: the renderer could not be created', e);
         setRendererFailed(message(e));
       }
     }

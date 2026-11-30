@@ -22,7 +22,7 @@ interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   getRenderer: () => Renderer | null;
-  /** portrait-lab-<effect>-<preset>.png */
+  /** depth-atlas-<effect>-<preset>.png */
   suggestedName: string;
   /** Describes the look, e.g. "Moiré, Sunset". */
   lookLabel: string;
