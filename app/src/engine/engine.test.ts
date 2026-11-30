@@ -7,6 +7,7 @@ import { FieldsMissing, type FieldGroup, type Renderer } from '@/core/renderer';
 import { REF_SIZE, type RawSignals } from '@/core/signals';
 import {
   Cancelled,
+  ModelLoadFailed,
   ModelNotInstalled,
   type Progress,
   type SignalsApi,
@@ -102,9 +103,12 @@ class FakeRenderer implements Renderer {
     return { subjectFound: raw.mask.some((m) => m > 0.5) };
   }
 
+  gate: Promise<void> | undefined; // set to hold every addFields until it resolves
+
   async addFields(group: FieldGroup, input: unknown) {
     this.log.push(`add ${group}`);
     await flush();
+    await this.gate;
     this.inputs.set(group, input);
     this.groups.add(group);
   }
@@ -142,14 +146,13 @@ class FakeStore implements ModelStore {
 }
 
 // A catalogue with the spec's sizes (§7.1), fixed here so the tests do not follow files.json.
-type Variant = { backend: Backend; requires?: 'shader-f16'; file: { bytes: number } };
-type Entry = Omit<CatalogueEntry, 'variants'> & { variants: Variant[] };
+type Variant = CatalogueEntry['variants'][number];
 const v = (backend: Backend, mb: number, requires?: 'shader-f16'): Variant => ({
   backend,
   requires,
   file: { bytes: mb * 1e6 },
 });
-const ENTRIES: Record<Task, Entry> = {
+const ENTRIES: Record<Task, CatalogueEntry> = {
   depth: {
     id: 'da-v2-small',
     label: 'DA-V2 Small',
@@ -179,7 +182,7 @@ const ENTRIES: Record<Task, Entry> = {
 const catalogue: Catalogue = {
   modelFor: (task) => ENTRIES[task],
   pickVariant(entry, backend, shaderF16) {
-    const i = (entry as Entry).variants.findIndex((x) => x.backend === backend && (!x.requires || shaderF16));
+    const i = entry.variants.findIndex((x) => x.backend === backend && (!x.requires || shaderF16));
     return i < 0 ? undefined : i;
   },
 };
@@ -440,6 +443,24 @@ describe('cancellation', () => {
     await scene;
     await engine.prepare('ink', noop); // does not wait for the features run
     expect(renderer.log).toEqual(['setSignals', 'setSignals', 'add edges']);
+  });
+
+  it('a prepare left behind by a mode switch starts no more model runs', async () => {
+    const { signals, renderer, engine } = setup();
+    await photo(engine);
+    signals.errors.set('edges', new ModelLoadFailed('teed')); // would be an unhandled rejection if it ran
+    let release = noop;
+    renderer.gate = new Promise((r) => (release = r));
+    const mixed = engine.prepare('mixed', noop);
+    const outcome = mixed.catch((e: unknown) => e);
+    await vi.waitFor(() => expect(renderer.log).toContain('add relief')); // held there
+    const object = engine.setSubject('object', noop);
+    const back = engine.setSubject('person', noop); // the renderer still holds person: nothing to derive
+    release();
+    await expect(object).rejects.toBeInstanceOf(Cancelled);
+    await back;
+    expect(await outcome).toBeInstanceOf(Cancelled);
+    expect(signals.ran()).not.toContain('edges');
   });
 
   it('a new photo while setPhoto runs supersedes it', async () => {

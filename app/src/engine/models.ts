@@ -16,7 +16,7 @@ export interface CatalogueEntry {
   id: string;
   label: string;
   tier: 'web-default' | 'web-optional';
-  variants: { file: { bytes: number } }[];
+  variants: { backend: Backend; requires?: 'shader-f16'; file: { bytes: number } }[];
 }
 
 export interface Catalogue {

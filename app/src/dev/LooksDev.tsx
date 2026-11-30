@@ -2,7 +2,7 @@
 // the owner tries looks on a phone before the redesigned UI exists, not a UI design. Besides composing its engine it
 // uses only CreateEngine, LOOKS, FAMILIES and the params helpers, which shows those are enough for a UI.
 //   ?dev=looks&fixture=a|b|c a fixture's stored signals (dev server only), through engine/fixture-signals.ts
-//   ?dev=looks               a photo of your own (needs the model store, U2, and signals v2, U3)
+//   ?dev=looks               a photo of your own (needs signals v2, U3)
 import { useEffect, useRef, useState } from 'react';
 import {
   SUBJECT_MODES,
@@ -27,7 +27,7 @@ const SUBJECT_LABELS: Record<SubjectMode, string> = {
   object: 'Object',
 };
 
-/** Real photos: the browser model store (U2) and signals v2 (U3). Until both merge, only fixtures run here. */
+/** Real photos: signals v2 (U3) with the browser model store. Until U3 merges, only fixtures run here. */
 const REAL_PHOTOS: EngineDeps | undefined = undefined;
 
 const START = { look: LOOKS[0].id, params: resolveParams(LOOKS[0]), subject: 'person' as SubjectMode };
@@ -110,7 +110,7 @@ export default function LooksDev() {
       if (!(err instanceof Cancelled) && !ac.signal.aborted)
         setStatus({ state: 'error', text: errorText(err) });
     }
-    if (!ac.signal.aborted) void updateReadiness(); // also after a failure: it names what is missing
+    if (!ac.signal.aborted) void updateReadiness(ac); // also after a failure: it names what is missing
   }
 
   function draw(e: Engine, retried = false) {
@@ -125,15 +125,17 @@ export default function LooksDev() {
     }
   }
 
-  async function updateReadiness() {
+  /** The readiness line for the wanted look, unless a newer action has started meanwhile. */
+  async function updateReadiness(ac: AbortController) {
     const e = engine.current;
     if (!e) return;
     try {
       const r = await e.readiness({ look: want.current.look });
+      if (op.current !== ac) return;
       const needs = r.downloads.map((d) => `${d.label}, ${mb(d.bytes)} MB${d.optional ? ' (optional)' : ''}`);
       setReadiness(needs.length ? `needs ${needs.join('; ')}` : r.ready ? 'ready' : 'nothing to download');
     } catch (err) {
-      setReadiness(errorText(err));
+      if (op.current === ac) setReadiness(errorText(err));
     }
   }
 
@@ -199,7 +201,7 @@ export default function LooksDev() {
             </a>
           ))}
         <input type="file" accept="image/*" aria-label="Your photo" disabled={!REAL_PHOTOS} />
-        {!REAL_PHOTOS && <span> (your own photos need the model store and signals v2: units U2 and U3)</span>}
+        {!REAL_PHOTOS && <span> (your own photos need signals v2: unit U3)</span>}
       </p>
       <fieldset className="flex gap-3">
         <legend>Subject</legend>

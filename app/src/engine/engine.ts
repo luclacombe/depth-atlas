@@ -127,6 +127,7 @@ class EngineImpl implements Engine {
   private backend: Backend | undefined; // what the main worker last ran on: differs from detection after a fallback
   private device: Promise<Device> | undefined;
   private disposed = false;
+  private readonly catalogue: Catalogue;
 
   constructor(
     canvas: HTMLCanvasElement,
@@ -134,6 +135,7 @@ class EngineImpl implements Engine {
     private readonly opts: EngineOptions,
   ) {
     this.renderer = deps.createRenderer(canvas);
+    this.catalogue = opts.catalogue ?? CATALOGUE;
   }
 
   async setPhoto(
@@ -183,12 +185,12 @@ class EngineImpl implements Engine {
         if (photo !== this.photo || subject !== this.subject) throw new Cancelled(); // another was asked for
         // Already drawn: the same request twice, or a switch back after a failed one.
         if (this.base?.photo === photo && this.base.subject === subject) return this.base;
+        const maskTask = MASK_TASK[subject];
         this.base = undefined; // setSignals drops the old base fields and every group
         emit({ stage: 'fields', group: 'base', done: false });
         const meta = {
-          // task names: the catalogue (U2) will name the models
-          depthModel: 'depth',
-          maskModel: MASK_TASK[subject] ?? 'none',
+          depthModel: this.catalogue.modelFor('depth').id,
+          maskModel: maskTask ? this.catalogue.modelFor(maskTask).id : 'none',
           backend: this.backend ?? 'wasm',
           ms: performance.now() - t0,
         };
@@ -219,7 +221,7 @@ class EngineImpl implements Engine {
   private async addGroups(info: LookInfo, emit: Emit, signal: AbortSignal | undefined, era: AbortSignal) {
     // Stop waiting once nobody wants the result, so the next prepare does not wait for it either.
     const wait = <T>(p: Promise<T>) => detach(p, signal, era);
-    const stale = (base: Base) => !this.isCurrent(base) || !!signal?.aborted;
+    const stale = (base: Base) => !this.isCurrent(base) || !!signal?.aborted || era.aborted;
     if (!this.photo) throw new Error('prepare: no photo yet');
     const base = await wait(this.basing ?? this.startBase(this.photo, this.subject, emit));
     for (const group of info.fields) {
@@ -257,17 +259,16 @@ class EngineImpl implements Engine {
       if (task && !this.photo?.runs.get(task)?.done) tasks.add(task);
     if (tasks.size === 0) return { ready, downloads: [] };
 
-    const catalogue = this.opts.catalogue ?? CATALOGUE;
     const device = await (this.device ??= (this.opts.device ?? detectDevice)());
     const downloads: Readiness['downloads'] = [];
     for (const task of tasks) {
-      const entry = catalogue.modelFor(task);
+      const entry = this.catalogue.modelFor(task);
       // The object worker picks its own backend (§3.3): the main worker's fallback does not move it.
       const backend = task === 'mask-object' ? device.backend : (this.backend ?? device.backend);
       // No WebGPU variant (birefnet-lite without shader-f16): the object worker runs the WASM one.
       const variant =
-        catalogue.pickVariant(entry, backend, device.shaderF16) ??
-        catalogue.pickVariant(entry, 'wasm', device.shaderF16);
+        this.catalogue.pickVariant(entry, backend, device.shaderF16) ??
+        this.catalogue.pickVariant(entry, 'wasm', device.shaderF16);
       if (variant === undefined) throw new Error(`readiness: ${entry.id} has no variant for this device`);
       const state = await this.deps.store.state({ model: entry.id, variant });
       if (state.kind !== 'ready')

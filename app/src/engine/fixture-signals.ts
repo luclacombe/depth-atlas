@@ -20,6 +20,13 @@ const STAGE = {
   features: 'features',
 } as const;
 
+const forget =
+  (reset: () => void) =>
+  (e: unknown): never => {
+    reset();
+    throw e;
+  };
+
 /**
  * The fixture's crop for any photo and crop box, and its stored outputs for `run`. A task the fixture has no file
  * for rejects with ModelLoadFailed, as a model that failed to load would.
@@ -27,7 +34,9 @@ const STAGE = {
 export function createFixtureSignals(name: string): SignalsApi {
   let raw: Promise<RawSignals> | undefined;
   let outputs: Promise<Partial<TaskOutputs>> | undefined;
-  const load = () => (raw ??= loadFixture(name));
+  // Cached once loaded; a failed load is forgotten, so the engine's retry fetches again.
+  const load = () => (raw ??= loadFixture(name).catch(forget(() => (raw = undefined))));
+  const loadOutputs = () => (outputs ??= loadFixtureOutputs(name).catch(forget(() => (outputs = undefined))));
 
   return {
     decode: () => Promise.reject(new Error('fixture signals: no file decoding, the fixture is the photo')),
@@ -36,7 +45,7 @@ export function createFixtureSignals(name: string): SignalsApi {
     async run<T extends Task>(task: T, _image: Uint8ClampedArray, onProgress: (p: Progress) => void) {
       const stage = STAGE[task];
       onProgress({ stage, done: false });
-      const out = (await (outputs ??= loadFixtureOutputs(name)))[task];
+      const out = (await loadOutputs())[task];
       if (!out) throw new ModelLoadFailed(`fixture ${name} has no ${task} output`);
       onProgress({ stage, done: true });
       return out;
