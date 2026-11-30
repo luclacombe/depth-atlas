@@ -1,0 +1,54 @@
+# Secrets: never commit
+.env
+.env.*
+
+# Personal photos and everything derived from them: never commit (docs/spec/foundation.md §6)
+explore/signals*/
+explore/out/
+finalists/
+explore/splats/viewer/ply/
+
+# Downloaded model weights
+explore/models/
+*.onnx
+
+# Python
+explore/.venv/
+.venv/
+__pycache__/
+*.py[oc]
+.pytest_cache/
+
+# Node / build output
+node_modules/
+app/dist/
+app/dist-e2e/
+app/playwright-report/
+app/test-results/
+app/blob-report/
+app/playwright/.cache/
+*.tsbuildinfo
+
+# M0 browser spike: weights, bulky exports of the test portraits, build output
+spikes/browser-models/models/
+spikes/browser-models/out/
+spikes/browser-models/node_modules/
+spikes/browser-models/dist/
+spikes/browser-models/public/ort/
+spikes/browser-models/results/*.png
+
+# OS / editors
+.DS_Store
+.idea/
+.vscode/
+*.swp
+
+# Safety net: personal photo and 3D formats, local Claude settings
+*.heic
+*.HEIC
+*.npy
+*.ply
+*.exr
+*.glb
+*.splat
+.claude/

@@ -1,0 +1,1491 @@
+{
+  "base": "http://localhost:5199/",
+  "matrix": "wasmfp16",
+  "chrome": "158.0.8127.38",
+  "startedAt": "2026-11-29T22:19:44.062Z",
+  "runs": [
+    {
+      "label": "depth wasm fp16 518",
+      "cfg": {
+        "kind": "depth",
+        "device": "wasm",
+        "dtype": "fp16",
+        "sizes": [
+          518
+        ],
+        "images": [
+          "plain-lindgren.jpg",
+          "outdoor-fishmonger.jpg",
+          "glasses-hammock.jpg"
+        ],
+        "warmRuns": 3,
+        "exportTag": "x"
+      },
+      "cold": {
+        "cfg": {
+          "kind": "depth",
+          "device": "wasm",
+          "dtype": "fp16",
+          "sizes": [
+            518
+          ],
+          "images": [
+            "plain-lindgren.jpg",
+            "outdoor-fishmonger.jpg",
+            "glasses-hammock.jpg"
+          ],
+          "warmRuns": 3,
+          "exportTag": "x",
+          "clearCache": true
+        },
+        "crossOriginIsolated": false,
+        "ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+        "gpu": {
+          "available": true,
+          "vendor": "apple",
+          "architecture": "metal-3",
+          "description": "",
+          "shaderF16": true,
+          "maxBufferSizeMB": 4096,
+          "maxStorageBufferBindingSizeMB": 4096
+        },
+        "importMs": 125.3,
+        "heapBeforeMB": 10.8,
+        "loadMs": 7681,
+        "files": {
+          "config.json": {
+            "total": 38,
+            "loaded": 38
+          },
+          "onnx/model_fp16.onnx": {
+            "total": 49642442,
+            "loaded": 49642442
+          }
+        },
+        "decodeCropMs": 149.5,
+        "timings": [
+          {
+            "size": 518,
+            "preprocessMs": 24.7,
+            "firstMs": 2933.9,
+            "outDims": [
+              1,
+              518,
+              518
+            ],
+            "postprocessMs": 68.3,
+            "warmMs": [
+              2833.9,
+              2832.7,
+              2837.5
+            ],
+            "warmMedianMs": 2833.9,
+            "heapAfterMB": 66.1
+          }
+        ],
+        "exported": [
+          "plain-lindgren/depth_wasm_fp16_518",
+          "outdoor-fishmonger/depth_wasm_fp16_518",
+          "glasses-hammock/depth_wasm_fp16_518"
+        ],
+        "cspViolations": []
+      },
+      "coldWallMs": 28944,
+      "memoryPeak": {
+        "totalRssMB": 1687,
+        "gpuRssMB": 93,
+        "rendererRssMB": 1234,
+        "gpuFootprintMB": 138,
+        "rendererFootprintMB": 884
+      },
+      "cached": {
+        "cfg": {
+          "kind": "depth",
+          "device": "wasm",
+          "dtype": "fp16",
+          "sizes": [
+            518
+          ],
+          "images": [
+            "plain-lindgren.jpg"
+          ],
+          "warmRuns": 1,
+          "exportCrop": false
+        },
+        "crossOriginIsolated": false,
+        "ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+        "gpu": {
+          "available": true,
+          "vendor": "apple",
+          "architecture": "metal-3",
+          "description": "",
+          "shaderF16": true,
+          "maxBufferSizeMB": 4096,
+          "maxStorageBufferBindingSizeMB": 4096
+        },
+        "importMs": 36.9,
+        "heapBeforeMB": 10.8,
+        "loadMs": 501.6,
+        "files": {
+          "config.json": {
+            "total": 38,
+            "loaded": 38
+          },
+          "onnx/model_fp16.onnx": {
+            "total": 49642442,
+            "loaded": 49642442
+          }
+        },
+        "decodeCropMs": 127.1,
+        "timings": [
+          {
+            "size": 518,
+            "preprocessMs": 23.6,
+            "firstMs": 2885.9,
+            "outDims": [
+              1,
+              518,
+              518
+            ],
+            "postprocessMs": 68.5,
+            "warmMs": [
+              2765.1
+            ],
+            "warmMedianMs": 2765.1,
+            "heapAfterMB": 61.4
+          }
+        ],
+        "cspViolations": []
+      },
+      "requests": [
+        {
+          "url": "http://localhost:5199/",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "document",
+          "bodyBytes": 632,
+          "headerBytes": 253
+        },
+        {
+          "url": "http://localhost:5199/src/main.ts",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": 1260,
+          "headerBytes": 290
+        },
+        {
+          "url": "http://localhost:5199/src/spike.ts",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": 29882,
+          "headerBytes": 292
+        },
+        {
+          "url": "http://localhost:5199/@vite/client",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": 224047,
+          "headerBytes": 293
+        },
+        {
+          "url": "http://localhost:5199/src/imageops.ts",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": 23044,
+          "headerBytes": 292
+        },
+        {
+          "url": "http://localhost:5199/node_modules/vite/dist/client/env.mjs",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": 3390,
+          "headerBytes": 290
+        },
+        {
+          "url": "http://localhost:5199/node_modules/@huggingface/transformers/dist/transformers.web.js?v=877450ce",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": 5957355,
+          "headerBytes": 314
+        },
+        {
+          "url": "http://localhost:5199/node_modules/onnxruntime-common/dist/esm/index.js?v=877450ce",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": 3458,
+          "headerBytes": 308
+        },
+        {
+          "url": "http://localhost:5199/node_modules/onnxruntime-common/dist/esm/backend.js?v=877450ce",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": 2822,
+          "headerBytes": 307
+        },
+        {
+          "url": "http://localhost:5199/node_modules/onnxruntime-common/dist/esm/env.js?v=877450ce",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": 14576,
+          "headerBytes": 309
+        },
+        {
+          "url": "http://localhost:5199/node_modules/onnxruntime-common/dist/esm/trace.js?v=877450ce",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": 7685,
+          "headerBytes": 308
+        },
+        {
+          "url": "http://localhost:5199/node_modules/onnxruntime-common/dist/esm/inference-session.js?v=877450ce",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": 32162,
+          "headerBytes": 309
+        },
+        {
+          "url": "http://localhost:5199/node_modules/onnxruntime-web/dist/ort.webgpu.bundle.min.mjs?v=877450ce",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": 807316,
+          "headerBytes": 312
+        },
+        {
+          "url": "http://localhost:5199/node_modules/onnxruntime-common/dist/esm/onnx-value.js?v=877450ce",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": 1156,
+          "headerBytes": 307
+        },
+        {
+          "url": "http://localhost:5199/node_modules/onnxruntime-common/dist/esm/onnx-model.js?v=877450ce",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": 2408,
+          "headerBytes": 307
+        },
+        {
+          "url": "http://localhost:5199/node_modules/onnxruntime-common/dist/esm/tensor.js?v=877450ce",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": 18180,
+          "headerBytes": 309
+        },
+        {
+          "url": "http://localhost:5199/node_modules/onnxruntime-common/dist/esm/env-impl.js?v=877450ce",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": 3398,
+          "headerBytes": 308
+        },
+        {
+          "url": "http://localhost:5199/node_modules/onnxruntime-common/dist/esm/inference-session-impl.js?v=877450ce",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": 30327,
+          "headerBytes": 310
+        },
+        {
+          "url": "http://localhost:5199/node_modules/onnxruntime-common/dist/esm/backend-impl.js?v=877450ce",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": 18306,
+          "headerBytes": 310
+        },
+        {
+          "url": "http://localhost:5199/node_modules/onnxruntime-common/dist/esm/tensor-conversion.js?v=877450ce",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": 2311,
+          "headerBytes": 307
+        },
+        {
+          "url": "http://localhost:5199/node_modules/onnxruntime-common/dist/esm/version.js?v=877450ce",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": 962,
+          "headerBytes": 307
+        },
+        {
+          "url": "http://localhost:5199/node_modules/onnxruntime-common/dist/esm/tensor-factory.js?v=877450ce",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": 19036,
+          "headerBytes": 308
+        },
+        {
+          "url": "http://localhost:5199/node_modules/onnxruntime-common/dist/esm/tensor-impl.js?v=877450ce",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": 55650,
+          "headerBytes": 310
+        },
+        {
+          "url": "http://localhost:5199/node_modules/onnxruntime-common/dist/esm/tensor-conversion-impl.js?v=877450ce",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": 29755,
+          "headerBytes": 310
+        },
+        {
+          "url": "http://localhost:5199/node_modules/onnxruntime-common/dist/esm/tensor-factory-impl.js?v=877450ce",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": 40636,
+          "headerBytes": 310
+        },
+        {
+          "url": "http://localhost:5199/node_modules/onnxruntime-common/dist/esm/tensor-impl-type-mapping.js?v=877450ce",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": 9537,
+          "headerBytes": 308
+        },
+        {
+          "url": "http://localhost:5199/node_modules/onnxruntime-common/dist/esm/tensor-utils-impl.js?v=877450ce",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": 7158,
+          "headerBytes": 308
+        },
+        {
+          "url": "https://huggingface.co/onnx-community/depth-anything-v2-small/resolve/4472b7362082ad9968fee890ca0f1e5aca36b93d/config.json",
+          "host": "huggingface.co",
+          "status": 307,
+          "type": "fetch",
+          "bodyBytes": 316,
+          "headerBytes": 0
+        },
+        {
+          "url": "https://huggingface.co/api/resolve-cache/models/onnx-community/depth-anything-v2-small/4472b7362082ad9968fee890ca0f1e5aca36b93d/config.json?%2Fonnx-community%2Fdepth-anything-v2-small%2Fresolve%2F4472b7362082ad9968fee890ca0f1e5aca36b93d%2Fconfig.json=&etag=%22e6abe62678884ee132d00225851fd4b79c943edb%22",
+          "host": "huggingface.co",
+          "status": 200,
+          "type": "fetch",
+          "bodyBytes": 897,
+          "headerBytes": 0
+        },
+        {
+          "url": "https://huggingface.co/onnx-community/depth-anything-v2-small/resolve/4472b7362082ad9968fee890ca0f1e5aca36b93d/onnx/model_fp16.onnx",
+          "host": "huggingface.co",
+          "status": 302,
+          "type": "fetch",
+          "bodyBytes": 1032,
+          "headerBytes": 0
+        },
+        {
+          "url": "https://us.aws.cdn.hf.co/xet-bridge-us/666c2f3ce0b2d43ff344aa96/378878d9e4cba465cbdf816f70e4129108513c7a4e9cace49ba3e7de7855d3c9?X-Xet-Cas-Uid=public&xip=dklKdbsEtfY&response-content-disposition=inline%3B+filename*%3DUTF-8%27%27model_fp16.onnx%3B+filename%3D%22model_fp16.onnx%22%3B&user_id=public&Expires=1795994384&Policy=eyJTdGF0ZW1lbnQiOlt7IlJlc291cmNlIjoiaHR0cHM6Ly91cy5hd3MuY2RuLmhmLmNvL3hldC1icmlkZ2UtdXMvNjY2YzJmM2NlMGIyZDQzZmYzNDRhYTk2LzM3ODg3OGQ5ZTRjYmE0NjVjYmRmODE2ZjcwZTQxMjkxMDg1MTNjN2E0ZTljYWNlNDliYTNlN2RlNzg1NWQzYzlcXD9YLVhldC1DYXMtVWlkPXB1YmxpYyZ4aXA9ZGtsS2Ric0V0ZlkmcmVzcG9uc2UtY29udGVudC1kaXNwb3NpdGlvbj1pbmxpbmUlM0IrZmlsZW5hbWUlMkElM0RVVEYtOCUyNyUyN21vZGVsX2ZwMTYub25ueCUzQitmaWxlbmFtZSUzRCUyMm1vZGVsX2ZwMTYub25ueCUyMiUzQiZ1c2VyX2lkPXB1YmxpYyIsIkNvbmRpdGlvbiI6eyJEYXRlTGVzc1RoYW4iOnsiRXBvY2hUaW1lIjoxNzk1OTk0Mzg0fX19XX0_&Signature=MEUCIDFMO0I75e8tYw3QI5yqec1OqPffKNjtdfgalvBzVcgpAiEA%7EF7PWZ7fe7dAE6C6bZOdVp2uMAV2kJfFq41-t-9MRMg_&Key-Pair-Id=01KXEF4KZ1B6FV465MAWR4M21F&Hash-Algorithm=SHA256",
+          "host": "us.aws.cdn.hf.co",
+          "status": 206,
+          "type": "fetch",
+          "bodyBytes": 597,
+          "headerBytes": 0
+        },
+        {
+          "url": "https://huggingface.co/onnx-community/depth-anything-v2-small/resolve/4472b7362082ad9968fee890ca0f1e5aca36b93d/onnx/model_fp16.onnx",
+          "host": "huggingface.co",
+          "status": 302,
+          "type": "fetch",
+          "bodyBytes": 1030,
+          "headerBytes": 0
+        },
+        {
+          "url": "https://us.aws.cdn.hf.co/xet-bridge-us/666c2f3ce0b2d43ff344aa96/378878d9e4cba465cbdf816f70e4129108513c7a4e9cace49ba3e7de7855d3c9?response-content-disposition=inline%3B+filename*%3DUTF-8%27%27model_fp16.onnx%3B+filename%3D%22model_fp16.onnx%22%3B&user_id=public&X-Xet-Cas-Uid=public&xip=dklKdbsEtfY&Expires=1795994385&Policy=eyJTdGF0ZW1lbnQiOlt7IlJlc291cmNlIjoiaHR0cHM6Ly91cy5hd3MuY2RuLmhmLmNvL3hldC1icmlkZ2UtdXMvNjY2YzJmM2NlMGIyZDQzZmYzNDRhYTk2LzM3ODg3OGQ5ZTRjYmE0NjVjYmRmODE2ZjcwZTQxMjkxMDg1MTNjN2E0ZTljYWNlNDliYTNlN2RlNzg1NWQzYzlcXD9yZXNwb25zZS1jb250ZW50LWRpc3Bvc2l0aW9uPWlubGluZSUzQitmaWxlbmFtZSUyQSUzRFVURi04JTI3JTI3bW9kZWxfZnAxNi5vbm54JTNCK2ZpbGVuYW1lJTNEJTIybW9kZWxfZnAxNi5vbm54JTIyJTNCJnVzZXJfaWQ9cHVibGljJlgtWGV0LUNhcy1VaWQ9cHVibGljJnhpcD1ka2xLZGJzRXRmWSIsIkNvbmRpdGlvbiI6eyJEYXRlTGVzc1RoYW4iOnsiRXBvY2hUaW1lIjoxNzk1OTk0Mzg1fX19XX0_&Signature=MEYCIQCe4RLstLuPcg5CQTsg-yLRiOh1x4rymlUWorcRJdQocQIhAMjrv-m-rvxZLEHA7S4mrq9YZpqCIyAi9YfK0SAiOYXw&Key-Pair-Id=01KXEF4KZ1B6FV465MAWR4M21F&Hash-Algorithm=SHA256",
+          "host": "us.aws.cdn.hf.co",
+          "status": 200,
+          "type": "fetch",
+          "bodyBytes": 49670366,
+          "headerBytes": 0
+        },
+        {
+          "url": "http://localhost:5199/ort/ort-wasm-simd-threaded.asyncify.mjs",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "fetch",
+          "bodyBytes": 53057,
+          "headerBytes": 273
+        },
+        {
+          "url": "http://localhost:5199/ort/ort-wasm-simd-threaded.asyncify.wasm",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "fetch",
+          "bodyBytes": 26861777,
+          "headerBytes": 280
+        },
+        {
+          "url": "blob:http://localhost:5199/2d3aab73-c044-42ec-b556-bc6f738b6b10",
+          "host": "",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": -73,
+          "headerBytes": 73
+        },
+        {
+          "url": "http://localhost:5199/portraits/plain-lindgren.jpg",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "fetch",
+          "bodyBytes": 1877530,
+          "headerBytes": 171
+        },
+        {
+          "url": "http://localhost:5199/save?path=plain-lindgren%2Fdepth_wasm_fp16_518_raw.f32",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "fetch",
+          "bodyBytes": 2,
+          "headerBytes": 188
+        },
+        {
+          "url": "http://localhost:5199/portraits/outdoor-fishmonger.jpg",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "fetch",
+          "bodyBytes": 6510795,
+          "headerBytes": 171
+        },
+        {
+          "url": "http://localhost:5199/save?path=plain-lindgren%2Fdepth_wasm_fp16_518.u16",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "fetch",
+          "bodyBytes": 2,
+          "headerBytes": 188
+        },
+        {
+          "url": "http://localhost:5199/save?path=outdoor-fishmonger%2Fdepth_wasm_fp16_518_raw.f32",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "fetch",
+          "bodyBytes": 2,
+          "headerBytes": 188
+        },
+        {
+          "url": "http://localhost:5199/portraits/glasses-hammock.jpg",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "fetch",
+          "bodyBytes": 1393564,
+          "headerBytes": 171
+        },
+        {
+          "url": "http://localhost:5199/save?path=outdoor-fishmonger%2Fdepth_wasm_fp16_518.u16",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "fetch",
+          "bodyBytes": 2,
+          "headerBytes": 188
+        },
+        {
+          "url": "http://localhost:5199/save?path=glasses-hammock%2Fdepth_wasm_fp16_518_raw.f32",
+          "host": "localhost:5199",
+          "type": "fetch"
+        },
+        {
+          "url": "http://localhost:5199/save?path=glasses-hammock%2Fdepth_wasm_fp16_518.u16",
+          "host": "localhost:5199",
+          "type": "fetch"
+        },
+        {
+          "url": "http://localhost:5199/",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "document",
+          "bodyBytes": 0,
+          "headerBytes": 149
+        },
+        {
+          "url": "http://localhost:5199/src/main.ts",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": 0,
+          "headerBytes": 179
+        },
+        {
+          "url": "http://localhost:5199/@vite/client",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": 0,
+          "headerBytes": 179
+        },
+        {
+          "url": "http://localhost:5199/node_modules/vite/dist/client/env.mjs",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": 0,
+          "headerBytes": 179
+        },
+        {
+          "url": "http://localhost:5199/src/spike.ts",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": 0,
+          "headerBytes": 179
+        },
+        {
+          "url": "http://localhost:5199/src/imageops.ts",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": 0,
+          "headerBytes": 179
+        },
+        {
+          "url": "http://localhost:5199/node_modules/@huggingface/transformers/dist/transformers.web.js?v=877450ce",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": -267,
+          "headerBytes": 267
+        },
+        {
+          "url": "http://localhost:5199/node_modules/onnxruntime-common/dist/esm/index.js?v=877450ce",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": -261,
+          "headerBytes": 261
+        },
+        {
+          "url": "http://localhost:5199/node_modules/onnxruntime-common/dist/esm/backend.js?v=877450ce",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": -260,
+          "headerBytes": 260
+        },
+        {
+          "url": "http://localhost:5199/node_modules/onnxruntime-common/dist/esm/env.js?v=877450ce",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": -262,
+          "headerBytes": 262
+        },
+        {
+          "url": "http://localhost:5199/node_modules/onnxruntime-common/dist/esm/tensor.js?v=877450ce",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": -262,
+          "headerBytes": 262
+        },
+        {
+          "url": "http://localhost:5199/node_modules/onnxruntime-common/dist/esm/inference-session.js?v=877450ce",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": -262,
+          "headerBytes": 262
+        },
+        {
+          "url": "http://localhost:5199/node_modules/onnxruntime-common/dist/esm/tensor-conversion.js?v=877450ce",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": -260,
+          "headerBytes": 260
+        },
+        {
+          "url": "http://localhost:5199/node_modules/onnxruntime-common/dist/esm/tensor-factory.js?v=877450ce",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": -261,
+          "headerBytes": 261
+        },
+        {
+          "url": "http://localhost:5199/node_modules/onnxruntime-common/dist/esm/trace.js?v=877450ce",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": -261,
+          "headerBytes": 261
+        },
+        {
+          "url": "http://localhost:5199/node_modules/onnxruntime-common/dist/esm/onnx-model.js?v=877450ce",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": -260,
+          "headerBytes": 260
+        },
+        {
+          "url": "http://localhost:5199/node_modules/onnxruntime-common/dist/esm/onnx-value.js?v=877450ce",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": -260,
+          "headerBytes": 260
+        },
+        {
+          "url": "http://localhost:5199/node_modules/onnxruntime-common/dist/esm/env-impl.js?v=877450ce",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": -261,
+          "headerBytes": 261
+        },
+        {
+          "url": "http://localhost:5199/node_modules/onnxruntime-common/dist/esm/backend-impl.js?v=877450ce",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": -263,
+          "headerBytes": 263
+        },
+        {
+          "url": "http://localhost:5199/node_modules/onnxruntime-common/dist/esm/inference-session-impl.js?v=877450ce",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": -263,
+          "headerBytes": 263
+        },
+        {
+          "url": "http://localhost:5199/node_modules/onnxruntime-common/dist/esm/tensor-impl.js?v=877450ce",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": -263,
+          "headerBytes": 263
+        },
+        {
+          "url": "http://localhost:5199/node_modules/onnxruntime-common/dist/esm/version.js?v=877450ce",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": -260,
+          "headerBytes": 260
+        },
+        {
+          "url": "http://localhost:5199/node_modules/onnxruntime-common/dist/esm/tensor-conversion-impl.js?v=877450ce",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": -263,
+          "headerBytes": 263
+        },
+        {
+          "url": "http://localhost:5199/node_modules/onnxruntime-common/dist/esm/tensor-factory-impl.js?v=877450ce",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": -263,
+          "headerBytes": 263
+        },
+        {
+          "url": "http://localhost:5199/node_modules/onnxruntime-common/dist/esm/tensor-impl-type-mapping.js?v=877450ce",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": -261,
+          "headerBytes": 261
+        },
+        {
+          "url": "http://localhost:5199/node_modules/onnxruntime-common/dist/esm/tensor-utils-impl.js?v=877450ce",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": -261,
+          "headerBytes": 261
+        },
+        {
+          "url": "http://localhost:5199/node_modules/onnxruntime-web/dist/ort.webgpu.bundle.min.mjs?v=877450ce",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": -265,
+          "headerBytes": 265
+        },
+        {
+          "url": "blob:http://localhost:5199/e76fe96c-86bd-40a1-acc9-358633b5e071",
+          "host": "",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": -73,
+          "headerBytes": 73
+        },
+        {
+          "url": "http://localhost:5199/portraits/plain-lindgren.jpg",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "fetch",
+          "bodyBytes": 1877530,
+          "headerBytes": 171
+        }
+      ],
+      "consoleErrors": []
+    },
+    {
+      "label": "mask wasm fp16 512",
+      "cfg": {
+        "kind": "mask",
+        "device": "wasm",
+        "dtype": "fp16",
+        "sizes": [
+          512
+        ],
+        "images": [
+          "plain-lindgren.jpg",
+          "outdoor-fishmonger.jpg",
+          "glasses-hammock.jpg"
+        ],
+        "warmRuns": 3,
+        "exportTag": "x"
+      },
+      "cold": {
+        "cfg": {
+          "kind": "mask",
+          "device": "wasm",
+          "dtype": "fp16",
+          "sizes": [
+            512
+          ],
+          "images": [
+            "plain-lindgren.jpg",
+            "outdoor-fishmonger.jpg",
+            "glasses-hammock.jpg"
+          ],
+          "warmRuns": 3,
+          "exportTag": "x",
+          "clearCache": true
+        },
+        "crossOriginIsolated": false,
+        "ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+        "gpu": {
+          "available": true,
+          "vendor": "apple",
+          "architecture": "metal-3",
+          "description": "",
+          "shaderF16": true,
+          "maxBufferSizeMB": 4096,
+          "maxStorageBufferBindingSizeMB": 4096
+        },
+        "importMs": 98.2,
+        "heapBeforeMB": 10.8,
+        "loadMs": 5183.9,
+        "files": {
+          "config.json": {
+            "total": 83,
+            "loaded": 83
+          },
+          "onnx/model_fp16.onnx": {
+            "total": 12984781,
+            "loaded": 12984781
+          }
+        },
+        "decodeCropMs": 128.5,
+        "timings": [
+          {
+            "size": 512,
+            "preprocessMs": 18.4,
+            "firstMs": 821.9,
+            "outDims": [
+              1,
+              1,
+              512,
+              512
+            ],
+            "postprocessMs": 7,
+            "warmMs": [
+              773.6,
+              775.2,
+              772.1
+            ],
+            "warmMedianMs": 773.6,
+            "heapAfterMB": 57.7
+          }
+        ],
+        "exported": [
+          "plain-lindgren/mask_wasm_fp16_512",
+          "outdoor-fishmonger/mask_wasm_fp16_512",
+          "glasses-hammock/mask_wasm_fp16_512"
+        ],
+        "cspViolations": []
+      },
+      "coldWallMs": 11587,
+      "memoryPeak": {
+        "totalRssMB": 1540,
+        "gpuRssMB": 84,
+        "rendererRssMB": 1090,
+        "gpuFootprintMB": 138,
+        "rendererFootprintMB": 641
+      },
+      "cached": {
+        "cfg": {
+          "kind": "mask",
+          "device": "wasm",
+          "dtype": "fp16",
+          "sizes": [
+            512
+          ],
+          "images": [
+            "plain-lindgren.jpg"
+          ],
+          "warmRuns": 1,
+          "exportCrop": false
+        },
+        "crossOriginIsolated": false,
+        "ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+        "gpu": {
+          "available": true,
+          "vendor": "apple",
+          "architecture": "metal-3",
+          "description": "",
+          "shaderF16": true,
+          "maxBufferSizeMB": 4096,
+          "maxStorageBufferBindingSizeMB": 4096
+        },
+        "importMs": 35.9,
+        "heapBeforeMB": 10.8,
+        "loadMs": 313.4,
+        "files": {
+          "config.json": {
+            "total": 83,
+            "loaded": 83
+          },
+          "onnx/model_fp16.onnx": {
+            "total": 12984781,
+            "loaded": 12984781
+          }
+        },
+        "decodeCropMs": 166.7,
+        "timings": [
+          {
+            "size": 512,
+            "preprocessMs": 23,
+            "firstMs": 811,
+            "outDims": [
+              1,
+              1,
+              512,
+              512
+            ],
+            "postprocessMs": 6.9,
+            "warmMs": [
+              759.3
+            ],
+            "warmMedianMs": 759.3,
+            "heapAfterMB": 53.3
+          }
+        ],
+        "cspViolations": []
+      },
+      "requests": [
+        {
+          "url": "http://localhost:5199/",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "document",
+          "bodyBytes": 632,
+          "headerBytes": 253
+        },
+        {
+          "url": "http://localhost:5199/src/main.ts",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": 1260,
+          "headerBytes": 290
+        },
+        {
+          "url": "http://localhost:5199/@vite/client",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": 224047,
+          "headerBytes": 293
+        },
+        {
+          "url": "http://localhost:5199/src/spike.ts",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": 29882,
+          "headerBytes": 292
+        },
+        {
+          "url": "http://localhost:5199/node_modules/vite/dist/client/env.mjs",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": 3390,
+          "headerBytes": 290
+        },
+        {
+          "url": "http://localhost:5199/src/imageops.ts",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": 23044,
+          "headerBytes": 292
+        },
+        {
+          "url": "http://localhost:5199/node_modules/@huggingface/transformers/dist/transformers.web.js?v=877450ce",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": 5957355,
+          "headerBytes": 314
+        },
+        {
+          "url": "http://localhost:5199/node_modules/onnxruntime-common/dist/esm/index.js?v=877450ce",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": 3458,
+          "headerBytes": 308
+        },
+        {
+          "url": "http://localhost:5199/node_modules/onnxruntime-common/dist/esm/backend.js?v=877450ce",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": 2822,
+          "headerBytes": 307
+        },
+        {
+          "url": "http://localhost:5199/node_modules/onnxruntime-common/dist/esm/env.js?v=877450ce",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": 14576,
+          "headerBytes": 309
+        },
+        {
+          "url": "http://localhost:5199/node_modules/onnxruntime-common/dist/esm/tensor.js?v=877450ce",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": 18180,
+          "headerBytes": 309
+        },
+        {
+          "url": "http://localhost:5199/node_modules/onnxruntime-common/dist/esm/inference-session.js?v=877450ce",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": 32162,
+          "headerBytes": 309
+        },
+        {
+          "url": "http://localhost:5199/node_modules/onnxruntime-common/dist/esm/onnx-value.js?v=877450ce",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": 1156,
+          "headerBytes": 307
+        },
+        {
+          "url": "http://localhost:5199/node_modules/onnxruntime-common/dist/esm/trace.js?v=877450ce",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": 7685,
+          "headerBytes": 308
+        },
+        {
+          "url": "http://localhost:5199/node_modules/onnxruntime-common/dist/esm/tensor-conversion.js?v=877450ce",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": 2311,
+          "headerBytes": 307
+        },
+        {
+          "url": "http://localhost:5199/node_modules/onnxruntime-common/dist/esm/env-impl.js?v=877450ce",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": 3398,
+          "headerBytes": 308
+        },
+        {
+          "url": "http://localhost:5199/node_modules/onnxruntime-web/dist/ort.webgpu.bundle.min.mjs?v=877450ce",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": 807316,
+          "headerBytes": 312
+        },
+        {
+          "url": "http://localhost:5199/node_modules/onnxruntime-common/dist/esm/backend-impl.js?v=877450ce",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": 18306,
+          "headerBytes": 310
+        },
+        {
+          "url": "http://localhost:5199/node_modules/onnxruntime-common/dist/esm/tensor-factory.js?v=877450ce",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": 19036,
+          "headerBytes": 308
+        },
+        {
+          "url": "http://localhost:5199/node_modules/onnxruntime-common/dist/esm/version.js?v=877450ce",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": 962,
+          "headerBytes": 307
+        },
+        {
+          "url": "http://localhost:5199/node_modules/onnxruntime-common/dist/esm/tensor-impl.js?v=877450ce",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": 55650,
+          "headerBytes": 310
+        },
+        {
+          "url": "http://localhost:5199/node_modules/onnxruntime-common/dist/esm/inference-session-impl.js?v=877450ce",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": 30327,
+          "headerBytes": 310
+        },
+        {
+          "url": "http://localhost:5199/node_modules/onnxruntime-common/dist/esm/onnx-model.js?v=877450ce",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": 2408,
+          "headerBytes": 307
+        },
+        {
+          "url": "http://localhost:5199/node_modules/onnxruntime-common/dist/esm/tensor-conversion-impl.js?v=877450ce",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": 29755,
+          "headerBytes": 310
+        },
+        {
+          "url": "http://localhost:5199/node_modules/onnxruntime-common/dist/esm/tensor-factory-impl.js?v=877450ce",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": 40636,
+          "headerBytes": 310
+        },
+        {
+          "url": "http://localhost:5199/node_modules/onnxruntime-common/dist/esm/tensor-impl-type-mapping.js?v=877450ce",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": 9537,
+          "headerBytes": 308
+        },
+        {
+          "url": "http://localhost:5199/node_modules/onnxruntime-common/dist/esm/tensor-utils-impl.js?v=877450ce",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": 7158,
+          "headerBytes": 308
+        },
+        {
+          "url": "https://huggingface.co/Xenova/modnet/resolve/fa2fa546052fba4c08921230a26cc69a333fca12/config.json",
+          "host": "huggingface.co",
+          "status": 307,
+          "type": "fetch",
+          "bodyBytes": 266,
+          "headerBytes": 0
+        },
+        {
+          "url": "https://huggingface.co/api/resolve-cache/models/Xenova/modnet/fa2fa546052fba4c08921230a26cc69a333fca12/config.json?%2FXenova%2Fmodnet%2Fresolve%2Ffa2fa546052fba4c08921230a26cc69a333fca12%2Fconfig.json=&etag=%2235db9b35faf0cd204d2d08629e52139f967da8e8%22",
+          "host": "huggingface.co",
+          "status": 200,
+          "type": "fetch",
+          "bodyBytes": 941,
+          "headerBytes": 0
+        },
+        {
+          "url": "https://huggingface.co/Xenova/modnet/resolve/fa2fa546052fba4c08921230a26cc69a333fca12/onnx/model_fp16.onnx",
+          "host": "huggingface.co",
+          "status": 302,
+          "type": "fetch",
+          "bodyBytes": 1034,
+          "headerBytes": 0
+        },
+        {
+          "url": "https://us.aws.cdn.hf.co/xet-bridge-us/65c0e0a24913fc50b7ba14d2/0a03607c1de5bf7e1f02f4a5d39431994595acfac902225573c3f76bd29d0c50?user_id=public&X-Xet-Cas-Uid=public&xip=dklKdbsEtfY&response-content-disposition=inline%3B+filename*%3DUTF-8%27%27model_fp16.onnx%3B+filename%3D%22model_fp16.onnx%22%3B&Expires=1795994420&Policy=eyJTdGF0ZW1lbnQiOlt7IlJlc291cmNlIjoiaHR0cHM6Ly91cy5hd3MuY2RuLmhmLmNvL3hldC1icmlkZ2UtdXMvNjVjMGUwYTI0OTEzZmM1MGI3YmExNGQyLzBhMDM2MDdjMWRlNWJmN2UxZjAyZjRhNWQzOTQzMTk5NDU5NWFjZmFjOTAyMjI1NTczYzNmNzZiZDI5ZDBjNTBcXD91c2VyX2lkPXB1YmxpYyZYLVhldC1DYXMtVWlkPXB1YmxpYyZ4aXA9ZGtsS2Ric0V0ZlkmcmVzcG9uc2UtY29udGVudC1kaXNwb3NpdGlvbj1pbmxpbmUlM0IrZmlsZW5hbWUlMkElM0RVVEYtOCUyNyUyN21vZGVsX2ZwMTYub25ueCUzQitmaWxlbmFtZSUzRCUyMm1vZGVsX2ZwMTYub25ueCUyMiUzQiIsIkNvbmRpdGlvbiI6eyJEYXRlTGVzc1RoYW4iOnsiRXBvY2hUaW1lIjoxNzk1OTk0NDIwfX19XX0_&Signature=MEUCIQCWVmavsf-lgIi5RTgr%7Er-tuOhvmshsCy1GxCEsD73anQIgYP1%7ElFt9htmcr9PvWTLaCn95Q9AQfEdJgXIJANAEzII_&Key-Pair-Id=01KXEF4KZ1B6FV465MAWR4M21F&Hash-Algorithm=SHA256",
+          "host": "us.aws.cdn.hf.co",
+          "status": 206,
+          "type": "fetch",
+          "bodyBytes": 597,
+          "headerBytes": 0
+        },
+        {
+          "url": "https://huggingface.co/Xenova/modnet/resolve/fa2fa546052fba4c08921230a26cc69a333fca12/onnx/model_fp16.onnx",
+          "host": "huggingface.co",
+          "status": 302,
+          "type": "fetch",
+          "bodyBytes": 1034,
+          "headerBytes": 0
+        },
+        {
+          "url": "https://us.aws.cdn.hf.co/xet-bridge-us/65c0e0a24913fc50b7ba14d2/0a03607c1de5bf7e1f02f4a5d39431994595acfac902225573c3f76bd29d0c50?response-content-disposition=inline%3B+filename*%3DUTF-8%27%27model_fp16.onnx%3B+filename%3D%22model_fp16.onnx%22%3B&X-Xet-Cas-Uid=public&xip=dklKdbsEtfY&user_id=public&Expires=1795994421&Policy=eyJTdGF0ZW1lbnQiOlt7IlJlc291cmNlIjoiaHR0cHM6Ly91cy5hd3MuY2RuLmhmLmNvL3hldC1icmlkZ2UtdXMvNjVjMGUwYTI0OTEzZmM1MGI3YmExNGQyLzBhMDM2MDdjMWRlNWJmN2UxZjAyZjRhNWQzOTQzMTk5NDU5NWFjZmFjOTAyMjI1NTczYzNmNzZiZDI5ZDBjNTBcXD9yZXNwb25zZS1jb250ZW50LWRpc3Bvc2l0aW9uPWlubGluZSUzQitmaWxlbmFtZSUyQSUzRFVURi04JTI3JTI3bW9kZWxfZnAxNi5vbm54JTNCK2ZpbGVuYW1lJTNEJTIybW9kZWxfZnAxNi5vbm54JTIyJTNCJlgtWGV0LUNhcy1VaWQ9cHVibGljJnhpcD1ka2xLZGJzRXRmWSZ1c2VyX2lkPXB1YmxpYyIsIkNvbmRpdGlvbiI6eyJEYXRlTGVzc1RoYW4iOnsiRXBvY2hUaW1lIjoxNzk1OTk0NDIxfX19XX0_&Signature=MEUCIQDJNVoL5vY4f%7EBBh%7E2o9bK1pzIMPq46JylLvgplhr0ebQIgWhsJojAb33JosCTSGrWMx7SsbW4Fg3c6IR1woEEh3Ck_&Key-Pair-Id=01KXEF4KZ1B6FV465MAWR4M21F&Hash-Algorithm=SHA256",
+          "host": "us.aws.cdn.hf.co",
+          "status": 200,
+          "type": "fetch",
+          "bodyBytes": 12992527,
+          "headerBytes": 0
+        },
+        {
+          "url": "http://localhost:5199/ort/ort-wasm-simd-threaded.asyncify.mjs",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "fetch",
+          "bodyBytes": 53057,
+          "headerBytes": 273
+        },
+        {
+          "url": "http://localhost:5199/ort/ort-wasm-simd-threaded.asyncify.wasm",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "fetch",
+          "bodyBytes": 26861777,
+          "headerBytes": 280
+        },
+        {
+          "url": "blob:http://localhost:5199/511185ab-7cc0-44da-af86-557d584dc1d0",
+          "host": "",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": -73,
+          "headerBytes": 73
+        },
+        {
+          "url": "http://localhost:5199/portraits/plain-lindgren.jpg",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "fetch",
+          "bodyBytes": 1877530,
+          "headerBytes": 171
+        },
+        {
+          "url": "http://localhost:5199/save?path=plain-lindgren%2Fmask_wasm_fp16_512_raw.f32",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "fetch",
+          "bodyBytes": 2,
+          "headerBytes": 188
+        },
+        {
+          "url": "http://localhost:5199/portraits/outdoor-fishmonger.jpg",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "fetch",
+          "bodyBytes": 6510795,
+          "headerBytes": 171
+        },
+        {
+          "url": "http://localhost:5199/save?path=plain-lindgren%2Fmask_wasm_fp16_512.u8",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "fetch",
+          "bodyBytes": 2,
+          "headerBytes": 188
+        },
+        {
+          "url": "http://localhost:5199/save?path=outdoor-fishmonger%2Fmask_wasm_fp16_512_raw.f32",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "fetch",
+          "bodyBytes": 2,
+          "headerBytes": 188
+        },
+        {
+          "url": "http://localhost:5199/portraits/glasses-hammock.jpg",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "fetch",
+          "bodyBytes": 1393564,
+          "headerBytes": 171
+        },
+        {
+          "url": "http://localhost:5199/save?path=outdoor-fishmonger%2Fmask_wasm_fp16_512.u8",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "fetch",
+          "bodyBytes": 2,
+          "headerBytes": 188
+        },
+        {
+          "url": "http://localhost:5199/save?path=glasses-hammock%2Fmask_wasm_fp16_512_raw.f32",
+          "host": "localhost:5199",
+          "type": "fetch"
+        },
+        {
+          "url": "http://localhost:5199/",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "document",
+          "bodyBytes": 0,
+          "headerBytes": 149
+        },
+        {
+          "url": "http://localhost:5199/src/main.ts",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": 0,
+          "headerBytes": 179
+        },
+        {
+          "url": "http://localhost:5199/@vite/client",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": 0,
+          "headerBytes": 179
+        },
+        {
+          "url": "http://localhost:5199/src/spike.ts",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": 0,
+          "headerBytes": 179
+        },
+        {
+          "url": "http://localhost:5199/node_modules/vite/dist/client/env.mjs",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": 0,
+          "headerBytes": 179
+        },
+        {
+          "url": "http://localhost:5199/src/imageops.ts",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": 0,
+          "headerBytes": 179
+        },
+        {
+          "url": "http://localhost:5199/node_modules/@huggingface/transformers/dist/transformers.web.js?v=877450ce",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": -267,
+          "headerBytes": 267
+        },
+        {
+          "url": "http://localhost:5199/node_modules/onnxruntime-common/dist/esm/index.js?v=877450ce",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": -261,
+          "headerBytes": 261
+        },
+        {
+          "url": "http://localhost:5199/node_modules/onnxruntime-common/dist/esm/backend.js?v=877450ce",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": -260,
+          "headerBytes": 260
+        },
+        {
+          "url": "http://localhost:5199/node_modules/onnxruntime-common/dist/esm/env.js?v=877450ce",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": -262,
+          "headerBytes": 262
+        },
+        {
+          "url": "http://localhost:5199/node_modules/onnxruntime-common/dist/esm/inference-session.js?v=877450ce",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": -262,
+          "headerBytes": 262
+        },
+        {
+          "url": "http://localhost:5199/node_modules/onnxruntime-common/dist/esm/tensor.js?v=877450ce",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": -262,
+          "headerBytes": 262
+        },
+        {
+          "url": "http://localhost:5199/node_modules/onnxruntime-common/dist/esm/tensor-conversion.js?v=877450ce",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": -260,
+          "headerBytes": 260
+        },
+        {
+          "url": "http://localhost:5199/node_modules/onnxruntime-common/dist/esm/tensor-factory.js?v=877450ce",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": -261,
+          "headerBytes": 261
+        },
+        {
+          "url": "http://localhost:5199/node_modules/onnxruntime-common/dist/esm/trace.js?v=877450ce",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": -261,
+          "headerBytes": 261
+        },
+        {
+          "url": "http://localhost:5199/node_modules/onnxruntime-common/dist/esm/onnx-model.js?v=877450ce",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": -260,
+          "headerBytes": 260
+        },
+        {
+          "url": "http://localhost:5199/node_modules/onnxruntime-common/dist/esm/onnx-value.js?v=877450ce",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": -260,
+          "headerBytes": 260
+        },
+        {
+          "url": "http://localhost:5199/node_modules/onnxruntime-common/dist/esm/backend-impl.js?v=877450ce",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": -263,
+          "headerBytes": 263
+        },
+        {
+          "url": "http://localhost:5199/node_modules/onnxruntime-common/dist/esm/env-impl.js?v=877450ce",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": -261,
+          "headerBytes": 261
+        },
+        {
+          "url": "http://localhost:5199/node_modules/onnxruntime-common/dist/esm/inference-session-impl.js?v=877450ce",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": -263,
+          "headerBytes": 263
+        },
+        {
+          "url": "http://localhost:5199/node_modules/onnxruntime-common/dist/esm/version.js?v=877450ce",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": -260,
+          "headerBytes": 260
+        },
+        {
+          "url": "http://localhost:5199/node_modules/onnxruntime-common/dist/esm/tensor-impl.js?v=877450ce",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": -263,
+          "headerBytes": 263
+        },
+        {
+          "url": "http://localhost:5199/node_modules/onnxruntime-common/dist/esm/tensor-conversion-impl.js?v=877450ce",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": -263,
+          "headerBytes": 263
+        },
+        {
+          "url": "http://localhost:5199/node_modules/onnxruntime-common/dist/esm/tensor-factory-impl.js?v=877450ce",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": -263,
+          "headerBytes": 263
+        },
+        {
+          "url": "http://localhost:5199/node_modules/onnxruntime-common/dist/esm/tensor-impl-type-mapping.js?v=877450ce",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": -261,
+          "headerBytes": 261
+        },
+        {
+          "url": "http://localhost:5199/node_modules/onnxruntime-common/dist/esm/tensor-utils-impl.js?v=877450ce",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": -261,
+          "headerBytes": 261
+        },
+        {
+          "url": "http://localhost:5199/node_modules/onnxruntime-web/dist/ort.webgpu.bundle.min.mjs?v=877450ce",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": -265,
+          "headerBytes": 265
+        },
+        {
+          "url": "blob:http://localhost:5199/f45436a8-857b-47c7-bb38-4ec6b6981f3d",
+          "host": "",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": -73,
+          "headerBytes": 73
+        },
+        {
+          "url": "http://localhost:5199/portraits/plain-lindgren.jpg",
+          "host": "localhost:5199",
+          "status": 200,
+          "type": "fetch",
+          "bodyBytes": 1877530,
+          "headerBytes": 171
+        }
+      ],
+      "consoleErrors": []
+    }
+  ]
+}

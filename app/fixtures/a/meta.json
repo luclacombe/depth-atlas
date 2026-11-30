@@ -1,0 +1,29 @@
+{
+  "name": "a",
+  "source_file": "tools/portraits/plain-lindgren.jpg",
+  "source_sha1": "878e032faed8f85edef0f4b0e5acb317b4378f6e",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Kjell_Lindgren_Official_NASA_Portrait_in_2021_(cropped).jpg",
+  "author": "NASA / Josh Valcarcel (JSC, 2021-05-07)",
+  "licence": "Public domain (PD-USGov-NASA)",
+  "crop": {
+    "x": 0,
+    "y": 0,
+    "size": 2876,
+    "source_size": [
+      3260,
+      4118
+    ],
+    "work_size": [
+      1621,
+      2048
+    ],
+    "work_box": [
+      0,
+      0,
+      1430
+    ],
+    "max_side": 2048
+  },
+  "depthModel": "onnx-community/depth-anything-v2-small@4472b7362082ad9968fee890ca0f1e5aca36b93d:fp32 (onnxruntime CPU, 518, bicubic)",
+  "maskModel": "Xenova/modnet@fa2fa546052fba4c08921230a26cc69a333fca12:fp32 (onnxruntime CPU, 512, bilinear)"
+}

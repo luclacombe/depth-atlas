@@ -1,0 +1,68 @@
+{
+ "case": "blur",
+ "arrays": [
+  {
+   "name": "delta",
+   "length": 1024
+  },
+  {
+   "name": "step",
+   "length": 1024
+  },
+  {
+   "name": "delta_0.8",
+   "length": 1024
+  },
+  {
+   "name": "step_0.8",
+   "length": 1024
+  },
+  {
+   "name": "step32_0.8",
+   "length": 1024
+  },
+  {
+   "name": "delta_1.5",
+   "length": 1024
+  },
+  {
+   "name": "step_1.5",
+   "length": 1024
+  },
+  {
+   "name": "step32_1.5",
+   "length": 1024
+  },
+  {
+   "name": "delta_6",
+   "length": 1024
+  },
+  {
+   "name": "step_6",
+   "length": 1024
+  },
+  {
+   "name": "step32_6",
+   "length": 1024
+  },
+  {
+   "name": "delta_10",
+   "length": 1024
+  },
+  {
+   "name": "step_10",
+   "length": 1024
+  },
+  {
+   "name": "step32_10",
+   "length": 1024
+  }
+ ],
+ "n": 32,
+ "sigmas": [
+  0.8,
+  1.5,
+  6,
+  10
+ ]
+}

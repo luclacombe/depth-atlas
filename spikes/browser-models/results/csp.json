@@ -1,0 +1,877 @@
+{
+  "base": "http://localhost:5198/",
+  "matrix": "csp",
+  "chrome": "158.0.8127.38",
+  "startedAt": "2026-11-29T22:06:54.785Z",
+  "runs": [
+    {
+      "label": "depth webgpu fp16 518",
+      "cfg": {
+        "kind": "depth",
+        "device": "webgpu",
+        "dtype": "fp16",
+        "sizes": [
+          518
+        ],
+        "images": [
+          "plain-lindgren.jpg"
+        ],
+        "warmRuns": 1
+      },
+      "cold": {
+        "cfg": {
+          "kind": "depth",
+          "device": "webgpu",
+          "dtype": "fp16",
+          "sizes": [
+            518
+          ],
+          "images": [
+            "plain-lindgren.jpg"
+          ],
+          "warmRuns": 1,
+          "clearCache": true
+        },
+        "crossOriginIsolated": false,
+        "ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+        "gpu": {
+          "available": true,
+          "vendor": "apple",
+          "architecture": "metal-3",
+          "description": "",
+          "shaderF16": true,
+          "maxBufferSizeMB": 4096,
+          "maxStorageBufferBindingSizeMB": 4096
+        },
+        "importMs": 25.6,
+        "heapBeforeMB": 4.1,
+        "loadMs": 81058.4,
+        "files": {
+          "config.json": {
+            "total": 38,
+            "loaded": 38
+          },
+          "onnx/model_fp16.onnx": {
+            "total": 49642442,
+            "loaded": 49642442
+          }
+        },
+        "decodeCropMs": 165.2,
+        "timings": [
+          {
+            "size": 518,
+            "preprocessMs": 34.7,
+            "firstMs": 170,
+            "outDims": [
+              1,
+              518,
+              518
+            ],
+            "postprocessMs": 75.6,
+            "warmMs": [
+              117.5
+            ],
+            "warmMedianMs": 117.5,
+            "heapAfterMB": 54.2
+          }
+        ],
+        "cspViolations": []
+      },
+      "coldWallMs": 81756,
+      "memoryPeak": {
+        "totalRssMB": 1513,
+        "gpuRssMB": 156,
+        "rendererRssMB": 983,
+        "gpuFootprintMB": 445,
+        "rendererFootprintMB": 460
+      },
+      "cached": {
+        "cfg": {
+          "kind": "depth",
+          "device": "webgpu",
+          "dtype": "fp16",
+          "sizes": [
+            518
+          ],
+          "images": [
+            "plain-lindgren.jpg"
+          ],
+          "warmRuns": 1,
+          "exportCrop": false
+        },
+        "crossOriginIsolated": false,
+        "ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+        "gpu": {
+          "available": true,
+          "vendor": "apple",
+          "architecture": "metal-3",
+          "description": "",
+          "shaderF16": true,
+          "maxBufferSizeMB": 4096,
+          "maxStorageBufferBindingSizeMB": 4096
+        },
+        "importMs": 16.1,
+        "heapBeforeMB": 4.1,
+        "loadMs": 437.7,
+        "files": {
+          "config.json": {
+            "total": 38,
+            "loaded": 38
+          },
+          "onnx/model_fp16.onnx": {
+            "total": 49642442,
+            "loaded": 49642442
+          }
+        },
+        "decodeCropMs": 145.2,
+        "timings": [
+          {
+            "size": 518,
+            "preprocessMs": 33.7,
+            "firstMs": 158.2,
+            "outDims": [
+              1,
+              518,
+              518
+            ],
+            "postprocessMs": 71.1,
+            "warmMs": [
+              114.1
+            ],
+            "warmMedianMs": 114.1,
+            "heapAfterMB": 108.4
+          }
+        ],
+        "cspViolations": []
+      },
+      "requests": [
+        {
+          "url": "http://localhost:5198/",
+          "host": "localhost:5198",
+          "status": 200,
+          "type": "document",
+          "bodyBytes": 881,
+          "headerBytes": 238
+        },
+        {
+          "url": "http://localhost:5198/assets/index-DGAehQP5.js",
+          "host": "localhost:5198",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": 4608,
+          "headerBytes": 354
+        },
+        {
+          "url": "http://localhost:5198/assets/transformers.web-B5mrsG4Q.js",
+          "host": "localhost:5198",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": 163825,
+          "headerBytes": 355
+        },
+        {
+          "url": "https://huggingface.co/onnx-community/depth-anything-v2-small/resolve/4472b7362082ad9968fee890ca0f1e5aca36b93d/config.json",
+          "host": "huggingface.co",
+          "status": 307,
+          "type": "fetch",
+          "bodyBytes": 316,
+          "headerBytes": 0
+        },
+        {
+          "url": "https://huggingface.co/api/resolve-cache/models/onnx-community/depth-anything-v2-small/4472b7362082ad9968fee890ca0f1e5aca36b93d/config.json?%2Fonnx-community%2Fdepth-anything-v2-small%2Fresolve%2F4472b7362082ad9968fee890ca0f1e5aca36b93d%2Fconfig.json=&etag=%22e6abe62678884ee132d00225851fd4b79c943edb%22",
+          "host": "huggingface.co",
+          "status": 200,
+          "type": "fetch",
+          "bodyBytes": 897,
+          "headerBytes": 0
+        },
+        {
+          "url": "https://huggingface.co/onnx-community/depth-anything-v2-small/resolve/4472b7362082ad9968fee890ca0f1e5aca36b93d/onnx/model_fp16.onnx",
+          "host": "huggingface.co",
+          "status": 302,
+          "type": "fetch",
+          "bodyBytes": 1038,
+          "headerBytes": 0
+        },
+        {
+          "url": "https://us.aws.cdn.hf.co/xet-bridge-us/666c2f3ce0b2d43ff344aa96/378878d9e4cba465cbdf816f70e4129108513c7a4e9cace49ba3e7de7855d3c9?user_id=public&xip=dklKdbsEtfY&X-Xet-Cas-Uid=public&response-content-disposition=inline%3B+filename*%3DUTF-8%27%27model_fp16.onnx%3B+filename%3D%22model_fp16.onnx%22%3B&Expires=1795993615&Policy=eyJTdGF0ZW1lbnQiOlt7IlJlc291cmNlIjoiaHR0cHM6Ly91cy5hd3MuY2RuLmhmLmNvL3hldC1icmlkZ2UtdXMvNjY2YzJmM2NlMGIyZDQzZmYzNDRhYTk2LzM3ODg3OGQ5ZTRjYmE0NjVjYmRmODE2ZjcwZTQxMjkxMDg1MTNjN2E0ZTljYWNlNDliYTNlN2RlNzg1NWQzYzlcXD91c2VyX2lkPXB1YmxpYyZ4aXA9ZGtsS2Ric0V0ZlkmWC1YZXQtQ2FzLVVpZD1wdWJsaWMmcmVzcG9uc2UtY29udGVudC1kaXNwb3NpdGlvbj1pbmxpbmUlM0IrZmlsZW5hbWUlMkElM0RVVEYtOCUyNyUyN21vZGVsX2ZwMTYub25ueCUzQitmaWxlbmFtZSUzRCUyMm1vZGVsX2ZwMTYub25ueCUyMiUzQiIsIkNvbmRpdGlvbiI6eyJEYXRlTGVzc1RoYW4iOnsiRXBvY2hUaW1lIjoxNzk1OTkzNjE1fX19XX0_&Signature=MEUCICkw9bd7OA47Hf3-j5fW%7ErAhyAz-y-jtGsYZXfASlAgYAiEAzGT%7E7gEus7HiUNmqryPY9HXyXrc56JngLfiB%7E%7ES4vIM_&Key-Pair-Id=01KXEF4KZ1B6FV465MAWR4M21F&Hash-Algorithm=SHA256",
+          "host": "us.aws.cdn.hf.co",
+          "status": 206,
+          "type": "fetch",
+          "bodyBytes": 597,
+          "headerBytes": 0
+        },
+        {
+          "url": "https://huggingface.co/onnx-community/depth-anything-v2-small/resolve/4472b7362082ad9968fee890ca0f1e5aca36b93d/onnx/model_fp16.onnx",
+          "host": "huggingface.co",
+          "status": 302,
+          "type": "fetch",
+          "bodyBytes": 1032,
+          "headerBytes": 0
+        },
+        {
+          "url": "https://us.aws.cdn.hf.co/xet-bridge-us/666c2f3ce0b2d43ff344aa96/378878d9e4cba465cbdf816f70e4129108513c7a4e9cace49ba3e7de7855d3c9?user_id=public&xip=dklKdbsEtfY&X-Xet-Cas-Uid=public&response-content-disposition=inline%3B+filename*%3DUTF-8%27%27model_fp16.onnx%3B+filename%3D%22model_fp16.onnx%22%3B&Expires=1795993615&Policy=eyJTdGF0ZW1lbnQiOlt7IlJlc291cmNlIjoiaHR0cHM6Ly91cy5hd3MuY2RuLmhmLmNvL3hldC1icmlkZ2UtdXMvNjY2YzJmM2NlMGIyZDQzZmYzNDRhYTk2LzM3ODg3OGQ5ZTRjYmE0NjVjYmRmODE2ZjcwZTQxMjkxMDg1MTNjN2E0ZTljYWNlNDliYTNlN2RlNzg1NWQzYzlcXD91c2VyX2lkPXB1YmxpYyZ4aXA9ZGtsS2Ric0V0ZlkmWC1YZXQtQ2FzLVVpZD1wdWJsaWMmcmVzcG9uc2UtY29udGVudC1kaXNwb3NpdGlvbj1pbmxpbmUlM0IrZmlsZW5hbWUlMkElM0RVVEYtOCUyNyUyN21vZGVsX2ZwMTYub25ueCUzQitmaWxlbmFtZSUzRCUyMm1vZGVsX2ZwMTYub25ueCUyMiUzQiIsIkNvbmRpdGlvbiI6eyJEYXRlTGVzc1RoYW4iOnsiRXBvY2hUaW1lIjoxNzk1OTkzNjE1fX19XX0_&Signature=MEQCIFhysgR5nElrR7lMpnhd-u2cueY6RwQBYnR1kSc0GxjTAiBGCRR1VdzYua--%7Eri46qxqTlEOVDdam6glIcPiTmNT1w__&Key-Pair-Id=01KXEF4KZ1B6FV465MAWR4M21F&Hash-Algorithm=SHA256",
+          "host": "us.aws.cdn.hf.co",
+          "status": 200,
+          "type": "fetch",
+          "bodyBytes": 49670321,
+          "headerBytes": 0
+        },
+        {
+          "url": "http://localhost:5198/ort/ort-wasm-simd-threaded.asyncify.mjs",
+          "host": "localhost:5198",
+          "status": 200,
+          "type": "fetch",
+          "bodyBytes": 19347,
+          "headerBytes": 302
+        },
+        {
+          "url": "http://localhost:5198/ort/ort-wasm-simd-threaded.asyncify.wasm",
+          "host": "localhost:5198",
+          "status": 200,
+          "type": "fetch",
+          "bodyBytes": 6681375,
+          "headerBytes": 306
+        },
+        {
+          "url": "blob:http://localhost:5198/d93c4c10-d856-4193-a93d-c17ccdcf0126",
+          "host": "",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": -73,
+          "headerBytes": 73
+        },
+        {
+          "url": "http://localhost:5198/portraits/plain-lindgren.jpg",
+          "host": "localhost:5198",
+          "status": 200,
+          "type": "fetch",
+          "bodyBytes": 1877530,
+          "headerBytes": 171
+        },
+        {
+          "url": "http://localhost:5198/",
+          "host": "localhost:5198",
+          "status": 200,
+          "type": "document",
+          "bodyBytes": 0,
+          "headerBytes": 127
+        },
+        {
+          "url": "http://localhost:5198/assets/index-DGAehQP5.js",
+          "host": "localhost:5198",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": 0,
+          "headerBytes": 179
+        },
+        {
+          "url": "http://localhost:5198/assets/transformers.web-B5mrsG4Q.js",
+          "host": "localhost:5198",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": 0,
+          "headerBytes": 179
+        },
+        {
+          "url": "blob:http://localhost:5198/b1eb7f82-f444-4e44-aa28-6de1f14a3ba8",
+          "host": "",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": -73,
+          "headerBytes": 73
+        },
+        {
+          "url": "http://localhost:5198/portraits/plain-lindgren.jpg",
+          "host": "localhost:5198",
+          "status": 200,
+          "type": "fetch",
+          "bodyBytes": 1877530,
+          "headerBytes": 171
+        }
+      ],
+      "consoleErrors": []
+    },
+    {
+      "label": "depth wasm q8 518",
+      "cfg": {
+        "kind": "depth",
+        "device": "wasm",
+        "dtype": "q8",
+        "sizes": [
+          518
+        ],
+        "images": [
+          "plain-lindgren.jpg"
+        ],
+        "warmRuns": 1
+      },
+      "cold": {
+        "cfg": {
+          "kind": "depth",
+          "device": "wasm",
+          "dtype": "q8",
+          "sizes": [
+            518
+          ],
+          "images": [
+            "plain-lindgren.jpg"
+          ],
+          "warmRuns": 1,
+          "clearCache": true
+        },
+        "crossOriginIsolated": false,
+        "ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+        "gpu": {
+          "available": true,
+          "vendor": "apple",
+          "architecture": "metal-3",
+          "description": "",
+          "shaderF16": true,
+          "maxBufferSizeMB": 4096,
+          "maxStorageBufferBindingSizeMB": 4096
+        },
+        "importMs": 21.2,
+        "heapBeforeMB": 4.1,
+        "loadMs": 35277.4,
+        "files": {
+          "config.json": {
+            "total": 38,
+            "loaded": 38
+          },
+          "onnx/model_quantized.onnx": {
+            "total": 27258801,
+            "loaded": 27258801
+          }
+        },
+        "decodeCropMs": 133.3,
+        "timings": [
+          {
+            "size": 518,
+            "preprocessMs": 31.2,
+            "firstMs": 2762.8,
+            "outDims": [
+              1,
+              518,
+              518
+            ],
+            "postprocessMs": 71,
+            "warmMs": [
+              2691.1
+            ],
+            "warmMedianMs": 2691.1,
+            "heapAfterMB": 55.9
+          }
+        ],
+        "cspViolations": []
+      },
+      "coldWallMs": 41016,
+      "memoryPeak": {
+        "totalRssMB": 1633,
+        "gpuRssMB": 137,
+        "rendererRssMB": 1131,
+        "gpuFootprintMB": 173,
+        "rendererFootprintMB": 671
+      },
+      "cached": {
+        "cfg": {
+          "kind": "depth",
+          "device": "wasm",
+          "dtype": "q8",
+          "sizes": [
+            518
+          ],
+          "images": [
+            "plain-lindgren.jpg"
+          ],
+          "warmRuns": 1,
+          "exportCrop": false
+        },
+        "crossOriginIsolated": false,
+        "ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+        "gpu": {
+          "available": true,
+          "vendor": "apple",
+          "architecture": "metal-3",
+          "description": "",
+          "shaderF16": true,
+          "maxBufferSizeMB": 4096,
+          "maxStorageBufferBindingSizeMB": 4096
+        },
+        "importMs": 16.2,
+        "heapBeforeMB": 4.1,
+        "loadMs": 415.3,
+        "files": {
+          "config.json": {
+            "total": 38,
+            "loaded": 38
+          },
+          "onnx/model_quantized.onnx": {
+            "total": 27258801,
+            "loaded": 27258801
+          }
+        },
+        "decodeCropMs": 137.8,
+        "timings": [
+          {
+            "size": 518,
+            "preprocessMs": 30.7,
+            "firstMs": 2710.9,
+            "outDims": [
+              1,
+              518,
+              518
+            ],
+            "postprocessMs": 69.8,
+            "warmMs": [
+              2625.5
+            ],
+            "warmMedianMs": 2625.5,
+            "heapAfterMB": 55
+          }
+        ],
+        "cspViolations": []
+      },
+      "requests": [
+        {
+          "url": "http://localhost:5198/",
+          "host": "localhost:5198",
+          "status": 200,
+          "type": "document",
+          "bodyBytes": 881,
+          "headerBytes": 238
+        },
+        {
+          "url": "http://localhost:5198/assets/index-DGAehQP5.js",
+          "host": "localhost:5198",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": 4608,
+          "headerBytes": 354
+        },
+        {
+          "url": "http://localhost:5198/assets/transformers.web-B5mrsG4Q.js",
+          "host": "localhost:5198",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": 163825,
+          "headerBytes": 355
+        },
+        {
+          "url": "https://huggingface.co/onnx-community/depth-anything-v2-small/resolve/4472b7362082ad9968fee890ca0f1e5aca36b93d/config.json",
+          "host": "huggingface.co",
+          "status": 307,
+          "type": "fetch",
+          "bodyBytes": 316,
+          "headerBytes": 0
+        },
+        {
+          "url": "https://huggingface.co/api/resolve-cache/models/onnx-community/depth-anything-v2-small/4472b7362082ad9968fee890ca0f1e5aca36b93d/config.json?%2Fonnx-community%2Fdepth-anything-v2-small%2Fresolve%2F4472b7362082ad9968fee890ca0f1e5aca36b93d%2Fconfig.json=&etag=%22e6abe62678884ee132d00225851fd4b79c943edb%22",
+          "host": "huggingface.co",
+          "status": 200,
+          "type": "fetch",
+          "bodyBytes": 897,
+          "headerBytes": 0
+        },
+        {
+          "url": "https://huggingface.co/onnx-community/depth-anything-v2-small/resolve/4472b7362082ad9968fee890ca0f1e5aca36b93d/onnx/model_quantized.onnx",
+          "host": "huggingface.co",
+          "status": 302,
+          "type": "fetch",
+          "bodyBytes": 1054,
+          "headerBytes": 0
+        },
+        {
+          "url": "https://us.aws.cdn.hf.co/xet-bridge-us/666c2f3ce0b2d43ff344aa96/c1572be4c19dc19912afee6747fcebee9a2934b7ec736645f2a0600ad773dd1f?xip=dklKdbsEtfY&user_id=public&response-content-disposition=inline%3B+filename*%3DUTF-8%27%27model_quantized.onnx%3B+filename%3D%22model_quantized.onnx%22%3B&X-Xet-Cas-Uid=public&Expires=1795993698&Policy=eyJTdGF0ZW1lbnQiOlt7IlJlc291cmNlIjoiaHR0cHM6Ly91cy5hd3MuY2RuLmhmLmNvL3hldC1icmlkZ2UtdXMvNjY2YzJmM2NlMGIyZDQzZmYzNDRhYTk2L2MxNTcyYmU0YzE5ZGMxOTkxMmFmZWU2NzQ3ZmNlYmVlOWEyOTM0YjdlYzczNjY0NWYyYTA2MDBhZDc3M2RkMWZcXD94aXA9ZGtsS2Ric0V0ZlkmdXNlcl9pZD1wdWJsaWMmcmVzcG9uc2UtY29udGVudC1kaXNwb3NpdGlvbj1pbmxpbmUlM0IrZmlsZW5hbWUlMkElM0RVVEYtOCUyNyUyN21vZGVsX3F1YW50aXplZC5vbm54JTNCK2ZpbGVuYW1lJTNEJTIybW9kZWxfcXVhbnRpemVkLm9ubnglMjIlM0ImWC1YZXQtQ2FzLVVpZD1wdWJsaWMiLCJDb25kaXRpb24iOnsiRGF0ZUxlc3NUaGFuIjp7IkVwb2NoVGltZSI6MTc5NTk5MzY5OH19fV19&Signature=MEUCIG6EJQ7%7EDQ2P3ItuIJ4uxyYiwib4X86IIsVFszW31AMoAiEA-t8iUXtWrdt2ycohGZOyqUo29PkBAOo3Lhj7SWiIQYE_&Key-Pair-Id=01KXEF4KZ1B6FV465MAWR4M21F&Hash-Algorithm=SHA256",
+          "host": "us.aws.cdn.hf.co",
+          "status": 206,
+          "type": "fetch",
+          "bodyBytes": 607,
+          "headerBytes": 0
+        },
+        {
+          "url": "https://huggingface.co/onnx-community/depth-anything-v2-small/resolve/4472b7362082ad9968fee890ca0f1e5aca36b93d/onnx/model_quantized.onnx",
+          "host": "huggingface.co",
+          "status": 302,
+          "type": "fetch",
+          "bodyBytes": 1052,
+          "headerBytes": 0
+        },
+        {
+          "url": "https://us.aws.cdn.hf.co/xet-bridge-us/666c2f3ce0b2d43ff344aa96/c1572be4c19dc19912afee6747fcebee9a2934b7ec736645f2a0600ad773dd1f?response-content-disposition=inline%3B+filename*%3DUTF-8%27%27model_quantized.onnx%3B+filename%3D%22model_quantized.onnx%22%3B&xip=dklKdbsEtfY&user_id=public&X-Xet-Cas-Uid=public&Expires=1795993698&Policy=eyJTdGF0ZW1lbnQiOlt7IlJlc291cmNlIjoiaHR0cHM6Ly91cy5hd3MuY2RuLmhmLmNvL3hldC1icmlkZ2UtdXMvNjY2YzJmM2NlMGIyZDQzZmYzNDRhYTk2L2MxNTcyYmU0YzE5ZGMxOTkxMmFmZWU2NzQ3ZmNlYmVlOWEyOTM0YjdlYzczNjY0NWYyYTA2MDBhZDc3M2RkMWZcXD9yZXNwb25zZS1jb250ZW50LWRpc3Bvc2l0aW9uPWlubGluZSUzQitmaWxlbmFtZSUyQSUzRFVURi04JTI3JTI3bW9kZWxfcXVhbnRpemVkLm9ubnglM0IrZmlsZW5hbWUlM0QlMjJtb2RlbF9xdWFudGl6ZWQub25ueCUyMiUzQiZ4aXA9ZGtsS2Ric0V0ZlkmdXNlcl9pZD1wdWJsaWMmWC1YZXQtQ2FzLVVpZD1wdWJsaWMiLCJDb25kaXRpb24iOnsiRGF0ZUxlc3NUaGFuIjp7IkVwb2NoVGltZSI6MTc5NTk5MzY5OH19fV19&Signature=MEUCIGnNvGf-4tZqBKMN5dngYrNzQwRCIcorR9OtwF9JxmawAiEAikvMYIm1W-PuXrcnAGyE8vIjwRbAaZhZUyLFH5-9GNw_&Key-Pair-Id=01KXEF4KZ1B6FV465MAWR4M21F&Hash-Algorithm=SHA256",
+          "host": "us.aws.cdn.hf.co",
+          "status": 200,
+          "type": "fetch",
+          "bodyBytes": 27274387,
+          "headerBytes": 0
+        },
+        {
+          "url": "http://localhost:5198/ort/ort-wasm-simd-threaded.asyncify.mjs",
+          "host": "localhost:5198",
+          "status": 200,
+          "type": "fetch",
+          "bodyBytes": 19347,
+          "headerBytes": 302
+        },
+        {
+          "url": "http://localhost:5198/ort/ort-wasm-simd-threaded.asyncify.wasm",
+          "host": "localhost:5198",
+          "status": 200,
+          "type": "fetch",
+          "bodyBytes": 6681375,
+          "headerBytes": 306
+        },
+        {
+          "url": "blob:http://localhost:5198/d4ffba60-2d34-4c33-8d15-0ac270607029",
+          "host": "",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": -73,
+          "headerBytes": 73
+        },
+        {
+          "url": "http://localhost:5198/portraits/plain-lindgren.jpg",
+          "host": "localhost:5198",
+          "status": 200,
+          "type": "fetch",
+          "bodyBytes": 1877530,
+          "headerBytes": 171
+        },
+        {
+          "url": "http://localhost:5198/",
+          "host": "localhost:5198",
+          "status": 200,
+          "type": "document",
+          "bodyBytes": 0,
+          "headerBytes": 127
+        },
+        {
+          "url": "http://localhost:5198/assets/index-DGAehQP5.js",
+          "host": "localhost:5198",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": 0,
+          "headerBytes": 179
+        },
+        {
+          "url": "http://localhost:5198/assets/transformers.web-B5mrsG4Q.js",
+          "host": "localhost:5198",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": 0,
+          "headerBytes": 179
+        },
+        {
+          "url": "blob:http://localhost:5198/f46f6be0-75bb-4991-b9f2-82f98864c62b",
+          "host": "",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": -73,
+          "headerBytes": 73
+        },
+        {
+          "url": "http://localhost:5198/portraits/plain-lindgren.jpg",
+          "host": "localhost:5198",
+          "status": 200,
+          "type": "fetch",
+          "bodyBytes": 1877530,
+          "headerBytes": 171
+        }
+      ],
+      "consoleErrors": []
+    },
+    {
+      "label": "mask webgpu-NCHW fp16 512",
+      "cfg": {
+        "kind": "mask",
+        "device": "webgpu",
+        "dtype": "fp16",
+        "sizes": [
+          512
+        ],
+        "images": [
+          "plain-lindgren.jpg"
+        ],
+        "warmRuns": 1,
+        "layout": "NCHW"
+      },
+      "cold": {
+        "cfg": {
+          "kind": "mask",
+          "device": "webgpu",
+          "dtype": "fp16",
+          "sizes": [
+            512
+          ],
+          "images": [
+            "plain-lindgren.jpg"
+          ],
+          "warmRuns": 1,
+          "layout": "NCHW",
+          "clearCache": true
+        },
+        "crossOriginIsolated": false,
+        "ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+        "gpu": {
+          "available": true,
+          "vendor": "apple",
+          "architecture": "metal-3",
+          "description": "",
+          "shaderF16": true,
+          "maxBufferSizeMB": 4096,
+          "maxStorageBufferBindingSizeMB": 4096
+        },
+        "importMs": 21.4,
+        "heapBeforeMB": 4.1,
+        "loadMs": 17856.2,
+        "files": {
+          "config.json": {
+            "total": 83,
+            "loaded": 83
+          },
+          "onnx/model_fp16.onnx": {
+            "total": 12984781,
+            "loaded": 12984781
+          }
+        },
+        "decodeCropMs": 142.1,
+        "timings": [
+          {
+            "size": 512,
+            "preprocessMs": 21.4,
+            "firstMs": 113.4,
+            "outDims": [
+              1,
+              1,
+              512,
+              512
+            ],
+            "postprocessMs": 7.3,
+            "warmMs": [
+              77.5
+            ],
+            "warmMedianMs": 77.5,
+            "heapAfterMB": 45
+          }
+        ],
+        "cspViolations": []
+      },
+      "coldWallMs": 18317,
+      "memoryPeak": {
+        "totalRssMB": 1349,
+        "gpuRssMB": 161,
+        "rendererRssMB": 832,
+        "gpuFootprintMB": 343,
+        "rendererFootprintMB": 503
+      },
+      "cached": {
+        "cfg": {
+          "kind": "mask",
+          "device": "webgpu",
+          "dtype": "fp16",
+          "sizes": [
+            512
+          ],
+          "images": [
+            "plain-lindgren.jpg"
+          ],
+          "warmRuns": 1,
+          "layout": "NCHW",
+          "exportCrop": false
+        },
+        "crossOriginIsolated": false,
+        "ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+        "gpu": {
+          "available": true,
+          "vendor": "apple",
+          "architecture": "metal-3",
+          "description": "",
+          "shaderF16": true,
+          "maxBufferSizeMB": 4096,
+          "maxStorageBufferBindingSizeMB": 4096
+        },
+        "importMs": 16,
+        "heapBeforeMB": 4.1,
+        "loadMs": 310.6,
+        "files": {
+          "config.json": {
+            "total": 83,
+            "loaded": 83
+          },
+          "onnx/model_fp16.onnx": {
+            "total": 12984781,
+            "loaded": 12984781
+          }
+        },
+        "decodeCropMs": 151.2,
+        "timings": [
+          {
+            "size": 512,
+            "preprocessMs": 21.5,
+            "firstMs": 108.3,
+            "outDims": [
+              1,
+              1,
+              512,
+              512
+            ],
+            "postprocessMs": 7.5,
+            "warmMs": [
+              73.3
+            ],
+            "warmMedianMs": 73.3,
+            "heapAfterMB": 63.9
+          }
+        ],
+        "cspViolations": []
+      },
+      "requests": [
+        {
+          "url": "http://localhost:5198/",
+          "host": "localhost:5198",
+          "status": 200,
+          "type": "document",
+          "bodyBytes": 881,
+          "headerBytes": 238
+        },
+        {
+          "url": "http://localhost:5198/assets/index-DGAehQP5.js",
+          "host": "localhost:5198",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": 4608,
+          "headerBytes": 354
+        },
+        {
+          "url": "http://localhost:5198/assets/transformers.web-B5mrsG4Q.js",
+          "host": "localhost:5198",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": 163825,
+          "headerBytes": 355
+        },
+        {
+          "url": "https://huggingface.co/Xenova/modnet/resolve/fa2fa546052fba4c08921230a26cc69a333fca12/config.json",
+          "host": "huggingface.co",
+          "status": 307,
+          "type": "fetch",
+          "bodyBytes": 266,
+          "headerBytes": 0
+        },
+        {
+          "url": "https://huggingface.co/api/resolve-cache/models/Xenova/modnet/fa2fa546052fba4c08921230a26cc69a333fca12/config.json?%2FXenova%2Fmodnet%2Fresolve%2Ffa2fa546052fba4c08921230a26cc69a333fca12%2Fconfig.json=&etag=%2235db9b35faf0cd204d2d08629e52139f967da8e8%22",
+          "host": "huggingface.co",
+          "status": 200,
+          "type": "fetch",
+          "bodyBytes": 935,
+          "headerBytes": 0
+        },
+        {
+          "url": "https://huggingface.co/Xenova/modnet/resolve/fa2fa546052fba4c08921230a26cc69a333fca12/onnx/model_fp16.onnx",
+          "host": "huggingface.co",
+          "status": 302,
+          "type": "fetch",
+          "bodyBytes": 1032,
+          "headerBytes": 0
+        },
+        {
+          "url": "https://us.aws.cdn.hf.co/xet-bridge-us/65c0e0a24913fc50b7ba14d2/0a03607c1de5bf7e1f02f4a5d39431994595acfac902225573c3f76bd29d0c50?X-Xet-Cas-Uid=public&user_id=public&xip=dklKdbsEtfY&response-content-disposition=inline%3B+filename*%3DUTF-8%27%27model_fp16.onnx%3B+filename%3D%22model_fp16.onnx%22%3B&Expires=1795993749&Policy=eyJTdGF0ZW1lbnQiOlt7IlJlc291cmNlIjoiaHR0cHM6Ly91cy5hd3MuY2RuLmhmLmNvL3hldC1icmlkZ2UtdXMvNjVjMGUwYTI0OTEzZmM1MGI3YmExNGQyLzBhMDM2MDdjMWRlNWJmN2UxZjAyZjRhNWQzOTQzMTk5NDU5NWFjZmFjOTAyMjI1NTczYzNmNzZiZDI5ZDBjNTBcXD9YLVhldC1DYXMtVWlkPXB1YmxpYyZ1c2VyX2lkPXB1YmxpYyZ4aXA9ZGtsS2Ric0V0ZlkmcmVzcG9uc2UtY29udGVudC1kaXNwb3NpdGlvbj1pbmxpbmUlM0IrZmlsZW5hbWUlMkElM0RVVEYtOCUyNyUyN21vZGVsX2ZwMTYub25ueCUzQitmaWxlbmFtZSUzRCUyMm1vZGVsX2ZwMTYub25ueCUyMiUzQiIsIkNvbmRpdGlvbiI6eyJEYXRlTGVzc1RoYW4iOnsiRXBvY2hUaW1lIjoxNzk1OTkzNzQ5fX19XX0_&Signature=MEUCIQDQjoUmzFpaLhvfam62v9uK3JLK5IsUpBCLfSap3ydlyQIgMJTrtelolGhJ5XQNtQrGnh1SW%7EVwqR0cB1GrSC5OoNM_&Key-Pair-Id=01KXEF4KZ1B6FV465MAWR4M21F&Hash-Algorithm=SHA256",
+          "host": "us.aws.cdn.hf.co",
+          "status": 206,
+          "type": "fetch",
+          "bodyBytes": 597,
+          "headerBytes": 0
+        },
+        {
+          "url": "https://huggingface.co/Xenova/modnet/resolve/fa2fa546052fba4c08921230a26cc69a333fca12/onnx/model_fp16.onnx",
+          "host": "huggingface.co",
+          "status": 302,
+          "type": "fetch",
+          "bodyBytes": 1036,
+          "headerBytes": 0
+        },
+        {
+          "url": "https://us.aws.cdn.hf.co/xet-bridge-us/65c0e0a24913fc50b7ba14d2/0a03607c1de5bf7e1f02f4a5d39431994595acfac902225573c3f76bd29d0c50?user_id=public&xip=dklKdbsEtfY&X-Xet-Cas-Uid=public&response-content-disposition=inline%3B+filename*%3DUTF-8%27%27model_fp16.onnx%3B+filename%3D%22model_fp16.onnx%22%3B&Expires=1795993749&Policy=eyJTdGF0ZW1lbnQiOlt7IlJlc291cmNlIjoiaHR0cHM6Ly91cy5hd3MuY2RuLmhmLmNvL3hldC1icmlkZ2UtdXMvNjVjMGUwYTI0OTEzZmM1MGI3YmExNGQyLzBhMDM2MDdjMWRlNWJmN2UxZjAyZjRhNWQzOTQzMTk5NDU5NWFjZmFjOTAyMjI1NTczYzNmNzZiZDI5ZDBjNTBcXD91c2VyX2lkPXB1YmxpYyZ4aXA9ZGtsS2Ric0V0ZlkmWC1YZXQtQ2FzLVVpZD1wdWJsaWMmcmVzcG9uc2UtY29udGVudC1kaXNwb3NpdGlvbj1pbmxpbmUlM0IrZmlsZW5hbWUlMkElM0RVVEYtOCUyNyUyN21vZGVsX2ZwMTYub25ueCUzQitmaWxlbmFtZSUzRCUyMm1vZGVsX2ZwMTYub25ueCUyMiUzQiIsIkNvbmRpdGlvbiI6eyJEYXRlTGVzc1RoYW4iOnsiRXBvY2hUaW1lIjoxNzk1OTkzNzQ5fX19XX0_&Signature=MEQCIGeYT-8rae2YX%7EEZFywu8CqE5746IaMM0uXTuTVoKRMEAiBg1f%7EyyGStN6lPOft0%7EVyGGiQWCbRSMEckcq4MR-LwrA__&Key-Pair-Id=01KXEF4KZ1B6FV465MAWR4M21F&Hash-Algorithm=SHA256",
+          "host": "us.aws.cdn.hf.co",
+          "status": 200,
+          "type": "fetch",
+          "bodyBytes": 12992518,
+          "headerBytes": 0
+        },
+        {
+          "url": "http://localhost:5198/ort/ort-wasm-simd-threaded.asyncify.mjs",
+          "host": "localhost:5198",
+          "status": 200,
+          "type": "fetch",
+          "bodyBytes": 19347,
+          "headerBytes": 302
+        },
+        {
+          "url": "http://localhost:5198/ort/ort-wasm-simd-threaded.asyncify.wasm",
+          "host": "localhost:5198",
+          "status": 200,
+          "type": "fetch",
+          "bodyBytes": 6681375,
+          "headerBytes": 306
+        },
+        {
+          "url": "blob:http://localhost:5198/0595304e-1517-4e6f-9ed4-585e77729b51",
+          "host": "",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": -73,
+          "headerBytes": 73
+        },
+        {
+          "url": "http://localhost:5198/portraits/plain-lindgren.jpg",
+          "host": "localhost:5198",
+          "status": 200,
+          "type": "fetch",
+          "bodyBytes": 1877530,
+          "headerBytes": 171
+        },
+        {
+          "url": "http://localhost:5198/",
+          "host": "localhost:5198",
+          "status": 200,
+          "type": "document",
+          "bodyBytes": 0,
+          "headerBytes": 127
+        },
+        {
+          "url": "http://localhost:5198/assets/index-DGAehQP5.js",
+          "host": "localhost:5198",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": 0,
+          "headerBytes": 179
+        },
+        {
+          "url": "http://localhost:5198/assets/transformers.web-B5mrsG4Q.js",
+          "host": "localhost:5198",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": 0,
+          "headerBytes": 179
+        },
+        {
+          "url": "blob:http://localhost:5198/dfb665c0-8aa9-44dd-8402-ffdd7e9e1660",
+          "host": "",
+          "status": 200,
+          "type": "script",
+          "bodyBytes": -73,
+          "headerBytes": 73
+        },
+        {
+          "url": "http://localhost:5198/portraits/plain-lindgren.jpg",
+          "host": "localhost:5198",
+          "status": 200,
+          "type": "fetch",
+          "bodyBytes": 1877530,
+          "headerBytes": 171
+        }
+      ],
+      "consoleErrors": []
+    }
+  ]
+}

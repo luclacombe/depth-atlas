@@ -1,0 +1,65 @@
+// Composition root (docs/spec/README.md §3): the only place that wires the concrete signals, renderer and effects
+// into the UI. Routes (query parameters, chosen once per page load):
+//   (none)          the app
+//   ?fixture=<name> dev/test only: skip upload, crop and compute, load app/fixtures/<name>
+//   ?parity=1       dev/test only: the page Playwright drives for the parity tests
+//   ?dev=signals    depth + mask viewer with timings (also in production: it is the on-device check)
+//                   &fixture=a|b (dev only) &backend=webgpu|wasm &fail=load|infer
+import { StrictMode, Suspense, lazy } from 'react';
+import { createRoot } from 'react-dom/client';
+import { loadFixture } from '@/core/fixtures';
+import { EFFECTS } from '@/effects/meta';
+import { createRenderer } from '@/render/renderer';
+import { createSignalsApi, type Backend, type FailMode } from '@/signals';
+import { PortraitApp } from '@/ui/PortraitApp';
+import type { AppDeps } from '@/ui/types';
+import './index.css';
+
+// DEV-only route: the conditional lets the production build drop the chunk entirely.
+const Parity = import.meta.env.DEV ? lazy(() => import('@/dev/Parity')) : () => null;
+const SignalsDev = lazy(() => import('@/dev/SignalsDev'));
+
+const DEV = import.meta.env.DEV;
+const FIXTURES = ['a', 'b'];
+const pick = <T extends string>(v: string | null, ok: readonly T[]): T | undefined =>
+  ok.includes(v as T) ? (v as T) : undefined;
+
+const examples = [
+  { file: 'b__moire-sunset.webp', alt: 'Example: a portrait as a sunset moiré' },
+  { file: 'b__bands-muted.webp', alt: 'Example: the same portrait as muted depth bands' },
+  { file: 'b__topo-mono.webp', alt: 'Example: the same portrait as topographic lines' },
+].map((e) => ({ src: `${import.meta.env.BASE_URL}examples/${e.file}`, alt: e.alt }));
+
+function route(q: URLSearchParams) {
+  if (DEV && q.get('parity') === '1') return <Parity createRenderer={createRenderer} effects={EFFECTS} />;
+  if (q.get('dev') === 'signals') {
+    const signals = createSignalsApi({
+      backend: pick<Backend>(q.get('backend'), ['webgpu', 'wasm']),
+      failWebGPU: pick<FailMode>(q.get('fail'), ['load', 'infer']),
+    });
+    return (
+      <SignalsDev
+        signals={signals}
+        createRenderer={createRenderer}
+        effects={EFFECTS}
+        fixtures={DEV ? FIXTURES : []}
+        autoFixture={DEV ? (pick(q.get('fixture'), FIXTURES) ?? null) : null}
+      />
+    );
+  }
+  const fixture = DEV ? pick(q.get('fixture'), FIXTURES) : undefined;
+  const deps: AppDeps = {
+    signals: createSignalsApi(),
+    createRenderer,
+    effects: EFFECTS,
+    examples,
+    fixture: fixture ? { name: fixture, load: loadFixture } : undefined,
+  };
+  return <PortraitApp deps={deps} />;
+}
+
+createRoot(document.getElementById('root')!).render(
+  <StrictMode>
+    <Suspense fallback={null}>{route(new URLSearchParams(location.search))}</Suspense>
+  </StrictMode>,
+);

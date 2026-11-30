@@ -1,0 +1,870 @@
+{
+ "onnxruntime": "1.32.0",
+ "preprocessing": [
+  {
+   "image": "glasses-hammock",
+   "kind": "depth",
+   "size": 518,
+   "max_abs_diff": 0.017507106065750122,
+   "frac_diff_gt_1e-4": 6.45985201969758e-05
+  },
+  {
+   "image": "glasses-hammock",
+   "kind": "depth",
+   "size": 1036,
+   "max_abs_diff": 0.01750713586807251,
+   "frac_diff_gt_1e-4": 5.590256555507521e-06
+  },
+  {
+   "image": "glasses-hammock",
+   "kind": "mask",
+   "size": 512,
+   "max_abs_diff": 5.9138983488082886e-08,
+   "frac_diff_gt_1e-4": 0.0
+  },
+  {
+   "image": "outdoor-fishmonger",
+   "kind": "depth",
+   "size": 518,
+   "max_abs_diff": 0.017507120966911316,
+   "frac_diff_gt_1e-4": 7.702131254254807e-05
+  },
+  {
+   "image": "outdoor-fishmonger",
+   "kind": "depth",
+   "size": 1036,
+   "max_abs_diff": 0.017507076263427734,
+   "frac_diff_gt_1e-4": 2.3292735647948004e-05
+  },
+  {
+   "image": "outdoor-fishmonger",
+   "kind": "mask",
+   "size": 512,
+   "max_abs_diff": 5.9138983488082886e-08,
+   "frac_diff_gt_1e-4": 0.0
+  },
+  {
+   "image": "plain-lindgren",
+   "kind": "depth",
+   "size": 518,
+   "max_abs_diff": 0.017507076263427734,
+   "frac_diff_gt_1e-4": 9.938233876457814e-06
+  },
+  {
+   "image": "plain-lindgren",
+   "kind": "depth",
+   "size": 1036,
+   "max_abs_diff": 0.01750713586807251,
+   "frac_diff_gt_1e-4": 4.969116938228907e-06
+  },
+  {
+   "image": "plain-lindgren",
+   "kind": "mask",
+   "size": 512,
+   "max_abs_diff": 5.9138983488082886e-08,
+   "frac_diff_gt_1e-4": 0.0
+  }
+ ],
+ "compare": [
+  {
+   "image": "glasses-hammock",
+   "kind": "depth",
+   "size": 518,
+   "src": "python-cpu fp16",
+   "r": 0.9999998492359368,
+   "r_fg": 0.9999996589272104
+  },
+  {
+   "image": "glasses-hammock",
+   "kind": "depth",
+   "size": 518,
+   "src": "python-cpu q8",
+   "r": 0.9995257598551638,
+   "r_fg": 0.9986883488554583
+  },
+  {
+   "image": "glasses-hammock",
+   "kind": "depth",
+   "size": 1036,
+   "src": "python-cpu fp16",
+   "r": 0.9999998667934278,
+   "r_fg": 0.9999996172333886
+  },
+  {
+   "image": "glasses-hammock",
+   "kind": "depth",
+   "size": 1036,
+   "src": "python-cpu q8",
+   "r": 0.9996783366061655,
+   "r_fg": 0.999148914515027
+  },
+  {
+   "image": "glasses-hammock",
+   "kind": "mask",
+   "size": 512,
+   "src": "python-cpu fp16",
+   "iou": 0.9999743589305281
+  },
+  {
+   "image": "glasses-hammock",
+   "kind": "mask",
+   "size": 512,
+   "src": "python-cpu q8",
+   "iou": 0.9916410976239978
+  },
+  {
+   "image": "glasses-hammock",
+   "kind": "depth",
+   "size": 518,
+   "src": "browser wasm fp16",
+   "raw_r": 0.9999984606412267,
+   "raw_max_rel": 0.0259990356862545,
+   "r": 0.9999986447723079,
+   "r_fg": 0.9999959657924252,
+   "max_abs": 0.02856848907149509
+  },
+  {
+   "image": "glasses-hammock",
+   "kind": "depth",
+   "size": 1036,
+   "src": "browser wasm fp32",
+   "raw_r": 0.9999999999861139,
+   "raw_max_rel": 0.00047351091052405536,
+   "r": 0.9999999998444333,
+   "r_fg": 0.9999999996002834,
+   "max_abs": 0.0003984863564426011
+  },
+  {
+   "image": "glasses-hammock",
+   "kind": "depth",
+   "size": 518,
+   "src": "browser wasm fp32",
+   "raw_r": 0.9999999949751519,
+   "raw_max_rel": 0.0005535123636946082,
+   "r": 0.9999999948670705,
+   "r_fg": 0.9999999959038266,
+   "max_abs": 0.0005572096849348895
+  },
+  {
+   "image": "glasses-hammock",
+   "kind": "depth",
+   "size": 1036,
+   "src": "browser wasm q8",
+   "raw_r": 0.9995892626547617,
+   "raw_max_rel": 0.1267222762107849,
+   "r": 0.9996127715850613,
+   "r_fg": 0.9991320100836203,
+   "max_abs": 0.12279586095765081
+  },
+  {
+   "image": "glasses-hammock",
+   "kind": "depth",
+   "size": 518,
+   "src": "browser wasm q8",
+   "raw_r": 0.9995172863880917,
+   "raw_max_rel": 0.23680196702480316,
+   "r": 0.9996084640747948,
+   "r_fg": 0.9989009004987836,
+   "max_abs": 0.2410225692474312
+  },
+  {
+   "image": "glasses-hammock",
+   "kind": "depth",
+   "size": 1036,
+   "src": "browser webgpu fp16",
+   "raw_r": 0.9993590207050078,
+   "raw_max_rel": 0.0676567330956459,
+   "r": 0.9993680508393259,
+   "r_fg": 0.9993803799317028,
+   "max_abs": 0.06798845354321784
+  },
+  {
+   "image": "glasses-hammock",
+   "kind": "depth",
+   "size": 518,
+   "src": "browser webgpu fp16",
+   "raw_r": 0.9999725405942615,
+   "raw_max_rel": 0.03195668011903763,
+   "r": 0.9999767308497376,
+   "r_fg": 0.9999256256509144,
+   "max_abs": 0.03428347402330478
+  },
+  {
+   "image": "glasses-hammock",
+   "kind": "depth",
+   "size": 1036,
+   "src": "browser webgpu fp32",
+   "raw_r": 0.9999999999846098,
+   "raw_max_rel": 0.00047356210416182876,
+   "r": 0.9999999998429011,
+   "r_fg": 0.9999999995980644,
+   "max_abs": 0.0003984863564426011
+  },
+  {
+   "image": "glasses-hammock",
+   "kind": "depth",
+   "size": 518,
+   "src": "browser webgpu fp32",
+   "raw_r": 0.9999999949843662,
+   "raw_max_rel": 0.0005539433914236724,
+   "r": 0.9999999948792876,
+   "r_fg": 0.9999999959126067,
+   "max_abs": 0.0005572096849348895
+  },
+  {
+   "image": "glasses-hammock",
+   "kind": "depth",
+   "size": 1036,
+   "src": "browser webgpunchw fp16",
+   "raw_r": 0.9993675080018788,
+   "raw_max_rel": 0.07208441197872162,
+   "r": 0.9993768727997308,
+   "r_fg": 0.999352139751437,
+   "max_abs": 0.06930072942633372
+  },
+  {
+   "image": "glasses-hammock",
+   "kind": "depth",
+   "size": 518,
+   "src": "browser webgpunchw fp16",
+   "raw_r": 0.9999739708240856,
+   "raw_max_rel": 0.04650683328509331,
+   "r": 0.9999781623042051,
+   "r_fg": 0.9999305174481334,
+   "max_abs": 0.049044199436790975
+  },
+  {
+   "image": "glasses-hammock",
+   "kind": "depth",
+   "size": 518,
+   "src": "browser webgpunchw fp32",
+   "raw_r": 0.9999999950002013,
+   "raw_max_rel": 0.0005536299431696534,
+   "r": 0.999999994894646,
+   "r_fg": 0.9999999959093113,
+   "max_abs": 0.0005572096849348895
+  },
+  {
+   "image": "glasses-hammock",
+   "kind": "mask",
+   "size": 512,
+   "src": "browser wasm fp16",
+   "raw_r": 0.9999999597053253,
+   "raw_max_rel": 0.0031903982162475586,
+   "iou": 0.9999760682942506,
+   "max_abs": 0.0046692721983965235
+  },
+  {
+   "image": "glasses-hammock",
+   "kind": "mask",
+   "size": 512,
+   "src": "browser wasm fp32",
+   "raw_r": 0.9999999999977583,
+   "raw_max_rel": 1.4603137969970703e-05,
+   "iou": 0.9999982905573809,
+   "max_abs": 0.0019707967253291825
+  },
+  {
+   "image": "glasses-hammock",
+   "kind": "mask",
+   "size": 512,
+   "src": "browser wasm q8",
+   "raw_r": 0.9978693221814567,
+   "raw_max_rel": 0.7191646695137024,
+   "iou": 0.9916086062952508,
+   "max_abs": 0.7187549901943581
+  },
+  {
+   "image": "glasses-hammock",
+   "kind": "mask",
+   "size": 512,
+   "src": "browser webgpu fp16",
+   "raw_r": 0.8074616650273305,
+   "raw_max_rel": 0.9999970197677612,
+   "iou": 0.7966755613783271,
+   "max_abs": 1.0
+  },
+  {
+   "image": "glasses-hammock",
+   "kind": "mask",
+   "size": 512,
+   "src": "browser webgpu fp32",
+   "raw_r": 0.8088104126276368,
+   "raw_max_rel": 0.9999452233314514,
+   "iou": 0.7981689367698941,
+   "max_abs": 1.0
+  },
+  {
+   "image": "glasses-hammock",
+   "kind": "mask",
+   "size": 512,
+   "src": "browser webgpunchw fp16",
+   "raw_r": 0.99999921748151,
+   "raw_max_rel": 0.014091730117797852,
+   "iou": 0.9998786372501594,
+   "max_abs": 0.014782465439216796
+  },
+  {
+   "image": "glasses-hammock",
+   "kind": "mask",
+   "size": 512,
+   "src": "browser webgpunchw fp32",
+   "raw_r": 0.9999999999999847,
+   "raw_max_rel": 2.0265579223632812e-06,
+   "iou": 1.0,
+   "max_abs": 0.0019611961701336833
+  },
+  {
+   "image": "outdoor-fishmonger",
+   "kind": "depth",
+   "size": 518,
+   "src": "python-cpu fp16",
+   "r": 0.9999998562951071,
+   "r_fg": 0.9999987577248638
+  },
+  {
+   "image": "outdoor-fishmonger",
+   "kind": "depth",
+   "size": 518,
+   "src": "python-cpu q8",
+   "r": 0.9994836920082522,
+   "r_fg": 0.9963528738011754
+  },
+  {
+   "image": "outdoor-fishmonger",
+   "kind": "depth",
+   "size": 1036,
+   "src": "python-cpu fp16",
+   "r": 0.9999998780434959,
+   "r_fg": 0.9999991417162052
+  },
+  {
+   "image": "outdoor-fishmonger",
+   "kind": "depth",
+   "size": 1036,
+   "src": "python-cpu q8",
+   "r": 0.999620571301795,
+   "r_fg": 0.9982678236822851
+  },
+  {
+   "image": "outdoor-fishmonger",
+   "kind": "mask",
+   "size": 512,
+   "src": "python-cpu fp16",
+   "iou": 1.0
+  },
+  {
+   "image": "outdoor-fishmonger",
+   "kind": "mask",
+   "size": 512,
+   "src": "python-cpu q8",
+   "iou": 0.9977511258449704
+  },
+  {
+   "image": "outdoor-fishmonger",
+   "kind": "depth",
+   "size": 518,
+   "src": "browser wasm fp16",
+   "raw_r": 0.999998667320556,
+   "raw_max_rel": 0.02308918721973896,
+   "r": 0.9999988674849075,
+   "r_fg": 0.9999942624703433,
+   "max_abs": 0.021479593100137306
+  },
+  {
+   "image": "outdoor-fishmonger",
+   "kind": "depth",
+   "size": 1036,
+   "src": "browser wasm fp32",
+   "raw_r": 0.9999999998962363,
+   "raw_max_rel": 0.0006210952997207642,
+   "r": 0.9999999998072335,
+   "r_fg": 0.9999999989387656,
+   "max_abs": 0.0005097762587397137
+  },
+  {
+   "image": "outdoor-fishmonger",
+   "kind": "depth",
+   "size": 518,
+   "src": "browser wasm fp32",
+   "raw_r": 0.9999999937685549,
+   "raw_max_rel": 0.0009035112452693284,
+   "r": 0.9999999939877032,
+   "r_fg": 0.9999999934006255,
+   "max_abs": 0.0008999526485605203
+  },
+  {
+   "image": "outdoor-fishmonger",
+   "kind": "depth",
+   "size": 1036,
+   "src": "browser wasm q8",
+   "raw_r": 0.9996425820275409,
+   "raw_max_rel": 0.3336004316806793,
+   "r": 0.9996922656627086,
+   "r_fg": 0.998438659592041,
+   "max_abs": 0.289387953443808
+  },
+  {
+   "image": "outdoor-fishmonger",
+   "kind": "depth",
+   "size": 518,
+   "src": "browser wasm q8",
+   "raw_r": 0.9994140680380341,
+   "raw_max_rel": 0.5269611477851868,
+   "r": 0.9995321391295229,
+   "r_fg": 0.9968861404246252,
+   "max_abs": 0.49851779661185286
+  },
+  {
+   "image": "outdoor-fishmonger",
+   "kind": "depth",
+   "size": 1036,
+   "src": "browser webgpu fp16",
+   "raw_r": 0.99955771504406,
+   "raw_max_rel": 0.1568722128868103,
+   "r": 0.9995657135770987,
+   "r_fg": 0.9984115500014032,
+   "max_abs": 0.15872068041721715
+  },
+  {
+   "image": "outdoor-fishmonger",
+   "kind": "depth",
+   "size": 518,
+   "src": "browser webgpu fp16",
+   "raw_r": 0.9999387004349574,
+   "raw_max_rel": 0.03822899982333183,
+   "r": 0.9999431835406084,
+   "r_fg": 0.9997055231161278,
+   "max_abs": 0.03228378304329288
+  },
+  {
+   "image": "outdoor-fishmonger",
+   "kind": "depth",
+   "size": 1036,
+   "src": "browser webgpu fp32",
+   "raw_r": 0.999999999883552,
+   "raw_max_rel": 0.0006190645508468151,
+   "r": 0.9999999997942732,
+   "r_fg": 0.9999999989519459,
+   "max_abs": 0.0005097762587397137
+  },
+  {
+   "image": "outdoor-fishmonger",
+   "kind": "depth",
+   "size": 518,
+   "src": "browser webgpu fp32",
+   "raw_r": 0.9999999938057949,
+   "raw_max_rel": 0.0009087200160138309,
+   "r": 0.9999999940269009,
+   "r_fg": 0.9999999933698507,
+   "max_abs": 0.0008999526485605203
+  },
+  {
+   "image": "outdoor-fishmonger",
+   "kind": "depth",
+   "size": 1036,
+   "src": "browser webgpunchw fp16",
+   "raw_r": 0.9995876635454181,
+   "raw_max_rel": 0.15263167023658752,
+   "r": 0.999595542065725,
+   "r_fg": 0.9984535232419243,
+   "max_abs": 0.15360890808182387
+  },
+  {
+   "image": "outdoor-fishmonger",
+   "kind": "depth",
+   "size": 518,
+   "src": "browser webgpunchw fp16",
+   "raw_r": 0.9999431109654418,
+   "raw_max_rel": 0.03769373148679733,
+   "r": 0.9999473800112151,
+   "r_fg": 0.9997518923213308,
+   "max_abs": 0.03209322018224553
+  },
+  {
+   "image": "outdoor-fishmonger",
+   "kind": "depth",
+   "size": 518,
+   "src": "browser webgpunchw fp32",
+   "raw_r": 0.9999999938027643,
+   "raw_max_rel": 0.0009064563200809062,
+   "r": 0.9999999940230898,
+   "r_fg": 0.9999999933638412,
+   "max_abs": 0.0008999526485605203
+  },
+  {
+   "image": "outdoor-fishmonger",
+   "kind": "mask",
+   "size": 512,
+   "src": "browser wasm fp16",
+   "raw_r": 0.9999999909494961,
+   "raw_max_rel": 0.003196537494659424,
+   "iou": 1.0,
+   "max_abs": 0.004801118841358254
+  },
+  {
+   "image": "outdoor-fishmonger",
+   "kind": "mask",
+   "size": 512,
+   "src": "browser wasm fp32",
+   "raw_r": 0.9999999999995851,
+   "raw_max_rel": 1.800060272216797e-05,
+   "iou": 1.0,
+   "max_abs": 0.00196523169676463
+  },
+  {
+   "image": "outdoor-fishmonger",
+   "kind": "mask",
+   "size": 512,
+   "src": "browser wasm q8",
+   "raw_r": 0.9991017946895094,
+   "raw_max_rel": 0.96173095703125,
+   "iou": 0.997743591668935,
+   "max_abs": 0.959735163250098
+  },
+  {
+   "image": "outdoor-fishmonger",
+   "kind": "mask",
+   "size": 512,
+   "src": "browser webgpu fp16",
+   "raw_r": 0.6772303988014955,
+   "raw_max_rel": 0.9999976754188538,
+   "iou": 0.6837965024692753,
+   "max_abs": 0.9999994672834873
+  },
+  {
+   "image": "outdoor-fishmonger",
+   "kind": "mask",
+   "size": 512,
+   "src": "browser webgpu fp32",
+   "raw_r": 0.6778956314492396,
+   "raw_max_rel": 0.9999849796295166,
+   "iou": 0.6846700659369862,
+   "max_abs": 0.9999995604157448
+  },
+  {
+   "image": "outdoor-fishmonger",
+   "kind": "mask",
+   "size": 512,
+   "src": "browser webgpunchw fp16",
+   "raw_r": 0.999999236405342,
+   "raw_max_rel": 0.028561830520629883,
+   "iou": 0.9999605116932397,
+   "max_abs": 0.028139074175965506
+  },
+  {
+   "image": "outdoor-fishmonger",
+   "kind": "mask",
+   "size": 512,
+   "src": "browser webgpunchw fp32",
+   "raw_r": 0.9999999999999801,
+   "raw_max_rel": 3.874301910400391e-06,
+   "iou": 1.0,
+   "max_abs": 0.0019609984229592703
+  },
+  {
+   "image": "plain-lindgren",
+   "kind": "depth",
+   "size": 518,
+   "src": "python-cpu fp16",
+   "r": 0.9999998924712722,
+   "r_fg": 0.9999998508792376
+  },
+  {
+   "image": "plain-lindgren",
+   "kind": "depth",
+   "size": 518,
+   "src": "python-cpu q8",
+   "r": 0.9996484551279043,
+   "r_fg": 0.999454702415217
+  },
+  {
+   "image": "plain-lindgren",
+   "kind": "depth",
+   "size": 1036,
+   "src": "python-cpu fp16",
+   "r": 0.9999999196005978,
+   "r_fg": 0.9999998618158821
+  },
+  {
+   "image": "plain-lindgren",
+   "kind": "depth",
+   "size": 1036,
+   "src": "python-cpu q8",
+   "r": 0.99904850191815,
+   "r_fg": 0.9994472365113103
+  },
+  {
+   "image": "plain-lindgren",
+   "kind": "mask",
+   "size": 512,
+   "src": "python-cpu fp16",
+   "iou": 0.9999583959993593
+  },
+  {
+   "image": "plain-lindgren",
+   "kind": "mask",
+   "size": 512,
+   "src": "python-cpu q8",
+   "iou": 0.8069126020902411
+  },
+  {
+   "image": "plain-lindgren",
+   "kind": "depth",
+   "size": 518,
+   "src": "browser wasm fp16",
+   "raw_r": 0.9999988841371369,
+   "raw_max_rel": 0.011999093927443027,
+   "r": 0.9999990194748273,
+   "r_fg": 0.9999993060488487,
+   "max_abs": 0.009815167673504668
+  },
+  {
+   "image": "plain-lindgren",
+   "kind": "depth",
+   "size": 1036,
+   "src": "browser wasm fp32",
+   "raw_r": 0.9999999999928854,
+   "raw_max_rel": 0.00010019322508014739,
+   "r": 0.9999999998576239,
+   "r_fg": 0.9999999997410728,
+   "max_abs": 8.644100632374668e-05
+  },
+  {
+   "image": "plain-lindgren",
+   "kind": "depth",
+   "size": 518,
+   "src": "browser wasm fp32",
+   "raw_r": 0.9999999999449634,
+   "raw_max_rel": 0.00020182756998110563,
+   "r": 0.9999999998239673,
+   "r_fg": 0.999999999665491,
+   "max_abs": 0.00017004399580899943
+  },
+  {
+   "image": "plain-lindgren",
+   "kind": "depth",
+   "size": 1036,
+   "src": "browser wasm q8",
+   "raw_r": 0.9989017118084803,
+   "raw_max_rel": 0.33541250228881836,
+   "r": 0.9989508799613318,
+   "r_fg": 0.9994314376715376,
+   "max_abs": 0.24577283560076602
+  },
+  {
+   "image": "plain-lindgren",
+   "kind": "depth",
+   "size": 518,
+   "src": "browser wasm q8",
+   "raw_r": 0.9995504217161761,
+   "raw_max_rel": 0.32924118638038635,
+   "r": 0.9996525024816242,
+   "r_fg": 0.9993543693129915,
+   "max_abs": 0.2724493552858323
+  },
+  {
+   "image": "plain-lindgren",
+   "kind": "depth",
+   "size": 1036,
+   "src": "browser webgpu fp16",
+   "raw_r": 0.9984251997890767,
+   "raw_max_rel": 0.2103198915719986,
+   "r": 0.9984347409419024,
+   "r_fg": 0.999739830119711,
+   "max_abs": 0.15365207807850517
+  },
+  {
+   "image": "plain-lindgren",
+   "kind": "depth",
+   "size": 518,
+   "src": "browser webgpu fp16",
+   "raw_r": 0.9999277472540038,
+   "raw_max_rel": 0.09287429600954056,
+   "r": 0.9999354733931654,
+   "r_fg": 0.999954295558279,
+   "max_abs": 0.07565374988413853
+  },
+  {
+   "image": "plain-lindgren",
+   "kind": "depth",
+   "size": 1036,
+   "src": "browser webgpu fp32",
+   "raw_r": 0.9999999999902998,
+   "raw_max_rel": 9.819683327805251e-05,
+   "r": 0.9999999998550763,
+   "r_fg": 0.999999999736548,
+   "max_abs": 8.644100632374668e-05
+  },
+  {
+   "image": "plain-lindgren",
+   "kind": "depth",
+   "size": 518,
+   "src": "browser webgpu fp32",
+   "raw_r": 0.9999999999473457,
+   "raw_max_rel": 0.00020113906066399068,
+   "r": 0.9999999998266095,
+   "r_fg": 0.9999999996665329,
+   "max_abs": 0.00017004399580899943
+  },
+  {
+   "image": "plain-lindgren",
+   "kind": "depth",
+   "size": 1036,
+   "src": "browser webgpunchw fp16",
+   "raw_r": 0.9984374064404264,
+   "raw_max_rel": 0.20090724527835846,
+   "r": 0.9984467560427489,
+   "r_fg": 0.9997367027424527,
+   "max_abs": 0.14699914453154556
+  },
+  {
+   "image": "plain-lindgren",
+   "kind": "depth",
+   "size": 518,
+   "src": "browser webgpunchw fp16",
+   "raw_r": 0.9999361985223139,
+   "raw_max_rel": 0.08501294255256653,
+   "r": 0.9999426588666412,
+   "r_fg": 0.9999562928213839,
+   "max_abs": 0.07441458608005641
+  },
+  {
+   "image": "plain-lindgren",
+   "kind": "depth",
+   "size": 518,
+   "src": "browser webgpunchw fp32",
+   "raw_r": 0.9999999999474634,
+   "raw_max_rel": 0.00020023147226311266,
+   "r": 0.9999999998264641,
+   "r_fg": 0.9999999996674755,
+   "max_abs": 0.00017004399580899943
+  },
+  {
+   "image": "plain-lindgren",
+   "kind": "mask",
+   "size": 512,
+   "src": "browser wasm fp16",
+   "raw_r": 0.9999992473441462,
+   "raw_max_rel": 0.038143545389175415,
+   "iou": 0.9999604761171738,
+   "max_abs": 0.03538456757863362
+  },
+  {
+   "image": "plain-lindgren",
+   "kind": "mask",
+   "size": 512,
+   "src": "browser wasm fp32",
+   "raw_r": 0.9999999995174033,
+   "raw_max_rel": 0.0009966492652893066,
+   "iou": 1.0,
+   "max_abs": 0.0028067471934299926
+  },
+  {
+   "image": "plain-lindgren",
+   "kind": "mask",
+   "size": 512,
+   "src": "browser wasm q8",
+   "raw_r": 0.833898867283841,
+   "raw_max_rel": 0.9996877312660217,
+   "iou": 0.8066731587309722,
+   "max_abs": 0.9999999273568392
+  },
+  {
+   "image": "plain-lindgren",
+   "kind": "mask",
+   "size": 512,
+   "src": "browser webgpu fp16",
+   "raw_r": 0.6970516081234897,
+   "raw_max_rel": 1.0,
+   "iou": 0.6385220134922341,
+   "max_abs": 1.0
+  },
+  {
+   "image": "plain-lindgren",
+   "kind": "mask",
+   "size": 512,
+   "src": "browser webgpu fp32",
+   "raw_r": 0.7160080652860983,
+   "raw_max_rel": 0.9999995827674866,
+   "iou": 0.6566819689604433,
+   "max_abs": 1.0
+  },
+  {
+   "image": "plain-lindgren",
+   "kind": "mask",
+   "size": 512,
+   "src": "browser webgpunchw fp16",
+   "raw_r": 0.9999722885766527,
+   "raw_max_rel": 0.233367919921875,
+   "iou": 0.9997462620447536,
+   "max_abs": 0.22437248183231728
+  },
+  {
+   "image": "plain-lindgren",
+   "kind": "mask",
+   "size": 512,
+   "src": "browser webgpunchw fp32",
+   "raw_r": 0.9999999999949963,
+   "raw_max_rel": 8.100271224975586e-05,
+   "iou": 1.0,
+   "max_abs": 0.0020070802931692056
+  }
+ ],
+ "python_cpu_timing": [
+  {
+   "kind": "depth",
+   "size": 518,
+   "dtype": "fp32",
+   "cpu_ms": 357
+  },
+  {
+   "kind": "depth",
+   "size": 518,
+   "dtype": "fp16",
+   "cpu_ms": 425
+  },
+  {
+   "kind": "depth",
+   "size": 518,
+   "dtype": "q8",
+   "cpu_ms": 260
+  },
+  {
+   "kind": "depth",
+   "size": 1036,
+   "dtype": "fp32",
+   "cpu_ms": 3144
+  },
+  {
+   "kind": "depth",
+   "size": 1036,
+   "dtype": "fp16",
+   "cpu_ms": 3943
+  },
+  {
+   "kind": "depth",
+   "size": 1036,
+   "dtype": "q8",
+   "cpu_ms": 2761
+  },
+  {
+   "kind": "mask",
+   "size": 512,
+   "dtype": "fp32",
+   "cpu_ms": 145
+  },
+  {
+   "kind": "mask",
+   "size": 512,
+   "dtype": "fp16",
+   "cpu_ms": 132
+  },
+  {
+   "kind": "mask",
+   "size": 512,
+   "dtype": "q8",
+   "cpu_ms": 169
+  }
+ ]
+}

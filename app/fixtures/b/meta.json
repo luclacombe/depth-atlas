@@ -1,0 +1,29 @@
+{
+  "name": "b",
+  "source_file": "tools/portraits/outdoor-fishmonger.jpg",
+  "source_sha1": "02e240e820b82b42a8105d32489180ceaeafce10",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Fishmonger_smiling.jpg",
+  "author": "Wilfredor (Commons user \"The Photographer\"), own work, 2013-03-16",
+  "licence": "CC0 1.0 (self|cc-zero; page also carries consent|full)",
+  "crop": {
+    "x": 533,
+    "y": 134,
+    "size": 2333,
+    "source_size": [
+      3765,
+      2581
+    ],
+    "work_size": [
+      2048,
+      1404
+    ],
+    "work_box": [
+      290,
+      73,
+      1269
+    ],
+    "max_side": 2048
+  },
+  "depthModel": "onnx-community/depth-anything-v2-small@4472b7362082ad9968fee890ca0f1e5aca36b93d:fp32 (onnxruntime CPU, 518, bicubic)",
+  "maskModel": "Xenova/modnet@fa2fa546052fba4c08921230a26cc69a333fca12:fp32 (onnxruntime CPU, 512, bilinear)"
+}

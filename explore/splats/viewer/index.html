@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>splat viewer</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<style>
+  html, body { margin: 0; background: #0d1117; overflow: hidden; }
+  canvas { display: block; }
+  #msg { position: fixed; left: 8px; top: 8px; color: #8b949e; font: 12px ui-monospace, monospace; white-space: pre; pointer-events: none; }
+  body.shot #msg { display: none; }
+</style>
+<!-- Exact pins. three 0.180.0 (2025-09), Spark 2.4.0 (2026-10-20). Both from jsDelivr (npm mirror).
+     Spark 2.4.0's peer range is three >=0.180.0, and its README pins 0.180.0 for CDN use. -->
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.180.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.180.0/examples/jsm/",
+    "@sparkjsdev/spark": "https://cdn.jsdelivr.net/npm/@sparkjsdev/spark@2.4.0/dist/spark.module.min.js"
+  }
+}
+</script>
+</head>
+<body>
+<div id="msg">loading...</div>
+<script type="module" src="./main.js"></script>
+</body>
+</html>

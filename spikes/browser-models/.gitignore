@@ -1,0 +1,7 @@
+node_modules/
+dist/
+public/ort/
+models/
+out/
+results/*.png
+__pycache__/

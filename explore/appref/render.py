@@ -1,0 +1,269 @@
+"""Renderers (effects.md sections 2-4): Fields + params -> RGB float 0..1 at N x N.
+
+Mirrors the shader structure: one function per effect, styles dispatched inside, params = defaults + preset +
+overrides. Implemented so far: moire classic, bands (any k), topo two-tone and ramp, scene lines, depth.
+Other moire styles (radial, rgb, dots, woven) slot into MOIRE_STYLES (see effects.md 4.2) and use the same
+`supersample` helper.
+
+Conventions (effects.md 2): y-down, sub-samples at X = i + {0, 1/2}, fields upsampled 2x with cv2.resize
+(INTER_LINEAR for the browser recipe; INTER_CUBIC = the lab, for the port regression), area-downsampled back.
+Expression order and dtypes follow the lab so that injected lab fields reproduce the lab's pixels exactly.
+"""
+from __future__ import annotations
+
+import cv2
+import numpy as np
+
+from .derive import Fields, shade
+
+K = 2  # supersampling factor
+INTERP = {"linear": cv2.INTER_LINEAR, "cubic": cv2.INTER_CUBIC}
+
+
+# ---------------- colour helpers ----------------
+def hx(h: str) -> np.ndarray:
+    return np.array([int(h[i:i + 2], 16) for i in (1, 3, 5)], np.float32) / 255
+
+
+def ramp(t, stops):
+    """stops: [(pos, '#rrggbb'), ...]; piecewise linear per channel (np.interp, like effects.ramp)."""
+    pos = np.array([p for p, _ in stops])
+    cols = np.array([[int(c[i:i + 2], 16) for i in (1, 3, 5)] for _, c in stops], np.float32) / 255
+    return np.dstack([np.interp(t, pos, cols[:, i]) for i in range(3)])
+
+
+def ramp3(t, c0, c1, c2, mid):
+    return ramp(t, [(0, c0), (mid, c1), (1, c2)])
+
+
+def comp(bg, ink, L, alpha=1.0):
+    """mix(bg, ink, clamp(L, 0, 1) * alpha)."""
+    a = (np.clip(L, 0, 1) * alpha)[..., None]
+    return bg * (1 - a) + ink * a
+
+
+def finish(sub, back, f: Fields):
+    m = f.m08[..., None]
+    return sub * m + back * (1 - m)
+
+
+# ---------------- sampling ----------------
+def upsampler(n: int, interp: str):
+    def up(a):
+        a = a.astype(np.float32)
+        if a.ndim == 2:
+            return cv2.resize(a, (n * K, n * K), interpolation=INTERP[interp])
+        return np.dstack([cv2.resize(a[..., i], (n * K, n * K), interpolation=INTERP[interp])
+                          for i in range(a.shape[2])])
+    return up
+
+
+def down(a):
+    n = a.shape[0] // K
+    return cv2.resize(a.astype(np.float32), (n, n), interpolation=cv2.INTER_AREA)
+
+
+def subgrid(n: int):
+    """Sub-sample coordinates (X, Y), y-down: X = i + s, s in {0, 1/2}."""
+    M = n * K
+    Y, X = np.mgrid[0:M, 0:M].astype(np.float32) / K
+    return X, Y
+
+
+# ---------------- shared pieces (effects.md 3) ----------------
+def lines(v, width=1.3, major_every=5, minor=0.65, steep=0.7):
+    """Anti-aliased lines at integer v; slope from np.gradient (central, one-sided at borders).
+    Major selection uses np.round (round half to even): the shader must use roundEven to match."""
+    f = np.abs(v - np.round(v))
+    gy, gx = np.gradient(v)
+    w = np.abs(gx) + np.abs(gy) + 1e-4
+    L = np.clip(1 - f / (w * width), 0, 1)
+    L *= np.clip((steep - w) / (0.5 * steep), 0, 1)
+    if major_every:
+        L *= np.where(np.round(v) % major_every == 0, 1.0, minor)
+    return L
+
+
+def scene_lines(f: Fields, n=40, n_lum=14, kd=0.15):
+    vd = f.eqBg * n + f.detBg * kd + 0.5
+    vl = f.lumBg * n_lum + 0.5
+    return np.clip(lines(vd, 1.0, 5, 0.7, steep=0.9) + 0.6 * lines(vl, 0.9, 0, steep=0.9), 0, 1)
+
+
+# ---------------- params ----------------
+MOIRE_DEFAULTS = dict(style="classic", lam=5.0, Ks=11.0, kd=0.12, Kb=6.0, tilt=0.015, angle=0.0, bgDim=0.35,
+                      inkMode="ramp", ink0="#c2366e", ink1="#ff8a3d", ink2="#ffe6c2", inkMid=0.5, bg="#0d1117")
+MOIRE_PRESETS = {
+    "sunset": {},
+    "mono": dict(inkMode="solid", ink0="#e6edf3"),
+    "accent": dict(ink0="#58a6ff", ink1="#bc8cff", ink2="#f778ba", inkMid=0.55),
+    "radial": dict(style="radial", ink0="#f6d77a", ink1="#fbeec2", ink2="#fff5e1", inkMid=0.5),
+    "rgb": dict(style="rgb"),
+    "dots": dict(style="dots", inkMode="solid", ink0="#f0883e", lam=7.0),
+    "woven": dict(style="woven", ink0="#f6d77a", ink1="#58a6ff", lam=6.0),
+}
+
+BANDS_DEFAULTS = dict(n=60, k=3, c1="#d6be88", c2="#9a4e3c", c3="#0d1117", c4="#0d1117", form=0.12,
+                      bg="#0d1117", bgInk="#8f5240", bgAlpha=0.8)
+BANDS_PRESETS = {
+    "muted": {},
+    "butter_brick": dict(c1="#f6d77a", c2="#b5452f", c3="#0d1117", bgInk="#7d8590", bgAlpha=0.45),
+    "sunset_cycle": dict(n=64, k=4, c1="#0d1117", c2="#c2366e", c3="#ff8a3d", c4="#ffe6c2", bgInk="#7d8590",
+                         bgAlpha=0.45),
+    "coral": dict(k=2, c1="#ff6f59", c2="#0d1117", bgInk="#7d8590", bgAlpha=0.45),
+}
+
+TOPO_DEFAULTS = dict(n=60, width=1.4, minorWidth=1.2, majorEvery=5, minor=0.6, steep=0.7, gain=1.0,
+                     inkMode="two-tone", majorInk="#e6edf3", minorInk="#7d8590", ink0="#58a6ff", ink1="#bc8cff",
+                     ink2="#f778ba", inkMid=0.55, bg="#0d1117", bgInk="#7d8590", bgAlpha=0.5)
+TOPO_PRESETS = {
+    "mono": {},
+    "accent": dict(inkMode="ramp", minor=0.6, gain=1.05, bgAlpha=0.45),
+}
+
+DEPTH_DEFAULTS = dict(style="subject", palette="sunset", invert=False)
+DEPTH_PRESETS = {  # spec order (effects.md 4.1): sunset, subject, raw; presets[0] = defaults
+    "sunset": {},
+    "subject": dict(palette="grey"),
+    "raw": dict(style="scene", palette="grey"),
+}
+DEPTH_SUNSET = [(0, "#140c28"), (0.35, "#6e1e5a"), (0.6, "#e65a3c"), (0.85, "#fab45a"), (1, "#fff0d2")]
+
+
+def params_for(defaults, presets, preset, overrides=None):
+    p = dict(defaults)
+    p.update(presets[preset])
+    p.update(overrides or {})
+    return p
+
+
+# ---------------- moire (4.2) ----------------
+def _half(x):
+    """[sin(2 pi x) > 0] in exact arithmetic: 0 < frac(x) < 0.5 (float64 mod)."""
+    r = np.mod(x, 1.0)
+    return (r > 0) & (r < 0.5)
+
+
+def _grating(X, Y, F, lam, theta=0.0, tilt=0.015, test="fract"):
+    """Classic moire coverage at sub-samples. test="fract" (default, the spec since M1): exact-arithmetic test, as
+    the shader does it. float64 sin at exact multiples of pi returns +-1e-16 with a pseudo-random sign; at lam = 5
+    every sub-row Y = 2.5k sits exactly on a carrier boundary, so sin decided whole sub-rows at random (205 of 1024
+    pixel rows, 6/255 mean error). test="sin" reproduces the lab (moire4) bit for bit, for the port regression."""
+    u = Y * np.cos(theta) + X * np.sin(theta)
+    v = X * np.cos(theta) - Y * np.sin(theta)
+    if test == "sin":
+        g1 = np.sin(2 * np.pi * u / lam) > 0
+        g2 = np.sin(2 * np.pi * (u / lam + v / lam * tilt + F)) > 0
+    else:
+        g1 = _half(u / lam)
+        g2 = _half(u / lam + v / lam * tilt + F)
+    return (g1 & g2).astype(np.float32)
+
+
+def moire_phase(f: Fields, p):
+    """F = Kb * depth + m15 * (Ks * eq + kd * detail), composed at texel resolution and THEN interpolated
+    (the lab upsamples F, not its inputs; m15 * eq is not linear, so the shader must interpolate F)."""
+    return f.depth * p["Kb"] + f.m15 * (f.eq * p["Ks"] + f.detail * p["kd"])
+
+
+def _moire_classic(f: Fields, p, up, test="fract"):
+    F = up(moire_phase(f, p))
+    X, Y = subgrid(f.size)
+    return down(_grating(X, Y, F, p["lam"], np.deg2rad(p["angle"]) if p["angle"] else 0.0, p["tilt"], test))
+
+
+MOIRE_STYLES = {"classic": _moire_classic}
+
+
+def moire(f: Fields, p, interp="linear", grating="fract"):
+    style = p["style"]
+    if style not in MOIRE_STYLES:
+        raise NotImplementedError(f"moire style {style!r} (effects.md 4.2) not ported yet")
+    cov = MOIRE_STYLES[style](f, p, upsampler(f.size, interp), grating)
+    if p["inkMode"] == "ramp":
+        ink = ramp3(f.eq, p["ink0"], p["ink1"], p["ink2"], p["inkMid"])
+    else:
+        ink = hx(p["ink0"])
+    bd = p["bgDim"]
+    return comp(hx(p["bg"]), ink, cov * (bd + (1 - bd) * f.m15))
+
+
+# ---------------- bands (4.3) ----------------
+def bands(f: Fields, p, interp="linear"):
+    cols = [hx(p[f"c{i + 1}"]) for i in range(int(p["k"]))]
+    up = upsampler(f.size, interp)
+    v2 = up(f.eq * p["n"] + 0.5)
+    idx = (np.floor(v2) % len(cols)).astype(int)
+    out = np.zeros(v2.shape + (3,), np.float32)
+    for i, c in enumerate(cols):
+        out = np.where((idx == i)[..., None], c, out)
+    out = down(out)
+    form = p["form"]
+    if form:
+        out *= (1 - form) + form * shade(f.normal)[..., None]
+    back = comp(hx(p["bg"]), hx(p["bgInk"]), scene_lines(f), p["bgAlpha"])
+    return finish(out, back, f)
+
+
+# ---------------- topo (4.4) ----------------
+def topo(f: Fields, p, interp=None):
+    v = f.eq * p["n"] + 0.5
+    bg = hx(p["bg"])
+    if p["inkMode"] == "two-tone":
+        Lmaj = lines(v, p["width"], p["majorEvery"], 0.0, p["steep"])
+        Lmin = lines(v, p["minorWidth"], 0, steep=p["steep"]) - Lmaj
+        sub = comp(comp(bg, hx(p["minorInk"]), Lmin), hx(p["majorInk"]), Lmaj)
+    else:
+        ink = ramp3(f.eq, p["ink0"], p["ink1"], p["ink2"], p["inkMid"])
+        sub = comp(bg, ink, lines(v, p["width"], p["majorEvery"], p["minor"], p["steep"]) * p["gain"])
+    back = comp(bg, hx(p["bgInk"]), scene_lines(f), p["bgAlpha"])
+    return finish(sub, back, f)
+
+
+# ---------------- depth (4.1) ----------------
+def depth(f: Fields, p, interp=None):
+    """subject: eq * mask (the raw soft mask, as the lab's raw_subject; texture T2.w; 1 on the subject fallback)."""
+    t = f.depth if p["style"] == "scene" else f.eq * f.mask
+    if p["invert"]:
+        t = 1 - t
+    if p["palette"] == "grey":
+        return np.dstack([t] * 3)
+    return ramp(t, DEPTH_SUNSET)
+
+
+EFFECTS = {
+    "moire": (moire, MOIRE_DEFAULTS, MOIRE_PRESETS),
+    "bands": (bands, BANDS_DEFAULTS, BANDS_PRESETS),
+    "topo": (topo, TOPO_DEFAULTS, TOPO_PRESETS),
+    "depth": (depth, DEPTH_DEFAULTS, DEPTH_PRESETS),
+}
+
+
+def render(effect: str, f: Fields, preset: str | None = None, overrides=None, interp="linear", grating="fract"):
+    """grating: moire's sub-sample test, "fract" (spec) or "sin" (the lab, for the port regression)."""
+    fn, defaults, presets = EFFECTS[effect]
+    p = params_for(defaults, presets, preset or next(iter(presets)), overrides)
+    return fn(f, p, interp, grating) if effect == "moire" else fn(f, p, interp)
+
+
+def to8(a):
+    """Lab quantisation (floor). Goldens: see to8_round."""
+    return (np.clip(a, 0, 1) * 255).astype(np.uint8)
+
+
+def to8_round(a):
+    return np.round(np.clip(a, 0, 1) * 255).astype(np.uint8)
+
+
+def golden(image, depth, mask, effect, preset, size=512, overrides=None):
+    """Parity golden (foundation.md 5, effects.md 5): fields derived from the QUANTISED signals, float32 like the
+    RGBA32F textures, spec division rule, bilinear upsampling; rendered at 1024, rounded to uint8, then
+    area-downsampled to `size` (the order the browser follows: RGBA8 render, then downscale)."""
+    from .derive import derive, quantise
+
+    d, m = quantise(depth, mask)
+    f = derive(image, d, m).as_float32()
+    out8 = to8_round(render(effect, f, preset, overrides, interp="linear"))
+    if size == out8.shape[0]:
+        return out8
+    return np.round(cv2.resize(out8.astype(np.float32), (size, size), interpolation=cv2.INTER_AREA)).astype(np.uint8)

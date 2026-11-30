@@ -1,0 +1,41 @@
+{
+ "case": "preprocess",
+ "arrays": [
+  {
+   "name": "image",
+   "length": 23040
+  },
+  {
+   "name": "depthIn",
+   "length": 5292
+  },
+  {
+   "name": "maskIn",
+   "length": 5760
+  },
+  {
+   "name": "small",
+   "length": 120
+  },
+  {
+   "name": "up",
+   "length": 1517
+  },
+  {
+   "name": "raw",
+   "length": 1517
+  },
+  {
+   "name": "normalised",
+   "length": 1517
+  }
+ ],
+ "h": 80,
+ "w": 96,
+ "mask_dims": [
+  1,
+  3,
+  40,
+  48
+ ]
+}

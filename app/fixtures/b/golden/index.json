@@ -1,0 +1,23 @@
+[
+  {
+    "file": "moire__classic.png",
+    "effect": "moire",
+    "preset": "sunset",
+    "overrides": {},
+    "size": 512
+  },
+  {
+    "file": "bands__k3.png",
+    "effect": "bands",
+    "preset": "muted",
+    "overrides": {},
+    "size": 512
+  },
+  {
+    "file": "topo__two-tone.png",
+    "effect": "topo",
+    "preset": "mono",
+    "overrides": {},
+    "size": 512
+  }
+]

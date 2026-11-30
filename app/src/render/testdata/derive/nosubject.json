@@ -1,0 +1,72 @@
+{
+ "case": "nosubject",
+ "arrays": [
+  {
+   "name": "image",
+   "length": 12288
+  },
+  {
+   "name": "depth",
+   "length": 4096
+  },
+  {
+   "name": "maskIn",
+   "length": 4096
+  },
+  {
+   "name": "ds",
+   "length": 4096
+  },
+  {
+   "name": "eq",
+   "length": 4096
+  },
+  {
+   "name": "m15",
+   "length": 4096
+  },
+  {
+   "name": "m08",
+   "length": 4096
+  },
+  {
+   "name": "detail",
+   "length": 4096
+  },
+  {
+   "name": "eqBg",
+   "length": 4096
+  },
+  {
+   "name": "detBg",
+   "length": 4096
+  },
+  {
+   "name": "lumBg",
+   "length": 4096
+  },
+  {
+   "name": "nx",
+   "length": 4096
+  },
+  {
+   "name": "ny",
+   "length": 4096
+  },
+  {
+   "name": "nz",
+   "length": 4096
+  },
+  {
+   "name": "mask",
+   "length": 4096
+  },
+  {
+   "name": "lum",
+   "length": 4096
+  }
+ ],
+ "n": 64,
+ "subject_fallback": true,
+ "background_fallback": false
+}

@@ -1,0 +1,17 @@
+== depth wasm fp32 518/1036
+   load 11193.9 ms, cached load 490.2 ms; 518: first 3001.2 warm 2702.3 | 1036: first 23429.9 warm 22506.4; mem {"totalRssMB":2109,"gpuRssMB":94,"rendererRssMB":1764,"gpuFootprintMB":142,"rendererFootprintMB":1701}
+== depth wasm q8 518/1036
+   load 60594.9 ms, cached load 409 ms; 518: first 2792.1 warm 2731.4 | 1036: first 21481.3 warm 21367.1; mem {"totalRssMB":1724,"gpuRssMB":75,"rendererRssMB":1379,"gpuFootprintMB":134,"rendererFootprintMB":1310}
+== depth webgpu fp32 518/1036
+   load 10839.8 ms, cached load 537.6 ms; 518: first 253.7 warm 158.6 | 1036: first 1743 warm 1558.3; mem {"totalRssMB":1456,"gpuRssMB":178,"rendererRssMB":1018,"gpuFootprintMB":2888,"rendererFootprintMB":795}
+== depth webgpu fp16 518/1036
+   load 48992.8 ms, cached load 448.8 ms; 518: first 704.3 warm 109.3 | 1036: first 875.6 warm 870.4; mem {"totalRssMB":1443,"gpuRssMB":148,"rendererRssMB":984,"gpuFootprintMB":1802,"rendererFootprintMB":649}
+== mask wasm fp32 512
+   load 14152.9 ms, cached load 277.9 ms; 512: first 863.5 warm 765; mem {"totalRssMB":1428,"gpuRssMB":107,"rendererRssMB":1015,"gpuFootprintMB":171,"rendererFootprintMB":486}
+== mask wasm q8 512
+   load 5713.1 ms, cached load 388.7 ms; 512: first 909.3 warm 855.7; mem {"totalRssMB":1322,"gpuRssMB":106,"rendererRssMB":948,"gpuFootprintMB":154,"rendererFootprintMB":447}
+== mask webgpu fp32 512
+   load 10597.7 ms, cached load 331.3 ms; 512: first 497.1 warm 78.9; mem {"totalRssMB":1378,"gpuRssMB":129,"rendererRssMB":947,"gpuFootprintMB":500,"rendererFootprintMB":518}
+== mask webgpu fp16 512
+   load 3145.3 ms, cached load 329.8 ms; 512: first 478.2 warm 64.9; mem {"totalRssMB":1535,"gpuRssMB":130,"rendererRssMB":1102,"gpuFootprintMB":378,"rendererFootprintMB":653}
+wrote results/full.json
