@@ -37,7 +37,7 @@ const examples = [
 ].map((e) => ({ src: `${import.meta.env.BASE_URL}examples/${e.file}`, alt: e.alt }));
 
 function route(q: URLSearchParams) {
-  if (DEV && q.get('parity') === '1') return <Parity createRenderer={createRenderer} effects={EFFECTS} />;
+  if (DEV && q.get('parity') === '1') return <Parity createRenderer={createRenderer} effects={LOOKS} />;
   if (q.get('dev') === 'signals') {
     const signals = createSignalsApi({
       backend: pick<Backend>(q.get('backend'), ['webgpu', 'wasm']),
