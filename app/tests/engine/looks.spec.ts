@@ -77,7 +77,7 @@ test('subject modes: scene re-derives, object without its model fails and person
   await drawn(page, 'bands');
   expect(diff(await shot(page), person), 'person again').toBe(0);
 
-  // Fixtures a and b hold no object mask (fixture c brings one with unit U3a): the run fails as a model would.
+  // Fixture a holds no object mask (fixture c does): the run fails as a model would.
   await page.getByLabel('Object').check();
   await expect(page.getByTestId('status')).toHaveAttribute('data-state', 'error');
   await expect(page.getByTestId('status')).toContainText('ModelLoadFailed');
@@ -95,6 +95,24 @@ test('subject modes: scene re-derives, object without its model fails and person
   expect(diff(await shot(page), person), 'person after the failed switch').toBe(0);
 });
 
-// Blocked on other units' files, kept visible until they land (docs/spec/engine.md §5 Tests).
-test.fixme('FieldsMissing before prepare (needs a look with field groups: U4a plus an M6 look)', () => {});
-test.fixme('scene and object modes on fixture c (needs fixture c with mask-object.u8: U3a)', () => {});
+test('scene and object modes on fixture c, from its stored BiRefNet mask', async ({ page }) => {
+  await page.goto('/?dev=looks&fixture=c');
+  await drawn(page, 'depth');
+  await page.locator('[data-look=bands]').click();
+  await drawn(page, 'bands');
+  const person = await shot(page);
+
+  await page.getByLabel('Whole scene').check();
+  await drawn(page, 'bands');
+  const scene = await shot(page);
+
+  await page.getByLabel('Object').check();
+  await drawn(page, 'bands');
+  await expect(page.getByTestId('steps')).toContainText('mask');
+  const object = await shot(page);
+  expect(diff(object, scene), 'object vs scene').toBeGreaterThan(2);
+  expect(diff(object, person), 'object vs person').toBeGreaterThan(0.5);
+});
+
+// Blocked on another unit, kept visible until it lands (docs/spec/engine.md §5 Tests).
+test.fixme('FieldsMissing before prepare (needs field groups in the renderer: U4a, and a look that reads one)', () => {});

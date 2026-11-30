@@ -1,7 +1,7 @@
 // ?dev=looks (docs/spec/engine.md §5.1): the test bench for every look, on the engine. Plain on purpose: it is how
 // the owner tries looks on a phone before the redesigned UI exists, not a UI design. Besides composing its engine it
 // uses only CreateEngine, LOOKS, FAMILIES and the params helpers, which shows those are enough for a UI.
-//   ?dev=looks&fixture=a|b   a fixture's stored signals (dev server only), through engine/fixture-signals.ts
+//   ?dev=looks&fixture=a|b|c a fixture's stored signals (dev server only), through engine/fixture-signals.ts
 //   ?dev=looks               a photo of your own (needs the model store, U2, and signals v2, U3)
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -20,7 +20,7 @@ import { createFixtureSignals, fixtureStore } from '@/engine/fixture-signals';
 import { FAMILIES, LOOKS } from '@/effects/meta';
 import { createRenderer } from '@/render/renderer';
 
-const FIXTURES = ['a', 'b'];
+const FIXTURES = ['a', 'b', 'c'];
 const SUBJECT_LABELS: Record<SubjectMode, string> = {
   person: 'Person',
   scene: 'Whole scene',

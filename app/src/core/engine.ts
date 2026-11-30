@@ -1,7 +1,7 @@
 // Contract (docs/spec/engine.md §5): the engine sits between a UI (the app, ?dev=looks, the ?cli=1 page) and the
 // two workers. It owns one photo's state and the subject mode, and knows what each look needs.
 import type { LookId } from './effects';
-import type { ModelStore } from './models';
+import type { ModelStore, VariantRef } from './models';
 import type { CreateRenderer, FieldGroup, Params } from './renderer';
 import type { CropBox } from './signals';
 import type { Progress, SignalsApi } from './signals-api';
@@ -14,8 +14,11 @@ export type EngineProgress = Progress | { stage: 'fields'; group: 'base' | Field
 
 export interface Readiness {
   ready: boolean; // render() would work now
-  /** Missing models; optional = web-optional, which needs store.download (with the user's consent) first. */
-  downloads: { model: string; label: string; bytes: number; optional: boolean }[];
+  /**
+   * Missing models, each with the variant this device needs, ready for store.download. optional = web-optional,
+   * which needs the user's consent first.
+   */
+  downloads: (VariantRef & { label: string; bytes: number; optional: boolean })[];
 }
 
 export interface Engine {

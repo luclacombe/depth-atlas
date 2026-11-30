@@ -273,6 +273,7 @@ class EngineImpl implements Engine {
       if (state.kind !== 'ready')
         downloads.push({
           model: entry.id,
+          variant,
           label: entry.label,
           bytes: entry.variants[variant].file.bytes,
           optional: entry.tier === 'web-optional',

@@ -129,7 +129,10 @@ class FakeStore implements ModelStore {
   states = new Map<string, ModelState>(); // `${model}/${variant}`, ready when absent from the map
   downloads: VariantRef[] = [];
   state = async (r: VariantRef) => this.states.get(`${r.model}/${r.variant}`) ?? { kind: 'ready' as const };
-  download = async (r: VariantRef) => void this.downloads.push(r);
+  download = async (r: VariantRef) => {
+    this.downloads.push(r);
+    this.states.set(`${r.model}/${r.variant}`, { kind: 'ready' });
+  };
   cancel = noop;
   read = () => Promise.reject(new Error('unused'));
   remove = async () => {};
@@ -527,9 +530,9 @@ describe('readiness', () => {
     expect(await engine.readiness({ look: 'dino' })).toEqual({
       ready: false,
       downloads: [
-        { model: 'da-v2-small', label: 'DA-V2 Small', bytes: 99.1e6, optional: false },
-        { model: 'modnet', label: 'MODNet', bytes: 13e6, optional: false },
-        { model: 'dinov2-small', label: 'DINOv2-small', bytes: 44.4e6, optional: true },
+        { model: 'da-v2-small', variant: 0, label: 'DA-V2 Small', bytes: 99.1e6, optional: false },
+        { model: 'modnet', variant: 0, label: 'MODNet', bytes: 13e6, optional: false },
+        { model: 'dinov2-small', variant: 0, label: 'DINOv2-small', bytes: 44.4e6, optional: true },
       ],
     });
     expect(signals.ran()).toEqual([]);
@@ -552,6 +555,18 @@ describe('readiness', () => {
       ready: false,
       downloads: [],
     });
+  });
+
+  it('each entry is the ref store.download takes', async () => {
+    const { store, engine } = setup({ backend: 'webgpu', shaderF16: false });
+    await photo(engine);
+    absent(store, 'dinov2-small/1');
+    const { downloads } = await engine.readiness({ look: 'dino' });
+    expect(downloads).toEqual([
+      { model: 'dinov2-small', variant: 1, label: 'DINOv2-small', bytes: 88.5e6, optional: true },
+    ]);
+    for (const d of downloads) await store.download(d);
+    expect(await engine.readiness({ look: 'dino' })).toEqual({ ready: false, downloads: [] });
   });
 
   it('sizes follow the device: WebGPU with and without shader-f16, then WASM after a fallback', async () => {
