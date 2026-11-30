@@ -1,0 +1,44 @@
+{"browser":"chrome","step":"version","version":"158.0.8127.38","ua":"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36"}
+{"browser":"chrome","step":"empty","quotaGiB":10,"usageMiB":0,"details":{},"persisted":false}
+{"browser":"chrome","step":"persist","persistGranted":false,"persisted":false}
+{"browser":"chrome","step":"cache 100 MiB","ok":true,"store":"cache","mb":100,"seconds":0.3}
+{"browser":"chrome","step":"after cache 100","quotaGiB":10.1,"usageMiB":100,"details":{"caches":100},"persisted":false}
+{"browser":"chrome","step":"cache 500 MiB","ok":true,"store":"cache","mb":500,"seconds":1.22}
+{"browser":"chrome","step":"after cache 500","quotaGiB":10.59,"usageMiB":600,"details":{"caches":600},"persisted":false}
+{"browser":"chrome","step":"cache 1536 MiB","ok":true,"store":"cache","mb":1536,"seconds":7.24}
+{"browser":"chrome","step":"after cache 1536","quotaGiB":12.09,"usageMiB":2136,"details":{"caches":2136},"persisted":false}
+{"browser":"chrome","step":"opfs 500 MiB","ok":true,"store":"opfs","mb":500,"seconds":1.36}
+{"browser":"chrome","step":"after opfs 500","quotaGiB":12.57,"usageMiB":2636,"details":{"caches":2136,"fileSystem":500},"persisted":false}
+{"browser":"chrome","step":"list","cache":[{"url":"http://localhost:5390/fake/model-100","header":"104857600"},{"url":"http://localhost:5390/fake/model-500","header":"524288000"},{"url":"http://localhost:5390/fake/model-1536","header":"1610612736"}],"opfs":[{"name":"model-500.onnx","bytes":524288000}]}
+{"browser":"chrome","step":"delete cache 500","deleted":true}
+{"browser":"chrome","step":"after delete","quotaGiB":12.09,"usageMiB":2136,"details":{"caches":1636,"fileSystem":500},"persisted":false}
+{"browser":"chrome","step":"after restart","quotaGiB":12.09,"usageMiB":2136,"details":{"caches":1636,"fileSystem":500},"persisted":false}
+{"browser":"chrome","step":"list after restart","cache":[{"url":"http://localhost:5390/fake/model-100","header":"104857600"},{"url":"http://localhost:5390/fake/model-1536","header":"1610612736"}],"opfs":[{"name":"model-500.onnx","bytes":524288000}]}
+{"browser":"chrome","step":"clear","cleared":true}
+{"browser":"chrome","step":"after clear","quotaGiB":11.6,"usageMiB":1636,"details":{"caches":1636},"persisted":false}
+{"browser":"chrome","step":"after restart","quotaGiB":12.09,"usageMiB":2136,"details":{"caches":1636,"fileSystem":500},"persisted":false}
+{"browser":"chrome","step":"list after restart","cache":[{"url":"http://localhost:5390/fake/model-100","header":"104857600"},{"url":"http://localhost:5390/fake/model-1536","header":"1610612736"}],"opfs":[{"name":"model-500.onnx","bytes":524288000}]}
+{"browser":"chrome","step":"clear","cleared":true}
+{"browser":"chrome","step":"after clear","quotaGiB":11.6,"usageMiB":1636,"details":{"caches":1636},"persisted":false}
+{"browser":"chrome","step":"after clear +3 s","quotaGiB":11.6,"usageMiB":1636,"details":{"caches":1636},"persisted":false}
+{"browser":"chrome","step":"after clear + reload","quotaGiB":10,"usageMiB":0,"details":{},"persisted":false}
+{"browser":"webkit","step":"version","version":"27.2","ua":"Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/27.2 Safari/605.1.15"}
+{"browser":"webkit","step":"empty","quotaGiB":19.2,"usageMiB":0,"persisted":false}
+{"browser":"webkit","step":"persist","persistGranted":false,"persisted":false}
+{"browser":"webkit","step":"cache 100 MiB","ok":true,"store":"cache","mb":100,"seconds":0.15}
+{"browser":"webkit","step":"after cache 100","quotaGiB":19.2,"usageMiB":100,"persisted":false}
+{"browser":"webkit","step":"cache 500 MiB","ok":true,"store":"cache","mb":500,"seconds":1.15}
+{"browser":"webkit","step":"after cache 500","quotaGiB":19.2,"usageMiB":600,"persisted":false}
+{"browser":"webkit","step":"cache 1536 MiB","ok":true,"store":"cache","mb":1536,"seconds":3.94}
+{"browser":"webkit","step":"after cache 1536","quotaGiB":19.2,"usageMiB":2136,"persisted":false}
+{"browser":"webkit","step":"opfs 500 MiB","ok":true,"store":"opfs","mb":500,"seconds":0.63}
+{"browser":"webkit","step":"after opfs 500","quotaGiB":38.4,"usageMiB":18260,"persisted":false}
+{"browser":"webkit","step":"list","cache":[{"url":"http://localhost:5390/fake/model-100","header":"104857600"},{"url":"http://localhost:5390/fake/model-500","header":"524288000"},{"url":"http://localhost:5390/fake/model-1536","header":"1610612736"}],"opfs":[{"name":"model-500.onnx","bytes":524288000}]}
+{"browser":"webkit","step":"delete cache 500","deleted":true}
+{"browser":"webkit","step":"after delete","quotaGiB":38.4,"usageMiB":18260,"persisted":false}
+{"browser":"webkit","step":"after restart","quotaGiB":19.2,"usageMiB":2136,"persisted":false}
+{"browser":"webkit","step":"list after restart","cache":[{"url":"http://localhost:5390/fake/model-100","header":"104857600"},{"url":"http://localhost:5390/fake/model-1536","header":"1610612736"}],"opfs":[{"name":"model-500.onnx","bytes":524288000}]}
+{"browser":"webkit","step":"clear","cleared":true}
+{"browser":"webkit","step":"after clear","quotaGiB":19.2,"usageMiB":2136,"persisted":false}
+{"browser":"webkit","step":"after clear +3 s","quotaGiB":19.2,"usageMiB":2136,"persisted":false}
+{"browser":"webkit","step":"after clear + reload","quotaGiB":19.2,"usageMiB":2136,"persisted":false}
