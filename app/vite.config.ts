@@ -4,7 +4,7 @@ import { join, normalize, resolve } from 'node:path';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig, type Connect, type Plugin } from 'vite';
-import { CATALOGUE } from './src/models/catalogue';
+import { CATALOGUE } from './src/models/catalogue.ts';
 
 const FIXTURES = resolve(import.meta.dirname, 'fixtures');
 
