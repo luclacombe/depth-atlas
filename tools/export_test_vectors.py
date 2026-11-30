@@ -13,7 +13,7 @@ Registry. Vectors come in sets, each with an output folder and named cases:
       (arrays, extra): named arrays, written in dict order, and JSON-able extra manifest keys (shapes, constants).
 Each case becomes <OUT>/<case>.json (manifest: case, arrays [{name, length}], then extra) and <OUT>/<case>.f32 (the
 arrays as float32 little-endian, flattened row-major, concatenated in manifest order). Case names are unique per
-folder across sets (checked). Fixture cases read app/fixtures (signals_onnx.load_outputs): run
+folder across sets (checked); a case a set drops: delete its files by hand. Fixture cases read app/fixtures (signals_onnx.load_outputs): run
 tools/export_fixtures.py first.
 """
 from __future__ import annotations
@@ -137,9 +137,10 @@ def check_sets(sets: dict):
     seen = {}
     for name, (out, cases) in sets.items():
         for c in cases:
-            if (out, c) in seen:
-                raise ValueError(f"{out}/{c}: written by sets {seen[out, c]} and {name}")
-            seen[out, c] = name
+            key = Path(out) / c
+            if key in seen:
+                raise ValueError(f"{key}: written by sets {seen[key]} and {name}")
+            seen[key] = name
 
 
 def main():

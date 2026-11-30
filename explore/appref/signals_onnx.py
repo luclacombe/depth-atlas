@@ -289,8 +289,12 @@ def load_meta(name) -> dict:
 
 
 def load_outputs(name) -> dict[str, np.ndarray]:
-    """Every task output fixture `name` has (the tasks its meta.json lists under `models`)."""
-    return {t: decode_output(t, (FIXTURES / name / OUTPUT_FILES[t]).read_bytes()) for t in load_meta(name)["models"]}
+    """Every task output fixture `name` has (the tasks its meta.json lists under `models`), read-only: the export
+    registry hands the same arrays to every look module."""
+    out = {t: decode_output(t, (FIXTURES / name / OUTPUT_FILES[t]).read_bytes()) for t in load_meta(name)["models"]}
+    for a in out.values():
+        a.setflags(write=False)
+    return out
 
 
 def subject_mask(outputs: dict, subject: str) -> np.ndarray:

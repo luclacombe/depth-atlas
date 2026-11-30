@@ -23,12 +23,17 @@ def test_v0_look_set_comes_first_and_writes_index_json():
 def test_check_goldens_rejects_duplicate_stems_and_bad_subjects():
     v0 = ef.LookSet("index.json", {"a": [("x__a", "depth", "raw", {})]}, ef.render_v0)
     clash = ef.LookSet("index-clay.json", {"a": [("x__a", "clay", "default", {})]}, ef.render_v0)
+    tasks = ["depth", "mask-person"]
     with pytest.raises(ValueError, match="x__a"):
-        ef.check_goldens([v0, clash], "a")
+        ef.check_goldens([v0, clash], "a", tasks)
     bad = ef.LookSet("index-clay.json", {"a": [("y", "clay", "default", {}, "pet")]}, ef.render_v0)
     with pytest.raises(ValueError, match="bad golden"):
-        ef.check_goldens([v0, bad], "a")
-    ef.check_goldens([v0, bad], "b")  # other fixtures are not affected
+        ef.check_goldens([v0, bad], "a", tasks)
+    ef.check_goldens([v0, bad], "b", tasks)  # other fixtures are not affected
+    obj = ef.LookSet("index-clay.json", {"a": [("y", "clay", "default", {}, "object")]}, ef.render_v0)
+    with pytest.raises(ValueError, match="no mask-object"):
+        ef.check_goldens([v0, obj], "a", tasks)
+    ef.check_goldens([v0, obj], "a", tasks + ["mask-object"])
 
 
 @pytest.mark.parametrize("name, stem", [("b", "moire__classic"), ("c", "bands__scene")])

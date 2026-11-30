@@ -28,7 +28,8 @@ Golden registry. Goldens come from look sets, one golden/index file each:
     render(look, preset, overrides, f, outputs) -> (S, S, 3) float RGB in 0..1, S >= 512 (1024 in practice).
       f: appref.derive Fields of the fixture for the golden's subject mode, float32 (what the base textures hold);
       outputs: signals_onnx.load_outputs(fixture), task -> decoded model output (edges, features, ...).
-  The registry rounds the render to 8 bit and area-downsamples it to 512, as the browser's parity test does.
+  The registry rounds the render to 8 bit and area-downsamples it to 512, as the browser's parity test does. Arrays
+  in f and outputs are read-only (shared by every module). A golden a module drops: delete its PNG by hand.
 
 Only for the public-domain / CC0 photos in tools/portraits and tools/scenes (SOURCES.md): fixtures are committed.
 """
@@ -145,13 +146,16 @@ def look_sets() -> list[LookSet]:
     return sets
 
 
-def check_goldens(sets: list[LookSet], name: str):
-    """Fail before rendering anything: a bad subject mode, or two goldens of one fixture writing the same file."""
+def check_goldens(sets: list[LookSet], name: str, tasks):
+    """Fail before rendering anything: a bad subject mode, object mode on a fixture without an object mask, or two
+    goldens of one fixture writing the same file. tasks: the fixture's task outputs."""
     seen = {}
     for s in sets:
         for g in s.goldens.get(name, []):
             if not 4 <= len(g) <= 5 or (len(g) == 5 and g[4] not in SUBJECTS):
                 raise ValueError(f"{s.index}: bad golden {g!r} (stem, look, preset, overrides[, subject])")
+            if len(g) == 5 and g[4] == "object" and "mask-object" not in tasks:
+                raise ValueError(f"{s.index}: {g[0]!r} is in object mode, but fixture {name} has no mask-object")
             if g[0] in seen:
                 raise ValueError(f"{name}: golden {g[0]!r} is in {seen[g[0]]} and {s.index}")
             seen[g[0]] = s.index
@@ -176,7 +180,8 @@ def crop_face(path: Path):
 
 def crop_centre(path: Path):
     """Scenes: EXIF-transpose, the centred square, resized to 1024 with INTER_AREA (no face to frame)."""
-    rgb = np.asarray(ImageOps.exif_transpose(Image.open(path)).convert("RGB"))
+    with Image.open(path) as im:
+        rgb = np.asarray(ImageOps.exif_transpose(im).convert("RGB"))
     h, w = rgb.shape[:2]
     s = min(h, w)
     y0, x0 = (h - s) // 2, (w - s) // 2
@@ -225,15 +230,19 @@ class Fixture:
         """Derived from the quantised files, float32 like the textures (appref.render.golden)."""
         if subject not in self._fields:
             d, m = quantise(self.outputs["depth"], so.subject_mask(self.outputs, subject))
-            self._fields[subject] = derive(self.image, d, m).as_float32()
+            f = derive(self.image, d, m).as_float32()
+            for a in vars(f).values():  # shared by every look module's render
+                if isinstance(a, np.ndarray):
+                    a.setflags(write=False)
+            self._fields[subject] = f
         return self._fields[subject]
 
 
 def write_goldens(name: str):
     out = APP / "fixtures" / name / "golden"
     sets = look_sets()
-    check_goldens(sets, name)
     fx = Fixture(name)
+    check_goldens(sets, name, fx.outputs)
     print(f"{name}: goldens")
     for s in sets:
         goldens = s.goldens.get(name, [])
@@ -264,7 +273,7 @@ def write_examples(name: str):
 
 def export(photo: Path, name: str):
     src = SOURCES.get(photo.name)
-    if src is None:
+    if src is None or photo.resolve().parent not in (ROOT / "tools" / "portraits", ROOT / "tools" / "scenes"):
         sys.exit(f"{photo.name}: not a known public-domain / CC0 photo (tools/portraits, tools/scenes SOURCES.md)")
     src = dict(src)
     kind = src.pop("kind")
