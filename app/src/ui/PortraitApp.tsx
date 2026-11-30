@@ -283,6 +283,7 @@ export function PortraitApp({ deps }: { deps: AppDeps }) {
       {state.stage === 'start' && (
         <StartScreen
           examples={deps.examples}
+          licencesUrl={deps.licencesUrl}
           onFile={onFile}
           busy={busy}
           error={state.error || undefined}

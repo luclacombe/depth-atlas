@@ -40,6 +40,8 @@ Steps 2-4 run in one module worker (`signals/worker.ts`); the main thread holds 
 | Depth Anything V2 Small | Apache-2.0 | onnx-community/depth-anything-v2-small |
 | MODNet | Apache-2.0 | Xenova/modnet |
 
+M3: checked on the model cards at the pinned revisions: both say `license: apache-2.0`, as do the upstream `depth-anything/Depth-Anything-V2-Small` card and the `ZHKKKe/MODNet` repository. The built site lists both in `licences.txt` (foundation.md §3).
+
 Do not add any model with a non-commercial licence (DA-V2 Base/Large, RMBG-2.0, face-parsing SegFormer, Depth Pro).
 
 ## 4. Tests

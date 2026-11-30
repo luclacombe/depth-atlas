@@ -1,5 +1,5 @@
 /// <reference types="vitest/config" />
-import { createReadStream, existsSync, statSync } from 'node:fs';
+import { createReadStream, existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, normalize, resolve } from 'node:path';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
@@ -43,7 +43,122 @@ const fixturesMiddleware: Connect.NextHandleFunction = (req, res, next) => {
   createReadStream(file).pipe(res);
 };
 
+// Third-party notices (M3): every npm package whose code ends up in the build (main bundle and workers) is listed
+// with its licence text in <outDir>/licences.txt, after the models, which are not bundled: the browser
+// downloads them from Hugging Face. Model pins: src/signals/models.ts; licences checked on the model cards.
+const NOTICES_FILE = 'licences.txt'; // main.tsx links to it
+const MODEL_NOTICES = `Portrait Lab is MIT licensed: https://github.com/luclacombe/portrait-lab
+
+Models (downloaded from Hugging Face by your browser, not part of this site)
+- Depth Anything V2 Small: Apache-2.0
+  https://huggingface.co/onnx-community/depth-anything-v2-small
+  (ONNX export of https://huggingface.co/depth-anything/Depth-Anything-V2-Small)
+- MODNet: Apache-2.0
+  https://huggingface.co/Xenova/modnet
+  (ONNX export of https://github.com/ZHKKKe/MODNet)
+`;
+
+/** Packages compiled into the CSS by Tailwind (src/index.css @import), which the JS module graph does not show. */
+const CSS_PACKAGES = ['tailwindcss', 'tw-animate-css'];
+/** Copyright holders for MIT packages that ship no licence file (from their repository's LICENSE). */
+const COPYRIGHT: Record<string, string> = {
+  'onnxruntime-common': 'Microsoft Corporation',
+  'onnxruntime-web': 'Microsoft Corporation',
+};
+const MIT = (holder: string) => `MIT License
+
+Copyright (c) ${holder}
+
+Permission is hereby granted, free of charge, to any person obtaining a copy of this software and associated
+documentation files (the "Software"), to deal in the Software without restriction, including without limitation the
+rights to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies of the Software, and to permit
+persons to whom the Software is furnished to do so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all copies or substantial portions of the
+Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE
+WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR
+OTHERWISE, ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.`;
+
+/** node_modules/<pkg> (or node_modules/@scope/<pkg>) directory of a module id, if it is in a package. */
+function packageDir(id: string): string | undefined {
+  const file = id.replace(/^\0/, '').split('?')[0];
+  const at = file.lastIndexOf('/node_modules/');
+  if (at < 0) return undefined;
+  const root = at + '/node_modules/'.length;
+  const parts = file.slice(root).split('/');
+  return file.slice(0, root) + parts.slice(0, parts[0].startsWith('@') ? 2 : 1).join('/');
+}
+
+function notice(dir: string): { key: string; text: string } {
+  const pkg = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8')) as {
+    name: string;
+    version: string;
+    license?: string | { type: string };
+    homepage?: string;
+    author?: string | { name: string };
+  };
+  const licence = typeof pkg.license === 'object' ? pkg.license.type : (pkg.license ?? 'unknown');
+  const files = readdirSync(dir).filter((f) => /^(licen[cs]e|copying|notice)/i.test(f));
+  let text = files.map((f) => readFileSync(join(dir, f), 'utf8').trim()).join('\n\n');
+  if (!text) {
+    const author = typeof pkg.author === 'object' ? pkg.author.name : pkg.author;
+    const holder = COPYRIGHT[pkg.name] ?? author ?? `the ${pkg.name} authors`;
+    text = licence === 'MIT' ? MIT(holder) : '(the package ships no licence file)';
+  }
+  const key = `${pkg.name}@${pkg.version}`;
+  const head = [key, `License: ${licence}`, ...(pkg.homepage ? [pkg.homepage] : [])].join('\n');
+  return { key, text: `${head}\n\n${text}` };
+}
+
+/** One collector per build (main + each worker bundle); the main build writes the file at the end. */
+function licenceNotices(): { main: Plugin; worker: Plugin } {
+  const dirs = new Set(CSS_PACKAGES.map((name) => resolve(import.meta.dirname, 'node_modules', name)));
+  const collect: Plugin['generateBundle'] = (_, bundle) => {
+    for (const out of Object.values(bundle))
+      if (out.type === 'chunk')
+        for (const id of out.moduleIds) {
+          const dir = packageDir(id);
+          if (dir) dirs.add(dir);
+        }
+  };
+  return {
+    worker: { name: 'portrait-lab:licences-worker', apply: 'build', generateBundle: collect },
+    main: {
+      name: 'portrait-lab:licences',
+      apply: 'build',
+      generateBundle: {
+        order: 'post',
+        // workers are bundled while the main build transforms the modules that start them, so they are in `dirs`
+        handler(options, bundle, isWrite) {
+          collect.call(this, options, bundle, isWrite);
+          const notices = new Map([...dirs].map(notice).map((n) => [n.key, n.text]));
+          const keys = [...notices.keys()].sort();
+          const rule = '-'.repeat(78);
+          this.emitFile({
+            type: 'asset',
+            fileName: NOTICES_FILE,
+            source: [
+              'Portrait Lab: licences',
+              '',
+              MODEL_NOTICES,
+              `Bundled npm packages (${keys.length})`,
+              '',
+              ...keys.flatMap((k) => [rule, notices.get(k)!, '']),
+            ].join('\n'),
+          });
+        },
+      },
+    },
+  };
+}
+
+const notices = licenceNotices();
+
 const portraitLab = (): Plugin[] => [
+  notices.main,
   {
     name: 'portrait-lab:fixtures',
     apply: 'serve',
@@ -74,7 +189,7 @@ export default defineConfig({
   preview: { port: 4173, strictPort: true },
   // transformers.js ships its own ORT build: keep Vite from pre-bundling it (import.meta.url must stay intact).
   optimizeDeps: { exclude: ['@huggingface/transformers', 'onnxruntime-web'] },
-  worker: { format: 'es' },
+  worker: { format: 'es', plugins: () => [notices.worker] },
   build: { target: 'es2022', chunkSizeWarningLimit: 1024 },
   test: {
     include: ['src/**/*.test.{ts,tsx}', 'tests/unit/**/*.test.ts'],

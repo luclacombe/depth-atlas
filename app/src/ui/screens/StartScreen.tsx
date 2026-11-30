@@ -5,8 +5,12 @@ import { ReloadNotice } from '@/ui/ErrorBoundary';
 import { cn } from '@/ui/lib/utils';
 import type { Example } from '@/ui/types';
 
+const REPO = 'https://github.com/luclacombe/portrait-lab';
+
 interface Props {
   examples: Example[];
+  /** Licence notices of the build (bundled packages and models). */
+  licencesUrl?: string;
   onFile: (file: File) => void;
   busy: boolean;
   error?: string;
@@ -18,7 +22,16 @@ interface Props {
   sharedLook?: string;
 }
 
-export function StartScreen({ examples, onFile, busy, error, noWebGL, rendererFailed, sharedLook }: Props) {
+export function StartScreen({
+  examples,
+  licencesUrl,
+  onFile,
+  busy,
+  error,
+  noWebGL,
+  rendererFailed,
+  sharedLook,
+}: Props) {
   const input = useRef<HTMLInputElement>(null);
   const [over, setOver] = useState(false);
 
@@ -120,6 +133,21 @@ export function StartScreen({ examples, onFile, busy, error, noWebGL, rendererFa
           ))}
         </ul>
       )}
+
+      <footer className="text-xs text-muted-foreground">
+        <a className="underline underline-offset-2 hover:text-foreground" href={REPO}>
+          Source code
+        </a>{' '}
+        (MIT). The models, Depth Anything V2 Small and MODNet, are Apache-2.0.
+        {licencesUrl && (
+          <>
+            {' '}
+            <a className="underline underline-offset-2 hover:text-foreground" href={licencesUrl}>
+              Licences and notices
+            </a>
+          </>
+        )}
+      </footer>
     </section>
   );
 }

@@ -54,6 +54,7 @@ function route(q: URLSearchParams) {
     createRenderer,
     effects: EFFECTS,
     examples,
+    licencesUrl: `${import.meta.env.BASE_URL}licences.txt`, // written by vite.config.ts at build time
     fixture: fixture ? { name: fixture, load: loadFixture } : undefined,
   };
   return <PortraitApp deps={deps} />;
