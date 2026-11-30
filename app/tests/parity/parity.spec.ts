@@ -1,17 +1,19 @@
 // Parity tests (docs/spec/effects.md §5): the WebGL2 shaders against the Python goldens. Drives the ?parity=1 page:
 // load a fixture, render, exportPNG(1024), area-downsample to 512 as the goldens were, blur sigma 0.75, then per
-// channel MAE and p99 of the error. Every golden in fixtures/<name>/golden/index.json runs; src/effects/goldens.test.ts
-// checks that they cover every program variant and option.
+// channel MAE and p99 of the error. Every golden of every fixture runs: golden/index.json (v0) and the families'
+// index-<family>.json (looks.md §5), each golden in its subject mode (default person); the page adds the field
+// groups a look reads from the fixture's model outputs. src/effects/goldens.test.ts checks that they cover every
+// program variant and option.
 //
 // Limits (M2): the spec started at MAE 3/255 and p99 20/255. The port measures MAE <= 0.003 and p99 <= 0.1 on
 // SwiftShader and on Apple M3 / Metal, while a single wrong constant (moiré kd 0.12 -> 0.10, bands form, topo
 // width, ...) gives MAE 0.5-1 and p99 4-15, which the spec limits let through. So: MAE 0.25, p99 2, and at most
 // 200 pixels (of 262,144) off by more than 8 levels unblurred (measured: 0-44, moiré samples on a threshold).
-import { readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
 import { areaDown2, compare, decodePng, encodePng, heatmap, type Rgba } from '../lib/png';
-import { openParity } from './page';
+import { invoke, openParity, type Subject } from './page';
 
 const FIXTURES = resolve(import.meta.dirname, '../../fixtures');
 const MAE_MAX = 0.25;
@@ -24,10 +26,22 @@ interface Golden {
   preset: string;
   overrides: Record<string, unknown>;
   size: number;
+  subject?: Subject;
 }
 
-const goldens = (name: string): Golden[] =>
-  JSON.parse(readFileSync(`${FIXTURES}/${name}/golden/index.json`, 'utf8')) as Golden[];
+/** Fixtures with goldens (a, b, and c once it exists), in name order. */
+const fixtures = readdirSync(FIXTURES)
+  .filter((f) => existsSync(`${FIXTURES}/${f}/golden`))
+  .sort();
+
+/** Every golden of a fixture: index.json, then index-<family>.json in name order. */
+function goldens(name: string): Golden[] {
+  const dir = `${FIXTURES}/${name}/golden`;
+  return readdirSync(dir)
+    .filter((f) => /^index(-[\w-]+)?\.json$/.test(f))
+    .sort()
+    .flatMap((f) => JSON.parse(readFileSync(`${dir}/${f}`, 'utf8')) as Golden[]);
+}
 
 async function attach(name: string, img: Rgba) {
   await test.info().attach(name, { body: encodePng(img), contentType: 'image/png' });
@@ -87,18 +101,18 @@ for (const axis of ['y', 'x'] as const) {
   });
 }
 
-for (const fixture of ['a', 'b']) {
+test('every fixture with goldens is in the run', () => {
+  expect(fixtures).toEqual(expect.arrayContaining(['a', 'b']));
+});
+
+for (const fixture of fixtures) {
   for (const g of goldens(fixture)) {
     const stem = g.file.replace(/\.png$/, '');
-    const title = `${fixture}: ${stem} (${g.effect}/${g.preset})`;
+    const subject = g.subject ?? 'person';
+    const title = `${fixture}: ${stem} (${g.effect}/${g.preset}${subject === 'person' ? '' : `, ${subject}`})`;
     test(title, async ({ page }) => {
       await openParity(page);
-      const b64 = await page.evaluate(([f, e, p, o]) => window.__parity!.render(f, e, p, o), [
-        fixture,
-        g.effect,
-        g.preset,
-        g.overrides,
-      ] as const);
+      const b64 = await invoke(page, 'render', fixture, g.effect, g.preset, g.overrides, subject);
       const ms = await page.evaluate(() => window.__parity!.renderMs());
       const full = decodePng(Buffer.from(b64, 'base64'));
       expect([full.width, full.height]).toEqual([1024, 1024]);

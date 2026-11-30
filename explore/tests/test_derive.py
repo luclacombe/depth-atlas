@@ -214,3 +214,16 @@ def test_as_float32_matches_textures():
     f = D.derive(rng.random((32, 32, 3)), rng.random((32, 32)), disc_mask(32)).as_float32()
     for name in ("depth", "eq", "m15", "m08", "detail", "eqBg", "detBg", "lumBg", "normal"):
         assert getattr(f, name).dtype == np.float32
+
+
+def test_lum_n_is_the_labs_bayer_hd_stretch():
+    """T3's lumN (engine.md 4.1) over the whole image, mask ignored: the lab's float32 formula to float32 rounding;
+    a flat photo gives 0."""
+    rng = np.random.default_rng(5)
+    img = (rng.random((32, 32, 3)) * 255).astype(np.uint8)
+    f = D.derive(img, rng.random((32, 32)), np.zeros((32, 32), np.float32))
+    lum = img.astype(np.float32) / 255 @ D.LUM_W
+    lab = np.clip((lum - np.percentile(lum, 2)) / (np.ptp(lum) + 1e-6), 0, 1)  # round2.bayer_hd's `ln`
+    np.testing.assert_allclose(f.lumN, lab, rtol=0, atol=3e-7)
+    flat = D.derive(np.full((32, 32, 3), 128, np.uint8), rng.random((32, 32)), disc_mask(32))
+    assert (flat.lumN == 0).all()

@@ -1,25 +1,57 @@
-// WebGL2 renderer (docs/spec/effects.md §2). Implements the Renderer contract.
+// WebGL2 renderer (docs/spec/effects.md §2, engine.md §4.3). Implements the Renderer contract.
 // Every render happens at REF_SIZE into an off-screen RGBA8 texture with mipmaps; the canvas, the avatar rail
 // (toBitmap) and the export (exportPNG) are all downscales of that one image.
-import type { RawSignals } from '@/core/signals';
-import { REF_SIZE } from '@/core/signals';
+// Base textures T0 to T3 come with every photo (setSignals); field groups only when a look needs them (addFields).
+import type { LookId } from '@/core/effects';
 import {
+  FieldsMissing,
   WebGL2Unavailable,
   type CreateRenderer,
-  type EffectId,
   type FieldGroup,
+  type FieldInputs,
   type Params,
   type Renderer,
 } from '@/core/renderer';
-import { fragmentSource, shaderInputs, type UniformValue } from '@/effects/programs';
+import type { RawSignals } from '@/core/signals';
+import { REF_SIZE } from '@/core/signals';
+import { fragmentSource, programFor, shaderInputs, type UniformValue } from '@/effects/programs';
+import type { DeriveRequest, DeriveResponse } from './derive-host';
+import { CHANNELS, type GroupTextureFormat, type GroupTextureName } from './fields/types';
 import blitFrag from './shaders/blit.frag.glsl?raw';
 import fullscreenVert from './shaders/fullscreen.vert.glsl?raw';
-import type { DeriveRequest, DeriveResponse } from './derive.worker';
 
 const N = REF_SIZE;
 const LEVELS = Math.log2(N) + 1;
 
-type Packed = { size: number; t0: Float32Array; t1: Float32Array; t2: Float32Array };
+type SamplerName = 'uT0' | 'uT1' | 'uT2' | 'uT3' | GroupTextureName;
+/** Texture units fixed by sampler name (engine.md §4.3; WebGL2 guarantees 16), so no look picks its own. */
+export const UNITS: Record<SamplerName, number> = {
+  uT0: 0,
+  uT1: 1,
+  uT2: 2,
+  uT3: 3,
+  uRelief: 4,
+  uEdges: 5,
+  uF0: 6,
+  uF1: 7,
+  uD0: 8,
+  uD1: 9,
+  uBlocks: 10,
+  uTone: 11,
+};
+
+/** The base textures, in Packed order: T0 to T2 RGBA32F (effects.md §1), T3 RG32F (lumN, ds). */
+const BASE: { name: SamplerName; format: GroupTextureFormat }[] = [
+  { name: 'uT0', format: 'RGBA32F' },
+  { name: 'uT1', format: 'RGBA32F' },
+  { name: 'uT2', format: 'RGBA32F' },
+  { name: 'uT3', format: 'RG32F' },
+];
+
+/** CPU copies of the base textures (58.7 MB), kept to rebuild them after a context loss. */
+type Packed = { size: number; data: [Float32Array, Float32Array, Float32Array, Float32Array] };
+type DeriveOk<T extends DeriveRequest['type']> = Extract<DeriveResponse, { ok: true; type: T }>;
+type Bound = { name: SamplerName; tex: WebGLTexture };
 
 interface Program {
   prog: WebGLProgram;
@@ -29,11 +61,14 @@ interface Program {
 export interface RenderStats {
   deriveMs?: number;
   uploadMs?: number;
+  /** Worker time of the last addFields of each group. */
+  groupMs?: Partial<Record<FieldGroup, number>>;
   subjectFallback?: boolean;
   backgroundFallback?: boolean;
 }
 
-/** Runs derive in a module worker. One request at a time is plenty (once per photo). */
+/** Runs derive and the field groups in a module worker, which keeps the current photo's GroupFields. The worker
+ * handles requests in the order they were sent, so a group asked for after setSignals is computed on that photo. */
 class DeriveClient {
   private worker: Worker | undefined;
   private seq = 0;
@@ -50,7 +85,7 @@ class DeriveClient {
         if (!p) return;
         this.pending.delete(e.data.id);
         if (e.data.ok) p.resolve(e.data);
-        else p.reject(new Error(`derive failed: ${e.data.message}`));
+        else p.reject(new Error(`derive worker: ${e.data.message}`));
       };
       this.worker.onerror = (e) => {
         for (const p of this.pending.values()) p.reject(new Error(`derive worker: ${e.message}`));
@@ -60,16 +95,21 @@ class DeriveClient {
     return this.worker;
   }
 
-  derive(raw: RawSignals): Promise<Extract<DeriveResponse, { ok: true }>> {
-    const id = ++this.seq;
-    const req: DeriveRequest = {
-      id,
-      raw: { size: raw.size, image: raw.image, depth: raw.depth, mask: raw.mask },
-    };
+  private send<T extends DeriveRequest['type']>(req: DeriveRequest & { type: T }): Promise<DeriveOk<T>> {
     return new Promise((resolve, reject) => {
-      this.pending.set(id, { resolve: resolve as (r: DeriveResponse) => void, reject });
+      // replies are matched by id, so the reply to a T request is a T reply
+      this.pending.set(req.id, { resolve: resolve as (r: DeriveResponse) => void, reject });
       this.w.postMessage(req); // structured clone: a copy, never a transfer of the caller's buffers
     });
+  }
+
+  derive(raw: RawSignals) {
+    const { size, image, depth, mask } = raw;
+    return this.send({ id: ++this.seq, type: 'derive', raw: { size, image, depth, mask } });
+  }
+
+  group(group: FieldGroup, input: FieldInputs[FieldGroup]) {
+    return this.send({ id: ++this.seq, type: 'group', group, input });
   }
 
   dispose() {
@@ -109,17 +149,61 @@ function link(gl: WebGL2RenderingContext, vs: string, fs: string): WebGLProgram 
   return prog;
 }
 
+/** Sets one uniform. Exported for its unit test (a fake gl records the calls). */
+export function applyUniform(
+  gl: Pick<WebGL2RenderingContext, 'uniform1i' | 'uniform1f' | 'uniform3f' | 'uniform4fv'>,
+  l: WebGLUniformLocation,
+  v: UniformValue,
+) {
+  if (typeof v === 'boolean') gl.uniform1i(l, v ? 1 : 0);
+  else if (typeof v === 'number') gl.uniform1f(l, v);
+  else if (Array.isArray(v)) gl.uniform3f(l, v[0], v[1], v[2]);
+  else if ('vec4' in v) {
+    if (v.vec4.length % 4 !== 0) throw new Error(`vec4 array uniform: ${v.vec4.length} values`);
+    gl.uniform4fv(l, new Float32Array(v.vec4)); // element 0's location sets the elements after it too
+  } else gl.uniform1i(l, v.int);
+}
+
+/** An immutable float32 texture, NEAREST (only texelFetch reads it; filtering float32 needs an extension). */
+function floatTexture(gl: WebGL2RenderingContext, format: GroupTextureFormat, size: number): WebGLTexture {
+  const internal = { R32F: gl.R32F, RG32F: gl.RG32F, RGBA32F: gl.RGBA32F }[format];
+  const t = gl.createTexture()!;
+  gl.bindTexture(gl.TEXTURE_2D, t);
+  gl.texStorage2D(gl.TEXTURE_2D, 1, internal, size, size);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  return t;
+}
+
+function uploadFloat(
+  gl: WebGL2RenderingContext,
+  t: WebGLTexture,
+  format: GroupTextureFormat,
+  size: number,
+  data: Float32Array,
+) {
+  const layout = { R32F: gl.RED, RG32F: gl.RG, RGBA32F: gl.RGBA }[format];
+  gl.bindTexture(gl.TEXTURE_2D, t);
+  gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, size, size, layout, gl.FLOAT, data);
+}
+
 class GLRenderer implements Renderer {
   private readonly gl: WebGL2RenderingContext;
   private readonly deriver = new DeriveClient();
   private programs = new Map<string, Program>();
   private blit: Program | undefined;
-  private fieldTex: WebGLTexture[] = [];
+  private baseTex: Bound[] = [];
+  /** Field groups on the GPU for the current photo; none survive setSignals or a context loss. */
+  private groups = new Map<FieldGroup, Bound[]>();
+  /** Bumped by setSignals: a group computed for an older photo is dropped when it arrives. */
+  private generation = 0;
   private target: WebGLTexture | null = null;
   private fbo: WebGLFramebuffer | null = null;
   private vao: WebGLVertexArrayObject | null = null;
   private packed: Packed | undefined;
-  private last: { effect: EffectId; params: Params } | undefined;
+  private last: { look: LookId; params: Params } | undefined;
   private rendered = false;
   private pixels: Uint8ClampedArray | undefined; // y-down RGBA of the last render (lazy)
   private lost = false;
@@ -148,7 +232,10 @@ class GLRenderer implements Renderer {
     this.lost = true;
     this.programs.clear();
     this.blit = undefined;
-    this.fieldTex = [];
+    this.baseTex = [];
+    // Groups have no CPU copy (up to 84 MB for a rare event): render() throws FieldsMissing until the caller adds
+    // them again (engine.md §4.3).
+    this.groups.clear();
     this.target = this.fbo = this.vao = null;
   };
 
@@ -160,7 +247,12 @@ class GLRenderer implements Renderer {
     try {
       this.initGL();
       if (this.packed) this.upload(this.packed);
-      if (this.last) this.render(this.last.effect, this.last.params);
+      // A look that reads field groups waits for the caller to add them again (the caller listens for
+      // webglcontextrestored too); until it renders, the new target is empty, so only pixels read back before the
+      // loss can be exported.
+      if (this.last && this.missing(this.last.look).length === 0)
+        this.render(this.last.look, this.last.params);
+      else this.rendered = false;
     } catch (err) {
       console.error('WebGL context restore failed', err);
     }
@@ -176,7 +268,7 @@ class GLRenderer implements Renderer {
     this.blit = this.makeProgram(blitFrag);
   }
 
-  /** GPU memory (~54 MB) is allocated on the first setSignals, not when the renderer is created. */
+  /** GPU memory (64 MB: T0 to T3 and the target) is allocated on the first setSignals, not at creation. */
   private ensureTextures() {
     if (this.target) return;
     const gl = this.gl;
@@ -195,17 +287,7 @@ class GLRenderer implements Renderer {
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     if (status !== gl.FRAMEBUFFER_COMPLETE && !gl.isContextLost())
       throw new Error(`off-screen framebuffer incomplete: 0x${status.toString(16)}`);
-    // field textures: RGBA32F, NEAREST (only texelFetch reads them; float32 filtering would need an extension)
-    this.fieldTex = [0, 1, 2].map(() => {
-      const t = gl.createTexture()!;
-      gl.bindTexture(gl.TEXTURE_2D, t);
-      gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA32F, N, N);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-      gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-      return t;
-    });
+    this.baseTex = BASE.map(({ name, format }) => ({ name, tex: floatTexture(gl, format, N) }));
   }
 
   private makeProgram(fragment: string): Program {
@@ -219,17 +301,28 @@ class GLRenderer implements Renderer {
   }
 
   private upload(p: Packed) {
-    const gl = this.gl;
     if (p.size !== N) throw new Error(`fields must be ${N}x${N}, got ${p.size}`);
     this.ensureTextures();
-    [p.t0, p.t1, p.t2].forEach((data, i) => {
-      gl.bindTexture(gl.TEXTURE_2D, this.fieldTex[i]);
-      gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, N, N, gl.RGBA, gl.FLOAT, data);
-    });
+    BASE.forEach(({ format }, i) => uploadFloat(this.gl, this.baseTex[i].tex, format, N, p.data[i]));
+  }
+
+  private dropGroups() {
+    if (!this.gl.isContextLost())
+      for (const bound of this.groups.values()) for (const b of bound) this.gl.deleteTexture(b.tex);
+    this.groups.clear();
+  }
+
+  /** The look's field groups (LookInfo.fields) that are not on the GPU. */
+  private missing(look: LookId): FieldGroup[] {
+    return programFor(look).info.fields.filter((g) => !this.groups.has(g));
   }
 
   async setSignals(raw: RawSignals): Promise<{ subjectFound: boolean }> {
+    if (this.disposed) throw new Error('renderer disposed');
     if (raw.size !== N) throw new Error(`RawSignals.size must be ${N}`);
+    // a new photo or mask: every group belongs to the old one
+    this.generation++;
+    this.dropGroups();
     const res = await this.deriver.derive(raw);
     // derive's subject fallback (mask under 1% of the frame) is exactly "no subject found"
     const found = { subjectFound: !res.subjectFallback };
@@ -238,7 +331,7 @@ class GLRenderer implements Renderer {
     this.stats.subjectFallback = res.subjectFallback;
     this.stats.backgroundFallback = res.backgroundFallback;
     const t = performance.now();
-    this.packed = { size: res.size, t0: res.t0, t1: res.t1, t2: res.t2 };
+    this.packed = { size: res.size, data: [res.t0, res.t1, res.t2, res.t3] };
     this.rendered = false;
     this.pixels = undefined;
     // lost: webglcontextrestored uploads the cached fields
@@ -247,23 +340,49 @@ class GLRenderer implements Renderer {
     return found;
   }
 
-  // M5 contract stubs (engine.md §4.3): no look reads a field group until unit U4a builds them.
-  async addFields(group: FieldGroup): Promise<void> {
-    throw new Error(`field group ${group}: not built yet (M5 U4a)`);
+  /**
+   * Derives one group in the worker (for the photo of the latest setSignals) and uploads it. Resolves without
+   * uploading when the result is stale (setSignals ran since; hasFields stays false, so render() throws
+   * FieldsMissing and the caller prepares again) or the group is already there. Rejects while the context is lost,
+   * so a caller does not recompute the group in a loop: it prepares again after webglcontextrestored.
+   */
+  async addFields<G extends FieldGroup>(group: G, input: FieldInputs[G]): Promise<void> {
+    if (this.disposed) throw new Error('renderer disposed');
+    if (this.groups.has(group)) return;
+    const generation = this.generation;
+    const res = await this.deriver.group(group, input);
+    if (generation !== this.generation || this.disposed || this.groups.has(group)) return;
+    this.stats.groupMs = { ...this.stats.groupMs, [group]: res.ms };
+    if (this.lost || this.gl.isContextLost()) throw new Error('WebGL context lost');
+    for (const t of res.textures) {
+      const want = t.size * t.size * CHANNELS[t.format];
+      if (t.data.length !== want)
+        throw new Error(`${group}: ${t.name} has ${t.data.length} values, not ${want}`);
+    }
+    this.groups.set(
+      group,
+      res.textures.map((t) => {
+        const tex = floatTexture(this.gl, t.format, t.size);
+        uploadFloat(this.gl, tex, t.format, t.size, t.data);
+        return { name: t.name, tex };
+      }),
+    );
   }
 
-  hasFields(): boolean {
-    return false;
+  hasFields(group: FieldGroup): boolean {
+    return this.groups.has(group);
   }
 
-  render(effect: EffectId, params: Params): void {
+  render(look: LookId, params: Params): void {
     // throws EffectNotImplemented (or a bad-param error) before touching state
-    const { variant, uniforms } = shaderInputs(effect, params);
-    this.last = { effect, params: { ...params } };
-    // The cached pixels belong to the previous look: drop them now, so an export while the context is lost
-    // (render below returns early) fails instead of returning the old look.
+    const { variant, uniforms } = shaderInputs(look, params);
+    // The cached pixels belong to the previous look: drop them now, so an export while the context is lost (render
+    // returns early below) or while the look's groups are missing fails instead of returning the old look.
     this.rendered = false;
     this.pixels = undefined;
+    const missing = this.missing(look);
+    if (missing.length) throw new FieldsMissing(look, missing);
+    this.last = { look, params: { ...params } };
     const gl = this.gl;
     // isContextLost: the context can be gone before the webglcontextlost event has run
     if (this.lost || this.disposed || !this.packed || gl.isContextLost()) return;
@@ -274,17 +393,22 @@ class GLRenderer implements Renderer {
       this.programs.set(variant.key, prog);
     }
 
-    // 1. effect at N x N into the off-screen target
+    // 1. the look at N x N into the off-screen target
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo);
     gl.viewport(0, 0, N, N);
     gl.useProgram(prog.prog);
     gl.bindVertexArray(this.vao);
-    ['uT0', 'uT1', 'uT2'].forEach((name, i) => {
-      gl.activeTexture(gl.TEXTURE0 + i);
-      gl.bindTexture(gl.TEXTURE_2D, this.fieldTex[i]);
-      gl.uniform1i(this.loc(prog, name), i);
-    });
-    for (const [name, v] of Object.entries(uniforms)) this.setUniform(prog, name, v);
+    // the base textures always, groups only for the looks that read them, each on its fixed unit
+    const bound = [...this.baseTex, ...programFor(look).info.fields.flatMap((g) => this.groups.get(g)!)];
+    for (const { name, tex } of bound) {
+      gl.activeTexture(gl.TEXTURE0 + UNITS[name]);
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+      gl.uniform1i(this.loc(prog, name), UNITS[name]);
+    }
+    for (const [name, v] of Object.entries(uniforms)) {
+      const l = this.loc(prog, name);
+      if (l !== null) applyUniform(gl, l, v); // null: optimised out
+    }
     gl.drawArrays(gl.TRIANGLES, 0, 3);
 
     // 2. mipmaps, then a trilinear downscale into the canvas
@@ -301,16 +425,6 @@ class GLRenderer implements Renderer {
 
     this.rendered = true;
     this.pixels = undefined;
-  }
-
-  private setUniform(p: Program, name: string, v: UniformValue) {
-    const gl = this.gl;
-    const l = this.loc(p, name);
-    if (l === null) return; // optimised out
-    if (typeof v === 'boolean') gl.uniform1i(l, v ? 1 : 0);
-    else if (typeof v === 'number') gl.uniform1f(l, v);
-    else if (Array.isArray(v)) gl.uniform3f(l, v[0], v[1], v[2]);
-    else gl.uniform1i(l, v.int);
   }
 
   /** RGBA8 of the last render, rows top-down (image order). */
@@ -365,7 +479,8 @@ class GLRenderer implements Renderer {
     if (!gl.isContextLost()) {
       for (const p of this.programs.values()) gl.deleteProgram(p.prog);
       if (this.blit) gl.deleteProgram(this.blit.prog);
-      for (const t of this.fieldTex) gl.deleteTexture(t);
+      for (const b of this.baseTex) gl.deleteTexture(b.tex);
+      this.dropGroups();
       gl.deleteTexture(this.target);
       gl.deleteFramebuffer(this.fbo);
       gl.deleteVertexArray(this.vao);

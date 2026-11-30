@@ -1,0 +1,15 @@
+{
+ "case": "t3_fixture_a",
+ "arrays": [
+  {
+   "name": "index",
+   "length": 4096
+  },
+  {
+   "name": "lumN",
+   "length": 4096
+  }
+ ],
+ "n": 1024,
+ "fixture": "a"
+}

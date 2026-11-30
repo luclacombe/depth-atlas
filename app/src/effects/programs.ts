@@ -11,8 +11,10 @@ import moireSrc from './shaders/moire.frag.glsl?raw';
 import topoSrc from './shaders/topo.frag.glsl?raw';
 import { BANDS, DEPTH, MOIRE, TOPO } from './meta';
 
-/** A uniform value: float, bool, vec3 (colours) or int (`{ int: n }`). */
-export type UniformValue = number | boolean | [number, number, number] | { int: number };
+/** A uniform value: float, bool, vec3 (colours), int (`{ int: n }`) or a vec4 array (`{ vec4: [x, y, z, w, ...] }`,
+ * flat, e.g. a palette's `uRamp`: looks.md §2.3). */
+export type UniformValue =
+  number | boolean | [number, number, number] | { int: number } | { vec4: readonly number[] };
 
 export interface ProgramVariant {
   /** Program cache key, one per (effect, style). */

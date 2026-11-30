@@ -12,14 +12,24 @@ export interface PerfResult {
   iters: number;
 }
 
+export type Subject = 'person' | 'scene' | 'object';
+export type FieldGroup = 'relief' | 'tone' | 'fourier' | 'edges' | 'dino';
+
 export interface ParityApi {
   render(
     fixture: string,
     effect: string,
     preset: string,
     overrides?: Record<string, unknown>,
+    subject?: Subject,
   ): Promise<string>;
-  draw(fixture: string, effect: string, preset: string, overrides?: Record<string, unknown>): Promise<void>;
+  draw(
+    fixture: string,
+    effect: string,
+    preset: string,
+    overrides?: Record<string, unknown>,
+    subject?: Subject,
+  ): Promise<void>;
   exportPNG(): Promise<string>;
   coordinate(axis: 'x' | 'y'): Promise<string>;
   renderMs(): number | undefined;
@@ -27,7 +37,17 @@ export interface ParityApi {
   restoreContext(): Promise<void>;
   perf(fixture: string, looks: { effect: string; preset: string }[], iters: number): Promise<PerfResult[]>;
   gpu(): string;
-  stats(): { deriveMs?: number; uploadMs?: number; subjectFallback?: boolean; backgroundFallback?: boolean };
+  stats(): {
+    deriveMs?: number;
+    uploadMs?: number;
+    groupMs?: Partial<Record<FieldGroup, number>>;
+    subjectFallback?: boolean;
+    backgroundFallback?: boolean;
+  };
+  addFields(group: FieldGroup, fill?: number, length?: number): Promise<void>;
+  hasFields(group: FieldGroup): boolean;
+  requireFields(effect: string, groups: FieldGroup[]): void;
+  glError(): number;
 }
 
 export async function openParity(page: Page) {
