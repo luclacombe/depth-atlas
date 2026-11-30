@@ -1,71 +1,174 @@
 # UI
 
-Owns `app/src/ui/` (including shadcn components) and `tests/e2e/` UI specs. M1 builds a bare version (upload, crop, preview, export button); the M2 UI session builds the rest. Uses only `SignalsApi`, `CreateRenderer` / `Renderer` and `EFFECTS` from the contracts ([README.md](README.md#3-contracts-the-only-shared-code)), all passed in as props by `main.tsx`. The UI creates one renderer for the preview canvas (`createRenderer(canvas)`) and calls `render(effect, params)` on changes. With `?fixture=<name>` it skips upload/crop/compute and calls `renderer.setSignals(await loadFixture(name))`.
+Status: spec, 2026-11-30, from the UX session's design canvas "Depth Atlas UX", page "v2 Lab" (private Claude artifact https://claude.ai/artifact/1ZK9ahVGoMxesEs76xKvJf), agreed with the owner after three rounds. Replaces the v0 UI spec. Built in M8 ([engine.md](engine.md) section 11). Until then the v0 UI stays as it is; the v0 decisions that carry over are marked "kept from v0".
 
-## 1. Flow
+Owns `app/src/ui/` (including shadcn components) and `tests/e2e/` UI specs. Uses only the contracts: `CreateEngine` / `Engine`, `ModelStore`, `LOOKS` / `FAMILIES` / `PALETTES` and `core/params.ts`, passed in or imported as data ([README.md](README.md#3-contracts-the-only-shared-code)). The UI knows nothing per look except `MAIN_MAX`.
 
-1. **Start**: a short pitch ("Turn your photo into a depth-made avatar. Runs entirely in your browser."), a drop zone / file button, and 3 example results (static `public/examples/*.webp`). Privacy line visible here: the photo never leaves your device; the models (about 35-125 MB, once) download from Hugging Face. M1: the text says "about 70 to 115 MB": the M0 spike measured ~114 MB for the WebGPU set (incl. the ORT wasm) and ~67 MB for the WASM set. M3: measured on the live site (2026-11-30): 119.5 MB for the WebGPU set (depth fp32 99.1 + MODNet fp16 13.0 + ORT wasm 6.8 + app 0.6; the spike's 114 was MiB) and about 70 MB for the WASM set, so the text now says "about 70 to 120 MB". If WebGL2 is unavailable (`createRenderer` throws `WebGL2Unavailable`), say so plainly here, with the browsers that work, instead of the drop zone.
-   M3: any other `createRenderer` error shows a plain-language message here with the error text and a Reload button (no drop zone). One top-level React error boundary (`ui/ErrorBoundary.tsx`, mounted in `main.tsx`) does the same for anything that throws while rendering, so an unexpected error never leaves a blank page.
-   M2: a link with a look in its hash says so here ("This link holds a look: Moiré, Accent"); the look is applied once the photo is ready.
-2. **Crop**: `react-easy-crop`, square, with a round overlay showing what an avatar shows; pan + zoom by pointer, touch and keyboard. Starts as a top-centred square of side `min(W, H)`. "Continue".
-3. **Processing**: progress per model download (MB loaded / total, first time only) and per stage; "Using slower mode" note when `backend` is `wasm`; cancel returns to crop.
-   M2: `ModelLoadFailed` and `OutOfMemory` get plain-language messages (with the retry); other errors keep their text.
-4. **Editor**: the main screen (below). "New photo" and "Change crop" return to steps 1/2 (signals recomputed only if the crop changed).
+## 1. Who it is for
 
-## 2. Editor layout
+A personal project that shows the maths and the ML behind each image, not a consumer filter app. Most users know some ML. Three ways to use it, served by one screen through progressive disclosure:
 
-Mobile first (single column), two columns from `md`:
+1. **Pick**: browse looks on a sample photo, open your own, pick a look and a preset, export.
+2. **Tweak**: the look's main parameters, presets as starting points, randomise with a seed.
+3. **Experiment**: every parameter, the intermediate fields, two looks composed, the recipe as JSON, link and CLI command.
 
-- **Preview**: the render, square, as large as fits. Press-and-hold (or a toggle) shows the original crop for comparison.
-  M2: a "Hold to compare" button over the preview (pointer held, or Space / Enter held from the keyboard; `aria-pressed` while held), plus a mouse press on the preview itself; a screen reader's activation (a click with no pointer or key) toggles it. The original is `RawSignals.image` (a copy), so it also works with fixtures. A look the renderer cannot draw (it throws, e.g. `EffectNotImplemented` for an effect without a shader) shows a message over the preview instead of the stale image, the rail shows empty circles and Export is disabled; controls keep working. Export is also disabled until the first frame of a photo is drawn.
-- **Avatar rail**: the same render in circles at 296 (GitHub's profile size; CSS-scaled down to fit a 360 px screen), 96 and 40 px, shown on GitHub dark (`#0d1117`) and light (`#ffffff`) page backgrounds. Read-only. Images come from `renderer.toBitmap(size)`, refreshed at most about 5 times per second during slider drags and on release. This is the "will it work as an avatar" check, and the app's signature element.
-  M2: bitmaps are requested at `size x devicePixelRatio` (at most 1024) so the circles are sharp on HiDPI screens, and drawn with GitHub's 1 px avatar border. Throttle: leading + trailing, 200 ms; a slider release (or keyboard step) refreshes at once. The dark and light panels are stacked under the preview; 96 and 40 sit beside the 296 circle when the panel is wide enough. The 296 circle is shown at true size except on phones, where it scales down to fit.
-- **Effect tabs**: Depth, Moiré, Bands, Topo (from `EFFECTS`), Moiré selected by default.
-  M2: each effect keeps its last look for the session, so switching tabs and back keeps edits.
-- **Preset chips** for the current effect; the active preset is highlighted until a param is edited ("Custom").
-  M2: the Custom chip names the preset the look started from ("Custom from Accent"; the preview label says "Custom (from Accent)").
-- **Controls**, generated from the effect's `Param[]`. A param with `when` is hidden unless all its conditions hold (for example `angle` only for moiré classic).
-  `number` -> slider with value readout and keyboard steps; `color` -> swatch + native colour input + hex field; `select` -> segmented control (<= 4 options) or select; `boolean` -> switch.
-  Group: first the 3-4 most important params (style, main colours, wavelength / count), the rest under "Advanced". This ordering list is the only per-effect knowledge in the UI.
-  M2: the segmented control is a Radix toggle group (`radiogroup`); more than 4 options use the native `<select>` (best on phones, no new dependency). Hex fields take `#rgb`, `rgb` or `#rrggbb` and revert on blur if invalid. Units in readouts / `aria-valuetext` exist only for moiré `lambda` (px) and `angle` (degrees). M3: they are `Param.unit` in `effects/meta.ts` (the `UNITS` map in `ui/look.ts` is gone), so the ordering list is the UI's only per-effect knowledge. Advanced is a `<details>` whose open state survives tab switches. At most 4 params come first; an ordering list may name more, and the first 4 visible ones are used (moiré RGB: style, wavelength, depth cycles).
-- **Actions**: Shuffle, Reset, Copy link, Export.
-  Shuffle = pick a random preset, then move each `number` param to a random value within ±25% of its range around the preset's value. Colours, selects and booleans keep the preset's values (random colours look bad; a random style changes the effect too much).
-  M2: Reset returns to the preset the current look started from (for Shuffle: the preset it picked; for a restored custom link: the default look) and is disabled while the look is an unedited preset. Actions sit at the top of the controls panel.
+Tone: calm and precise. Name the models and algorithms, show the formula and the fields. Keep words, numbers and badges to what a decision needs: no stat lines, no per-stage timings, no tag clouds. Sizes and timings appear only where the user decides something (a download confirm, the model library).
+
+## 2. Screens
+
+### 2.1 Home
+
+The home page is the catalogue, usable before any upload. Everything on it is static: thumbnails rendered offline from fixture b.
+
+- Header: "Depth Atlas", links Looks, Pipeline, Models, CLI, Source; primary button "Open a photo".
+- Hero: a large render of the selected look on the sample photo with its label; beside it one sentence ("Neural depth maps and real-time shaders that redraw any photo.") and one line ("Runs in your browser. The photo never leaves the device."). No formula here (owner).
+- Pipeline: one card per stage, each an image of the field it produces with the stage name: image (photo, cropped), depth (Depth Anything V2 Small), mask (MODNet), eq (rank equalisation), normals (normals from ∇d), fft (FFT, on demand), output (fragment shader). No sizes or timings.
+- Looks: one row per family, family name on the left, look tiles (thumbnail + label) on the right. Clicking a tile changes the hero. Opening a photo from here keeps the selected look.
+
+Phone: header with the name only; hero image and look label; families as horizontal strips of 76 px tiles; "Open a photo" in a sticky bottom bar. The pipeline section is desktop only.
+
+### 2.2 Open and crop (kept from v0, changed)
+
+File button, drop zone and paste. Crop with `react-easy-crop`, square (no round overlay: the profile-picture circle is no longer the centre of the design). Unsupported files say which types work. WebGL2 missing and other `createEngine` errors: a plain message with the error text and Reload, as v0. The top-level error boundary stays.
+
+### 2.3 First run: the pipeline running
+
+Shown when `setPhoto` takes longer than about 1 s (first run, or WASM); otherwise the editor opens directly. It is the loading screen of the first run, not a tutorial.
+
+- A square image that shows each field as soon as it exists: the photo, then depth, mask, eq, normals, then the output, crossfading (no motion with `prefers-reduced-motion`).
+- Under it a bare step list, mono, one line each, a mark per state (done ✓, current ›, pending blank): `fetch depth-anything-v2-small`, `fetch modnet`, `depth`, `mask`, `derive`, `upload fields`, `render`. Fetch lines are omitted when the model is cached. A fetch line in progress shows a thin progress bar under it, no numbers.
+- Cancel returns to crop. Errors replace the current step's mark with a message and Retry (v0's `ModelLoadFailed` and `OutOfMemory` texts kept). No explanation paragraph; the backend shows only as a one-line note when it is WASM ("WASM backend: about 10 times slower").
+
+### 2.4 Editor
+
+Desktop, three columns; phone, one column (2.6).
+
+**Header**: "Depth Atlas" (to home); subject mode as a segmented control `person | scene | object ↓` (the ↓ marks a download; its tooltip gives model and size); "+ Compose"; "Recipe"; "Export PNG" (primary). No file name, backend or timing line (owner: too much).
+
+**Look rail** (left): families as small caps headings, looks as rows (26 px thumbnail, label). Looks whose model is not downloaded carry ↓. Saved recipes appear at the top under "Saved" once there are any.
+
+**Preview** (centre):
+- Field tabs over the preview: `output` (the look), `image`, `depth`, `eq`, `mask`, `normals`, and the groups this photo has computed (`edges`, `dino`, `spectrum`). Picking a tab shows that field through a fixed colour map (engine dependency D1). One mono caption under the preview names the field and its source ("depth: Depth Anything V2 Small"), nothing more.
+- Hold to compare (kept from v0): button over the preview, pointer or Space / Enter held, shows the crop.
+- A look whose groups are not ready shows its preparation inline in the preview (2.3's step list, short), or the download confirm (3.3).
+
+**Inspector** (right):
+1. Look label, preset name, "edited" mark once a param differs from the preset.
+2. The look's formula, one or two lines, STIX Two italic (engine dependency D2). Parameters are shown by the same symbols as the formula, so each slider maps to a term (the owner liked this).
+3. Preset chips (every preset of the look; `presets[0]` first).
+4. The first `MAIN_MAX` visible params of `main`, open.
+5. "All parameters": the rest, folded, in `params` order.
+6. Randomise (seed shown, "seed 4821") and Reset.
+
+A param row: symbol (if any) and label, a number field with unit, a slider under them. Hints are tooltips (and `aria-describedby`), never visible text.
+
+### 2.5 Compose
+
+Two looks combined, presented as an equation so the user sees what each look contributes (the owner did not understand mixing until it was shown this way).
+
+- A row of three images: **A** (base look) `+` **B** (second look) `=` **C** (the result). A and B have a look picker on their label (▾).
+- Under A and B a mono tag says which part is taken. In `chroma` mode the A image shows only A's luma (grey) and the B image only B's chroma (colour at constant brightness): for moiré + features, the stripes come from moiré and the colour per region from DINOv2's first three PCA components. In the other modes both show in full.
+- Controls: `B gives` = `chroma | multiply | over`; `where (m)` = `all | subject | background`; `α` slider 0..1.
+- Formula: `C = lerp(A, X, α·m)` and one line for X: chroma `X = (Y(A), CbCr(B))`, multiply `X = A ⊙ B`, over `X = B`. Y and CbCr are BT.601 YCbCr.
+- The inspector edits the selected layer (click A or B). The recipe panel sits on the right.
+
+Only two layers. More would need a layer list and blend order, for little gain. "Single look" returns to the editor with A.
+
+### 2.6 Phone editor
+
+Header: back, look label · preset, Recipe, Export. Preview full width (about 330 px tall), field tabs scrolling under it, then the inspector as one scrolling column: formula, preset chips, main params, "All parameters +", "Compose +". Looks are picked from the home strips or from a sheet opened by tapping the look label. Compose on phone: the A + B = C row at 110 px per tile above the preview, controls in the sheet.
+
+### 2.7 Recipe
+
+A recipe is everything needed to redraw the image on any photo, never the photo.
+
+Recipe panel (button in the editor; always open in Compose) with tabs:
+- `json`: the canonical form, `{ v: 1, subject, a: { look, preset?, params }, b?: { look, preset?, params }, mode?, where?, mix? }`; `params` lists only values that differ from the preset.
+- `link`: the app URL with the hash (section 4).
+- `code`: the hash's query string, base64url, for pasting (same content as the link).
+- `cli`: `npx depth-atlas render photo.jpg --recipe '<code>' -o out.png` (needs `--recipe`, dependency D5).
+
+Copy and Paste buttons. Paste accepts any of the four forms. "Save" stores it in `localStorage` under a name; saved recipes show in the look rail. Storage failure (private mode) hides Save, nothing else.
+
+### 2.8 Model library ("Models" in the header)
+
+One row per catalogue entry: label, task, licence, state (not downloaded, downloading with progress, ready, evicted), size, Download or Delete, and the upstream credit. One example image per model: the field it produces on fixture b (depth, mask, edges, the DINO PCA colours; for BiRefNet the object mask on fixture c). The evicted notice shows once, as engine.md 7.2. Not drawn on the canvas yet; owner review in M8.
+
+### 2.9 Export (kept from v0, simplified)
+
+Dialog with size 1024 / 512 / 460, editable file name `depth-atlas-<look>-<preset|custom>.png` (sanitised, `.png` enforced), Download. A small round preview stays in the dialog as an option ("as avatar"), not in the editor. Errors inline with Try again.
 
 ## 3. Behaviour
 
-- State: one reducer `{ stage, source, crop, signalsReady, effect, params, presetId | 'custom' }`. Rendering is a side effect: on any params change, `requestAnimationFrame` -> `renderer.render(effect, params)`. Slider drags render every frame.
-- URL hash holds `effect` + `params` (`encodeParams`); loading a URL with a hash applies it after signals are ready. The image is never put in the URL or storage.
-  M2: besides Copy link (which writes the hash, then copies the full URL, with an "in the address bar" fallback when the clipboard is refused), the address bar follows the look in the editor via `history.replaceState`, debounced 400 ms (Safari limits the call rate), so a reload keeps it. A hash whose params equal a preset restores that preset; any other is "Custom".
-- Export dialog: size 1024 (default) / 512 / 460; file name `depth-atlas-<effect>-<preset>.png`; download via an object URL. Note under the button: "GitHub crops avatars to a circle; the preview above shows roughly what it will look like."
-  M2: the dialog shows a small round preview of the look, so "the preview above" holds there too. The file name is editable (sanitised, `.png` enforced); an edited look is `depth-atlas-<effect>-custom.png`. Export errors show inline with "Try again".
-- Errors from `SignalsApi` show inline with a retry; unsupported files say which types work.
+### 3.1 State
+
+One reducer: `{ stage, source, crop, subject, a: Layer, b?: Layer, mode, where, mix, field, selected: 'a' | 'b' }` with `Layer = { look, presetId | 'custom', params }`. Rendering is a side effect: on change, `requestAnimationFrame` → `engine.render(...)` (or the blend call, D3). Slider drags render every frame. Each look keeps its last params for the session (kept from v0).
+
+### 3.2 Randomise
+
+As v0's Shuffle, made reproducible: from a seed (a 4-digit integer, shown), a seeded PRNG (mulberry32) picks each `number` param within ±25% of its range around the current preset's value; colours, selects and booleans keep the preset's values. The params go into the recipe, the seed does not (it only lets the user repeat a draw). Reset returns to the preset.
+
+### 3.3 Downloads and subject mode
+
+- `web-default` models (depth, MODNet, TEED) download without asking, with progress (2.3).
+- Before a `web-optional` model (DINOv2-small 44.4 MB, BiRefNet-lite 114.8 MB): an inline confirm in the preview with model label, size and licence: "Download DINOv2-small (44.4 MB, Apache-2.0)?" Download / Cancel. Then `store.download`, then `prepare`. Size from `readiness()`.
+- Subject mode starts at `person`. `subjectFound: false` shows one line over the preview: "No person found" with buttons Scene and Object.
+- A link with `s=object` on a device without BiRefNet shows the confirm; Cancel falls back to person with a one-line note.
+
+### 3.4 URL hash
+
+v0's `e=<look>&p=<base64url>` plus `&s=scene|object`, as engine.md 6.4. Compose adds `e2`, `p2`, `mix` (reserved by engine.md 6.5) and `mm=chroma|multiply|over`, `mw=all|subject|background` (defaults chroma, subject; omitted when default). The address bar follows the editor via `history.replaceState`, debounced 400 ms (kept from v0). Old links decode unchanged.
 
 ## 4. Look and feel
 
-- Dark theme only in v0, using the GitHub dark palette (`core/color.ts`). The avatar rail still shows the result on a light page background.
-- Type: system UI stack; tabular numbers in readouts.
-- Motion: only on state changes (tab switch, dialog), disabled with `prefers-reduced-motion`.
-- The preview is the hero: controls never cover it on desktop; on mobile they sit in a bottom panel that scrolls.
-  M2: on phones the preview is sticky at the top (at most 46% of the viewport height) and the page scrolls beneath it: tabs, presets, controls, then the rail. From `md`: preview and rail on the left; the controls panel on the right is sticky with its own scroll.
+- Dark only. Tokens: background `#0F1012`, panel `#15171A`, line `#25282D`, text `#E4E6E9`, secondary `#B8BDC4`, muted `#8E949C`, faint `#5F656D`, accent `#8AB4F8` (selection, focus, primary button outline). Muted text on the background is 6.2:1, so it passes AA for small text; faint is for pending steps only.
+- Type: IBM Plex Sans (UI), IBM Plex Mono (ids, fields, steps, numbers), STIX Two Text italic (formulas, symbols). Self-hosted through `@fontsource` packages (no third-party requests, matching the privacy line). Tabular numbers in readouts.
+- Radius 2 to 4 px, 1 px lines, no shadows, no gradients in chrome. The images are the only colour.
+- Motion only on state changes and the first-run crossfade; none with `prefers-reduced-motion`.
+- Responsive: phone first; the three editor columns from `lg`; no horizontal scroll at 360 px.
 
 ## 5. Accessibility
 
-- All controls reachable and operable by keyboard, visible focus rings, labels tied to inputs, slider `aria-valuetext` with units.
-- Colour is never the only signal (active preset also has a check mark / `aria-pressed`).
-- The preview canvas has an `aria-label` describing effect + preset.
+- Keyboard for everything; visible focus ring in the accent colour; labels tied to inputs; slider `aria-valuetext` with units; formula symbols have text alternatives ("lambda, wavelength").
+- Field tabs and format tabs are `tablist`s; subject mode, compose mode and where are `radiogroup`s.
+- Colour is never the only signal: selected tiles have `aria-pressed` and an outline; step states have a mark.
+- The preview has an `aria-label` with look, preset and field.
 
 ## 6. Tests
 
-- Vitest + Testing Library: control generation for each `Param` kind and for `when`; preset apply / "Custom" state; Shuffle stays in range; reducer transitions; URL hash round trip.
-- Playwright e2e (`?fixture=a`): switch through all effects and presets, drag a slider, Shuffle, Copy link and reload restores the look, Export downloads a 1024 x 1024 PNG.
-- One Lighthouse accessibility run before release, result recorded in the README.
+- Vitest + Testing Library: controls from `main` and `MAIN_MAX`, `when` (including subject conditions) hides params; preset apply and the "edited" mark; seeded randomise is deterministic and in range; recipe round trip (json ↔ link ↔ code) including compose fields; hash decode of v0 links; the reducer.
+- Playwright e2e (`?fixture=a`): browse looks on home, open the fixture, switch looks and presets, field tabs, drag a slider, randomise and reset, compose moiré + features in chroma mode, copy a link and reload restores it, export downloads a 1024 x 1024 PNG; a fake store for the download confirm.
+- Lighthouse accessibility before release, score in the README.
 
 ## 7. Acceptance
 
-- [ ] Full flow works with fixtures; no imports from `signals/` or `render/` internals, only the contracts and props.
-- [ ] Controls are generated from `EFFECTS`; params hidden by `when` are never shown.
-- [ ] Avatar rail on dark and light backgrounds at 296/96/40, throttled during drags.
-- [ ] WebGL2-unavailable message shown when `createRenderer` throws.
-- [ ] Works at 360 px width with no horizontal scroll.
-- [ ] Tests above pass; Lighthouse accessibility >= 95.
+- [ ] Home browses every look on the sample photo with no download.
+- [ ] First run shows the step list and the fields as they arrive; cached runs open the editor directly.
+- [ ] Editor: field tabs, formula, presets, main params, all parameters, randomise with seed, subject mode with download confirm.
+- [ ] Compose: A + B = C with the three modes, where and α; the recipe reproduces it from a link.
+- [ ] No per-look knowledge in `app/src/ui/` beyond `MAIN_MAX`; no imports from engine, signals or render internals.
+- [ ] Works at 360 px with no horizontal scroll; tests above pass; Lighthouse accessibility >= 95.
+
+## Decisions the engine depends on
+
+Answers to [engine.md "Waits on UX"](engine.md#waits-on-ux), then what the UI needs that the engine spec does not have yet (D1 to D5). The engine session decides how; these are requests.
+
+1. **Look picker.** As the default: families, then looks, then preset chips (in the inspector, not the picker). Static thumbnails from fixture b, 256 px, `app/public/looks/<look>.webp`. The home page uses the same thumbnails and a larger render (768 px) per look for the hero, from the same script.
+2. **Controls budget.** `MAIN_MAX = 3` (v0 had 4). The v0 looks' `main` lists stay as they are; the UI shows their first 3 visible params. At least 2 presets per look, as the default.
+3. **Download consent.** As the default: automatic for `web-default`; an inline confirm with label, size and licence before a `web-optional` model.
+4. **Subject mode.** As the default: person on start; `s=` in links; when `subjectFound` is false, offer scene and object.
+5. **Dead controls in scene mode.** Hidden, as the default.
+6. **Palette params.** Kept: `palette: true` selects are drawn as gradient swatches from `PALETTES`, with the palette label as the accessible name.
+7. **Param hints.** Wanted, as tooltips: add the optional `hint` on `ParamBase`. Also wanted (D2): an optional `symbol` on `ParamBase` (for example `λ`, `K_s`), written as plain text with `_` for a subscript; params without one show only the label.
+8. **Model library screen.** Changed: one example image per model, the field it produces on fixture b (fixture c for BiRefNet), instead of two example photos. Sizes from the catalogue. The evicted notice as 7.2.
+9. **Live thumbnails.** No; static thumbnails.
+10. **Progress for lazy steps.** As the default. The first-run list (2.3) needs `EngineProgress` to identify: each model download, each model run (depth, mask), derive, and the upload of base fields. If `upload fields` is not a separate event today, the UI marks it done with `derive`.
+11. **Look and family names.** Families: **Depth, Lines, Shading, Print, Features, Fourier** ("Clay" becomes "Shading": the family is lit materials, of which clay is one; "AI colour" was rejected by the owner). Labels as looks.md section 1, except `fourier-band` **Band-pass** (not "Ripples") and `dither` **Bayer dither** (not "Dither"): the audience knows the terms, and they say what the look does. Ids unchanged.
+
+New requests:
+
+- **D1 Field views.** The editor and the first-run screen show intermediate fields. Needed: a way to draw a field into the preview canvas, for example `engine.renderField(field: 'image' | 'depth' | 'eq' | 'mask' | 'normals' | 'edges' | 'dino' | 'spectrum')`, with fixed mappings (grey for scalars, `½n + ½` for normals, PCA 1 to 3 as RGB, log magnitude for the spectrum). Groups are drawn only when computed; the UI does not prepare a group just to show it. On the first-run screen the UI calls it after each `EngineProgress` step.
+- **D2 Formula and symbols.** An optional `formula: string[]` on `LookInfo` (one or two display lines, Unicode, `_x` for a subscript), filled from looks.md section 3 recipes, and `symbol` on params (Waits on UX 7). Missing formula: the inspector shows nothing there. Formulas are display text only and are checked by the owner's taste review, not by tests.
+- **D3 Blend.** engine.md 6.5 made concrete: `render2(a: {look, params}, b: {look, params}, mode: 'chroma' | 'multiply' | 'over', where: 'all' | 'subject' | 'background', mix: number)`; both looks prepared; C as in 2.5 with `m` = 1, the mask, or 1 − mask. `exportPNG` and `toBitmap` export the composite after a `render2`.
+- **D4 Channel views for compose.** In chroma mode the A and B tiles show A's luma and B's chroma. Either `toBitmap` on a single look plus the conversion done in the UI on a small canvas (256 px, cheap), or a renderer option. UI side is enough; listed so the engine session knows.
+- **D5 CLI recipe.** `render --recipe <json file | link | code>` in [local.md](local.md) section 9, so the `cli` tab is a working command. Until then the tab shows the equivalent `--look --preset --params-json` command for a single look and is hidden for compose.
