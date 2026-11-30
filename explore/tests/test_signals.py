@@ -124,3 +124,87 @@ def test_modnet_fp32_agrees_with_birefnet():
     ref = np.asarray(Image.open(mask_png).convert("L")) > 127
     m = so.mask_1024(_image()) > 0.5
     assert (m & ref).sum() / (m | ref).sum() >= 0.95
+
+
+# ---------------- M5 tasks (engine.md 3.1) and the fixture format ----------------
+def test_preprocess_edges_is_bgr_minus_mean_without_resize():
+    img = np.zeros((6, 10, 3), np.uint8)
+    img[..., 0], img[..., 1], img[..., 2] = 200, 100, 50  # R, G, B
+    x = so.preprocess_edges(img)
+    assert x.shape == (1, 3, 6, 10) and x.dtype == np.float32
+    np.testing.assert_allclose(x[0, :, 0, 0], np.array([50, 100, 200]) - so.TEED_BGR_MEAN, rtol=1e-6)
+
+
+def test_stretch_edges_percentiles_and_flat():
+    e = np.linspace(0.44, 1.0, 10001, dtype=np.float32).reshape(1, -1)
+    s = so.stretch_edges(e)
+    lo, hi = np.percentile(e, [50, 99.5])
+    np.testing.assert_allclose(s[0, 7000], (e[0, 7000] - lo) / (hi - lo), rtol=1e-5)
+    assert s.min() == 0 and s.max() == 1 and (s[0, :5000] == 0).all()
+    assert (so.stretch_edges(np.full((4, 4), 0.44, np.float32)) == 0).all()
+
+
+def test_preprocess_object_sizes():
+    img = np.full((64, 64, 3), 255, np.uint8)
+    want = (1 - so.IMAGENET_MEAN) / so.IMAGENET_STD
+    for size in (64, 32):  # as is (the 1024 export) and resized (the 512 export)
+        x = so.preprocess_object(img, size)
+        assert x.shape == (1, 3, size, size)
+        np.testing.assert_allclose(x[0, :, 0, 0], want, rtol=1e-6)
+
+
+def test_object_mask_sigmoid_and_upsample():
+    logits = np.array([[-50, 0], [50, 0]], np.float32)
+    m = so.to_object_mask(logits, logits=True, n=2)
+    np.testing.assert_allclose(m, [[0, 0.5], [1, 0.5]], atol=1e-6)
+    assert so.to_object_mask(np.zeros((8, 8)), logits=False, n=16).shape == (16, 16)
+
+
+def test_features_drop_cls_row_major():
+    hidden = np.arange(10 * 2, dtype=np.float32).reshape(10, 2)  # CLS + 3 x 3 patches, 2 dims
+    f = so.to_features(hidden)
+    assert f.shape == (3, 3, 2)
+    np.testing.assert_array_equal(f[0, 1], hidden[2])
+    np.testing.assert_array_equal(f[1, 0], hidden[4])
+
+
+@pytest.mark.parametrize("task", list(so.OUTPUT_FILES))
+def test_fixture_encoding_round_trips_within_half_a_step(task):
+    rng = np.random.default_rng(1)
+    shape = so.FEATURES_SHAPE if task == "features" else (16, 16)
+    a = (rng.standard_normal(shape) * 3 if task == "features" else rng.random(shape)).astype(np.float32)
+    got = so.decode_output(task, so.encode_output(task, a))
+    assert got.dtype == np.float32 and got.shape == a.shape
+    if task == "features":
+        tol = np.abs(a) * 2.0 ** -11 + 2.0 ** -25  # float16: half an ulp (11-bit significand), subnormals
+    else:
+        tol = 0.5 / (65535 if task == "depth" else 255) + 1e-7
+    assert (np.abs(got - a) <= tol).all()
+
+
+def test_subject_mask_per_mode():
+    out = {"depth": np.zeros((4, 4), np.float32), "mask-person": np.full((4, 4), 0.2, np.float32),
+           "mask-object": np.full((4, 4), 0.7, np.float32)}
+    assert (so.subject_mask(out, "person") == 0.2).all()
+    assert (so.subject_mask(out, "object") == 0.7).all()
+    assert (so.subject_mask(out, "scene") == 1).all()
+
+
+def test_fixtures_list_their_outputs():
+    for name, extra in (("a", []), ("b", []), ("c", ["mask-object"])):
+        tasks = set(so.load_meta(name)["models"])
+        assert tasks == {"depth", "mask-person", "edges", "features", *extra}
+        for t in tasks:
+            assert (so.FIXTURES / name / so.OUTPUT_FILES[t]).exists()
+
+
+@pytest.mark.models
+@pytest.mark.parametrize("name, task", [("a", "edges"), ("a", "features"), ("c", "mask-object")])
+def test_reference_run_reproduces_committed_fixture(name, task):
+    """The committed files are what TASKS computes now (pins, preprocessing and encoding unchanged)."""
+    got = so.decode_output(task, so.encode_output(task, so.TASKS[task](so.load_image(name))))
+    want = so.load_outputs(name)[task]
+    if task == "features":
+        np.testing.assert_allclose(got, want, atol=2e-3, rtol=2e-3)  # a float16 step or two
+    else:
+        assert np.abs(got - want).max() <= 1 / 255 + 1e-6  # one 8-bit level (CPU kernels may differ by an ulp)

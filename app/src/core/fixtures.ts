@@ -1,6 +1,19 @@
-// Fixtures: RawSignals stored on disk (docs/spec/foundation.md §5). Dev and test only: the dev server serves
-// app/fixtures/ at /fixtures/; production builds do not contain them.
+// Fixtures: a crop and its model outputs stored on disk (docs/spec/foundation.md §5, engine.md §5), written by
+// tools/export_fixtures.py (format: app/fixtures/README.md). Dev and test only: the dev server serves app/fixtures/
+// at /fixtures/; production builds do not contain them.
+import type { Task, TaskOutputs } from './signals-api';
 import { REF_SIZE, type RawSignals } from './signals';
+
+/** The file of each task output (explore/appref/signals_onnx.py OUTPUT_FILES). */
+export const OUTPUT_FILES: Record<Task, string> = {
+  depth: 'depth.u16',
+  'mask-person': 'mask.u8',
+  'mask-object': 'mask-object.u8',
+  edges: 'edges.u8',
+  features: 'features.f16',
+};
+/** DINOv2-small at 518: 37 x 37 patches, 384 dims. */
+const FEATURES = { grid: 37, dims: 384 };
 
 export interface FixtureMeta {
   name: string;
@@ -8,8 +21,8 @@ export interface FixtureMeta {
   licence: string;
   author: string;
   crop: { x: number; y: number; size: number; source_size: [number, number] };
-  depthModel: string;
-  maskModel: string;
+  /** The model pin of every task output the fixture has; its file is OUTPUT_FILES[task]. */
+  models: Partial<Record<Task, string>>;
 }
 
 /** Decode raw little-endian uint16 depth (depth * 65535) to 0..1 floats. */
@@ -27,6 +40,29 @@ export function decodeMaskU8(buf: ArrayBuffer): Float32Array {
   const out = new Float32Array(b.length);
   for (let i = 0; i < b.length; i++) out[i] = b[i] / 255;
   return out;
+}
+
+/** Decode raw little-endian float16 to float32 (bit level: Float16Array is not in every target browser). */
+export function decodeF16(buf: ArrayBuffer): Float32Array {
+  const dv = new DataView(buf);
+  const out = new Float32Array(buf.byteLength / 2);
+  for (let i = 0; i < out.length; i++) {
+    const h = dv.getUint16(i * 2, true);
+    const e = (h >> 10) & 0x1f;
+    const f = h & 0x3ff;
+    const v = e === 0 ? f * 2 ** -24 : e === 31 ? (f ? NaN : Infinity) : (1 + f / 1024) * 2 ** (e - 15);
+    out[i] = h & 0x8000 ? -v : v;
+  }
+  return out;
+}
+
+function decodeOutput(name: string, task: Task, buf: ArrayBuffer): TaskOutputs[Task] {
+  const n = REF_SIZE * REF_SIZE;
+  const { grid, dims } = FEATURES;
+  const bytes = task === 'features' ? 2 * grid * grid * dims : task === 'depth' ? 2 * n : n;
+  if (buf.byteLength !== bytes) throw new Error(`fixture ${name}: ${OUTPUT_FILES[task]} has a bad size`);
+  if (task === 'features') return { ...FEATURES, data: decodeF16(buf) };
+  return task === 'depth' ? decodeDepthU16(buf) : decodeMaskU8(buf);
 }
 
 async function get(url: string): Promise<Response> {
@@ -63,8 +99,8 @@ export async function loadFixture(name: string): Promise<RawSignals> {
   const [meta, png, depthBuf, maskBuf] = await Promise.all([
     loadFixtureMeta(name),
     get(fixtureUrl(name, 'image.png')).then((r) => r.blob()),
-    get(fixtureUrl(name, 'depth.u16')).then((r) => r.arrayBuffer()),
-    get(fixtureUrl(name, 'mask.u8')).then((r) => r.arrayBuffer()),
+    get(fixtureUrl(name, OUTPUT_FILES.depth)).then((r) => r.arrayBuffer()),
+    get(fixtureUrl(name, OUTPUT_FILES['mask-person'])).then((r) => r.arrayBuffer()),
   ]);
   const img = await decodePngRgba(png);
   const n = REF_SIZE * REF_SIZE;
@@ -78,10 +114,19 @@ export async function loadFixture(name: string): Promise<RawSignals> {
     depth: decodeDepthU16(depthBuf),
     mask: decodeMaskU8(maskBuf),
     meta: {
-      depthModel: meta.depthModel,
-      maskModel: meta.maskModel,
+      depthModel: meta.models.depth ?? '',
+      maskModel: meta.models['mask-person'] ?? '',
       backend: 'wasm',
       ms: performance.now() - t0,
     },
   };
+}
+
+/** Every task output fixture `name` has (the tasks its meta.json lists), decoded (dev/test only). */
+export async function loadFixtureOutputs(name: string): Promise<Partial<TaskOutputs>> {
+  const tasks = Object.keys((await loadFixtureMeta(name)).models) as Task[];
+  const bufs = await Promise.all(
+    tasks.map((t) => get(fixtureUrl(name, OUTPUT_FILES[t])).then((r) => r.arrayBuffer())),
+  );
+  return Object.fromEntries(tasks.map((t, i) => [t, decodeOutput(name, t, bufs[i])])) as Partial<TaskOutputs>;
 }

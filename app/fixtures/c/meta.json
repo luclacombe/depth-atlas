@@ -1,0 +1,24 @@
+{
+  "name": "c",
+  "source_file": "tools/scenes/animal-cat.jpg",
+  "source_sha1": "f7bcae0bac10a4e3bde7e6b288df869c833e0f31",
+  "source_url": "https://commons.wikimedia.org/wiki/File:Domestic_shorthair_cat_portrait_in_grass.jpg",
+  "author": "Marko Milivojevic (via pixnio.com)",
+  "licence": "CC0 1.0 (Creative Commons Zero, Public Domain Dedication)",
+  "crop": {
+    "x": 266,
+    "y": 0,
+    "size": 1067,
+    "source_size": [
+      1600,
+      1067
+    ]
+  },
+  "models": {
+    "depth": "onnx-community/depth-anything-v2-small@4472b7362082ad9968fee890ca0f1e5aca36b93d:fp32 (onnxruntime CPU, 518, bicubic)",
+    "mask-person": "Xenova/modnet@fa2fa546052fba4c08921230a26cc69a333fca12:fp32 (onnxruntime CPU, 512, bilinear)",
+    "mask-object": "jiabins0303/birefnet-lite-1024-webgpu@1ad01cef0f4101a285c5a3e0bd7f15597d93403f:fp16 (onnxruntime CPU, 1024, sigmoid)",
+    "edges": "Shaboomi/teed-onnx@21b62020eba372c54ef1d9c07f9a3eb8adc364ab:fp32 (onnxruntime CPU, 1024 BGR, stretch p50..p99.5)",
+    "features": "onnx-community/dinov2-small@8b1f705a3a7f6f062f6bdd21986c1583d3ef105d:fp32 (onnxruntime CPU, 518, bicubic, CLS dropped)"
+  }
+}

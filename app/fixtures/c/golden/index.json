@@ -1,0 +1,18 @@
+[
+  {
+    "file": "depth__object.png",
+    "effect": "depth",
+    "preset": "sunset",
+    "overrides": {},
+    "size": 512,
+    "subject": "object"
+  },
+  {
+    "file": "bands__scene.png",
+    "effect": "bands",
+    "preset": "muted",
+    "overrides": {},
+    "size": 512,
+    "subject": "scene"
+  }
+]
