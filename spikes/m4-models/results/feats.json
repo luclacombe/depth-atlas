@@ -1,0 +1,176 @@
+{
+ "env": {
+  "ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+  "adapter": "apple / metal-3",
+  "f16": true
+ },
+ "results": [
+  {
+   "model": "dinov2s",
+   "file": "onnx/model.onnx",
+   "ep": "webgpu",
+   "layout": null,
+   "fetchMs": 97,
+   "createMs": 409,
+   "firstMs": 192,
+   "warmMs": 140,
+   "warmAll": [
+    139,
+    139,
+    140,
+    141,
+    150
+   ],
+   "inputs": [
+    "pixel_values"
+   ],
+   "outputs": {
+    "last_hidden_state": [
+     1,
+     1370,
+     384
+    ]
+   },
+   "tag": "dinov2s_fp32_webgpu_518"
+  },
+  {
+   "model": "dinov2s",
+   "file": "onnx/model.onnx",
+   "ep": "wasm",
+   "layout": null,
+   "fetchMs": 94,
+   "createMs": 402,
+   "firstMs": 2286,
+   "warmMs": 2243,
+   "warmAll": [
+    2199,
+    2243
+   ],
+   "inputs": [
+    "pixel_values"
+   ],
+   "outputs": {
+    "last_hidden_state": [
+     1,
+     1370,
+     384
+    ]
+   },
+   "tag": "dinov2s_fp32_wasm_518"
+  },
+  {
+   "model": "dinov2s",
+   "file": "onnx/model_fp16.onnx",
+   "ep": "webgpu",
+   "layout": null,
+   "fetchMs": 61,
+   "createMs": 392,
+   "firstMs": 198,
+   "warmMs": 89,
+   "warmAll": [
+    87,
+    88,
+    89,
+    90,
+    92
+   ],
+   "inputs": [
+    "pixel_values"
+   ],
+   "outputs": {
+    "last_hidden_state": [
+     1,
+     1370,
+     384
+    ]
+   },
+   "tag": "dinov2s_fp16_webgpu_518"
+  },
+  {
+   "model": "dinov2s",
+   "file": "onnx/model_fp16.onnx",
+   "ep": "wasm",
+   "layout": null,
+   "fetchMs": 56,
+   "createMs": 489,
+   "firstMs": 2574,
+   "warmMs": 2414,
+   "warmAll": [
+    2397,
+    2414
+   ],
+   "inputs": [
+    "pixel_values"
+   ],
+   "outputs": {
+    "last_hidden_state": [
+     1,
+     1370,
+     384
+    ]
+   },
+   "tag": "dinov2s_fp16_wasm_518"
+  },
+  {
+   "model": "dinov3s",
+   "file": "onnx/model.onnx",
+   "ep": "webgpu",
+   "layout": null,
+   "fetchMs": 115,
+   "createMs": 400,
+   "firstMs": 299,
+   "warmMs": 137,
+   "warmAll": [
+    134,
+    137,
+    137,
+    137,
+    146
+   ],
+   "inputs": [
+    "pixel_values"
+   ],
+   "outputs": {
+    "last_hidden_state": [
+     1,
+     1029,
+     384
+    ],
+    "pooler_output": [
+     1,
+     384
+    ]
+   },
+   "tag": "dinov3s_fp32_webgpu_512"
+  },
+  {
+   "model": "dinov3s",
+   "file": "onnx/model.onnx",
+   "ep": "wasm",
+   "layout": null,
+   "fetchMs": 108,
+   "createMs": 398,
+   "firstMs": 1570,
+   "warmMs": 1503,
+   "warmAll": [
+    1481,
+    1503
+   ],
+   "inputs": [
+    "pixel_values"
+   ],
+   "outputs": {
+    "last_hidden_state": [
+     1,
+     1029,
+     384
+    ],
+    "pooler_output": [
+     1,
+     384
+    ]
+   },
+   "tag": "dinov3s_fp32_wasm_512"
+  }
+ ]
+}

@@ -1,0 +1,96 @@
+{
+ "env": {
+  "ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+  "adapter": "apple / metal-3",
+  "f16": true
+ },
+ "results": [
+  {
+   "model": "birefnet_lite512",
+   "file": "onnx/model.onnx",
+   "ep": "webgpu",
+   "layout": null,
+   "fetchMs": 186,
+   "createMs": 1372,
+   "firstMs": 1109,
+   "warmMs": 860,
+   "warmAll": [
+    852,
+    858,
+    860,
+    868,
+    870
+   ],
+   "inputs": [
+    "input_image"
+   ],
+   "outputs": {
+    "output_image": [
+     1,
+     1,
+     512,
+     512
+    ]
+   },
+   "tag": "birefnet_lite512_fp32_webgpu_512"
+  },
+  {
+   "model": "birefnet_lite512",
+   "file": "onnx/model_fp16.onnx",
+   "ep": "webgpu",
+   "layout": null,
+   "fetchMs": 99,
+   "createMs": 2680,
+   "firstMs": 1260,
+   "warmMs": 777,
+   "warmAll": [
+    774,
+    775,
+    777,
+    783,
+    797
+   ],
+   "inputs": [
+    "input_image"
+   ],
+   "outputs": {
+    "output_image": [
+     1,
+     1,
+     512,
+     512
+    ]
+   },
+   "tag": "birefnet_lite512_fp16_webgpu_512"
+  },
+  {
+   "model": "birefnet_lite1024w",
+   "file": "onnx/model_fp16.onnx",
+   "ep": "webgpu",
+   "layout": null,
+   "fetchMs": 109,
+   "createMs": 2491,
+   "firstMs": 1882,
+   "warmMs": 1782,
+   "warmAll": [
+    1757,
+    1779,
+    1782,
+    1793,
+    1818
+   ],
+   "inputs": [
+    "input_image"
+   ],
+   "outputs": {
+    "output_image": [
+     1,
+     1,
+     1024,
+     1024
+    ]
+   },
+   "tag": "birefnet_lite1024w_fp16_webgpu_1024"
+  }
+ ]
+}

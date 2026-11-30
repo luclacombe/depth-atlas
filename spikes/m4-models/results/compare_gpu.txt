@@ -1,0 +1,25 @@
+modnet_fp32_webgpu_512                   r 1.000000  max|d|/range 1.82e-05  IoU 1.0000
+modnet_fp16_webgpu_512                   r 0.999914  max|d|/range 1.06e-01  IoU 0.9973
+ormbg_fp16_webgpu_1024                   r 0.999996  max|d|/range 1.42e-02  IoU 0.9995
+isnet_fp16_webgpu_1024                   r 0.999991  max|d|/range 3.81e-02  IoU 0.9994
+u2netp_fp32_webgpu_320                   r 1.000000  max|d|/range 6.48e-05  IoU 1.0000
+rmbg14_fp16_webgpu_1024                  r 0.999826  max|d|/range 8.82e-02  IoU 0.9953
+dav2s_fp32_webgpu_518                    r 1.000000  max|d|/range 4.14e-06  IoU 
+dav2s_fp16_webgpu_518                    r 0.999952  max|d|/range 3.20e-02  IoU 
+dav2b_fp16_webgpu_518                    r 0.999610  max|d|/range 8.88e-02  IoU 
+da3s_fp32_webgpu_504                     r 1.000000  max|d|/range 5.16e-06  IoU 
+dads_fp32_webgpu_518                     r 1.000000  max|d|/range 7.22e-06  IoU 
+metric3ds_fp32_webgpu_518                r 0.000554  max|d|/range 7.13e+00  IoU 
+moge2s_fp32_webgpu_518                   r 1.000000  max|d|/range 9.13e-06  IoU 
+dinov2s_fp32_webgpu_518                  r 1.000000  max|d|/range 6.48e-06  IoU 
+dinov2s_fp32_wasm_518                    r 1.000000  max|d|/range 6.11e-06  IoU 
+dinov2s_fp16_webgpu_518                  r 0.999588  max|d|/range 4.48e-02  IoU 
+dinov2s_fp16_wasm_518                    r 0.999947  max|d|/range 1.51e-02  IoU 
+dinov3s_fp32_webgpu_512                  r 1.000000  max|d|/range 6.16e-07  IoU 
+dinov3s_fp32_wasm_512                    r 1.000000  max|d|/range 2.58e-07  IoU 
+birefnet_lite512_fp32_webgpu_512         r 1.000000  max|d|/range 1.20e-06  IoU 1.0000
+birefnet_lite512_fp16_webgpu_512         r 0.999973  max|d|/range 1.92e-02  IoU 0.9998
+birefnet_lite1024w_fp16_webgpu_1024      r 0.944886  max|d|/range 4.66e-01  IoU 0.9880
+teed_fp32_webgpu_1024                    r 1.000000  max|d|/range 5.24e-06  IoU 
+teed_fp32_wasm_1024                      r 1.000000  max|d|/range 2.78e-06  IoU 
+metric3ds_fp32_webgpu_NCHW_518           r 1.000000  max|d|/range 9.38e-05  IoU 

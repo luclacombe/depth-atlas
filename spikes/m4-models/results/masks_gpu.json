@@ -1,0 +1,251 @@
+{
+ "env": {
+  "ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+  "adapter": "apple / metal-3",
+  "f16": true
+ },
+ "results": [
+  {
+   "model": "modnet",
+   "file": "onnx/model.onnx",
+   "ep": "webgpu",
+   "layout": "NCHW",
+   "fetchMs": 29,
+   "createMs": 331,
+   "firstMs": 127,
+   "warmMs": 84,
+   "warmAll": [
+    83,
+    83,
+    84,
+    84,
+    85
+   ],
+   "inputs": [
+    "input"
+   ],
+   "outputs": {
+    "output": [
+     1,
+     1,
+     512,
+     512
+    ]
+   },
+   "tag": "modnet_fp32_webgpu_512"
+  },
+  {
+   "model": "modnet",
+   "file": "onnx/model_fp16.onnx",
+   "ep": "webgpu",
+   "layout": "NCHW",
+   "fetchMs": 25,
+   "createMs": 330,
+   "firstMs": 130,
+   "warmMs": 74,
+   "warmAll": [
+    73,
+    73,
+    74,
+    74,
+    74
+   ],
+   "inputs": [
+    "input"
+   ],
+   "outputs": {
+    "output": [
+     1,
+     1,
+     512,
+     512
+    ]
+   },
+   "tag": "modnet_fp16_webgpu_512"
+  },
+  {
+   "model": "birefnet_lite",
+   "file": "onnx/model.onnx",
+   "ep": "webgpu",
+   "tag": "birefnet_lite_fp32_webgpu_1024",
+   "error": "Error: page.evaluate: Error: failed to call OrtRun(). ERROR_CODE: 1, ERROR_MESSAGE: /mnt/azure_nvme_temp/_work/1/s/onnxruntime/core/providers/webgpu/shader_helper.cc:308 ShaderVariableHelper &onnxruntime::webgpu::ShaderHelper::AddVariableImpl(bool, const std::string &, ShaderUsage, const TensorShape &, uint32_t) numbers_storage_buffers_ <= limits_.maxStorageBuffersPerShaderStage was false. Too man",
+   "errors": []
+  },
+  {
+   "model": "birefnet_lite",
+   "file": "onnx/model_fp16.onnx",
+   "ep": "webgpu",
+   "tag": "birefnet_lite_fp16_webgpu_1024",
+   "error": "Error: page.evaluate: Error: failed to call OrtRun(). ERROR_CODE: 1, ERROR_MESSAGE: /mnt/azure_nvme_temp/_work/1/s/onnxruntime/core/providers/webgpu/shader_helper.cc:308 ShaderVariableHelper &onnxruntime::webgpu::ShaderHelper::AddVariableImpl(bool, const std::string &, ShaderUsage, const TensorShape &, uint32_t) numbers_storage_buffers_ <= limits_.maxStorageBuffersPerShaderStage was false. Too man",
+   "errors": []
+  },
+  {
+   "model": "birefnet",
+   "file": "onnx/model_fp16.onnx",
+   "ep": "webgpu",
+   "tag": "birefnet_fp16_webgpu_1024",
+   "error": "Error: page.evaluate: Error: failed to call OrtRun(). ERROR_CODE: 1, ERROR_MESSAGE: /mnt/azure_nvme_temp/_work/1/s/onnxruntime/core/providers/webgpu/shader_helper.cc:308 ShaderVariableHelper &onnxruntime::webgpu::ShaderHelper::AddVariableImpl(bool, const std::string &, ShaderUsage, const TensorShape &, uint32_t) numbers_storage_buffers_ <= limits_.maxStorageBuffersPerShaderStage was false. Too man",
+   "errors": []
+  },
+  {
+   "model": "ben2",
+   "file": "onnx/model_fp16.onnx",
+   "ep": "webgpu",
+   "tag": "ben2_fp16_webgpu_1024",
+   "error": "Error: page.evaluate: Error: failed to call OrtRun(). ERROR_CODE: 1, ERROR_MESSAGE: /mnt/azure_nvme_temp/_work/1/s/onnxruntime/core/providers/webgpu/buffer_manager.cc:562 WGPUBuffer onnxruntime::webgpu::BufferManager::Create(size_t, wgpu::BufferUsage, bool, bool) const [ONNXRuntimeError] : 1 : FAIL : Failed to create a WebGPU compute pipeline: [Invalid ShaderModule \"LayerNorm\"] is invalid due to a",
+   "errors": []
+  },
+  {
+   "model": "ormbg",
+   "file": "onnx/model_fp16.onnx",
+   "ep": "webgpu",
+   "layout": null,
+   "fetchMs": 108,
+   "createMs": 377,
+   "firstMs": 347,
+   "warmMs": 266,
+   "warmAll": [
+    266,
+    266,
+    266,
+    266,
+    268
+   ],
+   "inputs": [
+    "pixel_values"
+   ],
+   "outputs": {
+    "alphas": [
+     1,
+     1,
+     1024,
+     1024
+    ]
+   },
+   "tag": "ormbg_fp16_webgpu_1024"
+  },
+  {
+   "model": "isnet",
+   "file": "onnx/model_fp16.onnx",
+   "ep": "webgpu",
+   "layout": null,
+   "fetchMs": 81,
+   "createMs": 399,
+   "firstMs": 299,
+   "warmMs": 266,
+   "warmAll": [
+    266,
+    266,
+    266,
+    267,
+    268
+   ],
+   "inputs": [
+    "input"
+   ],
+   "outputs": {
+    "output": [
+     1,
+     1,
+     1024,
+     1024
+    ]
+   },
+   "tag": "isnet_fp16_webgpu_1024"
+  },
+  {
+   "model": "u2netp",
+   "file": "onnx/model.onnx",
+   "ep": "webgpu",
+   "layout": null,
+   "fetchMs": 10,
+   "createMs": 347,
+   "firstMs": 376,
+   "warmMs": 72,
+   "warmAll": [
+    71,
+    71,
+    72,
+    73,
+    76
+   ],
+   "inputs": [
+    "input.1"
+   ],
+   "outputs": {
+    "1959": [
+     1,
+     1,
+     320,
+     320
+    ],
+    "1960": [
+     1,
+     1,
+     320,
+     320
+    ],
+    "1961": [
+     1,
+     1,
+     320,
+     320
+    ],
+    "1962": [
+     1,
+     1,
+     320,
+     320
+    ],
+    "1963": [
+     1,
+     1,
+     320,
+     320
+    ],
+    "1964": [
+     1,
+     1,
+     320,
+     320
+    ],
+    "1965": [
+     1,
+     1,
+     320,
+     320
+    ]
+   },
+   "tag": "u2netp_fp32_webgpu_320"
+  },
+  {
+   "model": "rmbg14",
+   "file": "onnx/model_fp16.onnx",
+   "ep": "webgpu",
+   "layout": null,
+   "fetchMs": 89,
+   "createMs": 494,
+   "firstMs": 303,
+   "warmMs": 272,
+   "warmAll": [
+    272,
+    272,
+    272,
+    274,
+    275
+   ],
+   "inputs": [
+    "input"
+   ],
+   "outputs": {
+    "output": [
+     1,
+     1,
+     1024,
+     1024
+    ]
+   },
+   "tag": "rmbg14_fp16_webgpu_1024"
+  }
+ ]
+}

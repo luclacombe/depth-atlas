@@ -1,0 +1,33 @@
+{
+ "env": {
+  "ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+  "adapter": "apple / metal-3",
+  "f16": true
+ },
+ "results": [
+  {
+   "model": "birefnet_lite",
+   "file": "onnx/model_split.onnx",
+   "ep": "webgpu",
+   "tag": "birefnet_lite_fp32split_webgpu_1024",
+   "error": "Error: page.evaluate: RuntimeError: Aborted(). Build with -sASSERTIONS for more info.\n    at G (http://localhost:5281/node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.asyncify.mjs?import:10:81)\n    at xb (http://localhost:5281/node_modules/onnxruntime-web/dist/ort-wasm-simd-threaded.asyncify.mjs?import:28:184)\n    at http://localhost:5281/node_modules/onnxruntime-web/dist/ort-wasm-simd-thr",
+   "errors": []
+  },
+  {
+   "model": "birefnet_lite",
+   "file": "onnx/model_fp16_split.onnx",
+   "ep": "webgpu",
+   "tag": "birefnet_lite_fp16split_webgpu_1024",
+   "error": "Error: page.evaluate: Error: failed to call OrtRun(). ERROR_CODE: 6, ERROR_MESSAGE: std::bad_alloc\n    at V (http://localhost:5281/node_modules/onnxruntime-web/dist/ort.webgpu.bundle.min.mjs?v=80c41e92:10:31024)\n    at nr (http://localhost:5281/node_modules/onnxruntime-web/dist/ort.webgpu.bundle.min.mjs?v=80c41e92:11:28200)\n    at async gr.run (http://localhost:5281/node_modules/onnxruntime-web/di",
+   "errors": []
+  },
+  {
+   "model": "birefnet",
+   "file": "onnx/model_fp16_split.onnx",
+   "ep": "webgpu",
+   "tag": "birefnet_fp16split_webgpu_1024",
+   "error": "Error: page.evaluate: Error: failed to call OrtRun(). ERROR_CODE: 6, ERROR_MESSAGE: std::bad_alloc\n    at V (http://localhost:5281/node_modules/onnxruntime-web/dist/ort.webgpu.bundle.min.mjs?v=80c41e92:10:31024)\n    at nr (http://localhost:5281/node_modules/onnxruntime-web/dist/ort.webgpu.bundle.min.mjs?v=80c41e92:11:28200)\n    at async gr.run (http://localhost:5281/node_modules/onnxruntime-web/di",
+   "errors": []
+  }
+ ]
+}

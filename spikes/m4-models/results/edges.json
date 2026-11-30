@@ -1,0 +1,64 @@
+{
+ "env": {
+  "ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+  "adapter": "apple / metal-3",
+  "f16": true
+ },
+ "results": [
+  {
+   "model": "teed",
+   "file": "teed.onnx",
+   "ep": "webgpu",
+   "layout": null,
+   "fetchMs": 2,
+   "createMs": 282,
+   "firstMs": 293,
+   "warmMs": 114,
+   "warmAll": [
+    110,
+    114,
+    114,
+    115,
+    118
+   ],
+   "inputs": [
+    "image"
+   ],
+   "outputs": {
+    "edges": [
+     1,
+     1,
+     1024,
+     1024
+    ]
+   },
+   "tag": "teed_fp32_webgpu_1024"
+  },
+  {
+   "model": "teed",
+   "file": "teed.onnx",
+   "ep": "wasm",
+   "layout": null,
+   "fetchMs": 2,
+   "createMs": 239,
+   "firstMs": 1087,
+   "warmMs": 739,
+   "warmAll": [
+    738,
+    739
+   ],
+   "inputs": [
+    "image"
+   ],
+   "outputs": {
+    "edges": [
+     1,
+     1,
+     1024,
+     1024
+    ]
+   },
+   "tag": "teed_fp32_wasm_1024"
+  }
+ ]
+}

@@ -1,0 +1,42 @@
+[
+ {
+  "model": "teed",
+  "file": "teed.onnx",
+  "ep": "webgpu",
+  "feeds": [
+   {
+    "name": "image",
+    "file": "/out/inputs/teed_1024/cat.f32",
+    "dims": [
+     1,
+     3,
+     1024,
+     1024
+    ]
+   }
+  ],
+  "runs": 5,
+  "tag": "teed_fp32_webgpu_1024",
+  "save": "browser/cat/teed_fp32_webgpu_1024"
+ },
+ {
+  "model": "teed",
+  "file": "teed.onnx",
+  "ep": "wasm",
+  "feeds": [
+   {
+    "name": "image",
+    "file": "/out/inputs/teed_1024/cat.f32",
+    "dims": [
+     1,
+     3,
+     1024,
+     1024
+    ]
+   }
+  ],
+  "runs": 2,
+  "tag": "teed_fp32_wasm_1024",
+  "save": "browser/cat/teed_fp32_wasm_1024"
+ }
+]
