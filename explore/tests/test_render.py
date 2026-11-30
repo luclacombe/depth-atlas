@@ -241,8 +241,9 @@ def test_grating_angles_are_exact_on_the_axes():
     """Spec path: 90 deg is exactly (cos, sin) = (0, 1), as in the shader; the lab regression keeps np.cos."""
     assert R.cos_sin(np.pi / 2) == (0.0, 1.0) and R.cos_sin(0.0) == (1.0, 0.0)
     assert R.cos_sin(np.pi / 2, "sin")[0] != 0.0
-    c, s = R.cos_sin(np.pi / 3)
-    assert c == np.cos(np.pi / 3) and s == np.sin(np.pi / 3)
+    assert np.cos(np.pi / 3) != 0.5 and R.cos_sin(np.pi / 3) == (0.5, np.sin(np.pi / 3))  # multiples of 1/2 too
+    assert R.cos_sin(2 * np.pi / 3) == (-0.5, np.sin(2 * np.pi / 3))
+    assert R.cos_sin(np.pi / 4) == (np.cos(np.pi / 4), np.sin(np.pi / 4))
     # woven's vertical grating with F = 0, tilt 0 depends only on X, and X = 3k (lam 6) is decided exactly (off)
     n = 24
     X, Y = R.subgrid(n)

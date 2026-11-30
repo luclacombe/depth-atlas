@@ -99,12 +99,15 @@ describe('shader inputs', () => {
     );
   });
 
-  it('grating angles are exact on the axes (cos 90 = 0, as appref.render.cos_sin)', () => {
+  it('grating cos / sin are exact where they are a multiple of 1/2 (as appref.render.cos_sin)', () => {
     expect(cosSin(0)).toEqual([1, 0]);
     expect(cosSin(90)).toEqual([0, 1]);
     expect(cosSin(-90)).toEqual([0, -1]);
     expect(Object.is(cosSin(90)[0], 0)).toBe(true); // +0, not -0
-    expect(cosSin(30)).toEqual([Math.cos(Math.PI / 6), Math.sin(Math.PI / 6)]);
+    expect(Math.sin(Math.PI / 6)).not.toBe(0.5); // what the snap is for
+    expect(cosSin(30)).toEqual([Math.cos(Math.PI / 6), 0.5]);
+    expect(cosSin(-60)).toEqual([0.5, -Math.sin(Math.PI / 3)]);
+    expect(cosSin(45)).toEqual([Math.cos(Math.PI / 4), Math.sin(Math.PI / 4)]);
     const moire = EFFECTS.find((e) => e.id === 'moire')!;
     const u = shaderInputs('moire', { ...resolveParams(moire), angle: 90 }).uniforms;
     expect([u.uCosA, u.uSinA]).toEqual([0, 1]);

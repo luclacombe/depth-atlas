@@ -146,12 +146,14 @@ def _half(x):
 
 
 def cos_sin(theta, test="fract"):
-    """cos / sin of a grating angle. test="fract" (the spec): exact at multiples of 90 deg, as the shader's are
-    (float64 cos(pi / 2) = 6e-17 would put the X = 0 column a hair inside a stripe). test="sin": the lab's plain
-    np.cos / np.sin, for the port regression."""
+    """cos / sin of a grating angle. test="fract" (the spec): values within 1e-12 of a multiple of 1/2 are snapped
+    to it, as the shader's are (programs.ts cosSin, and its float32 uniforms / constants): float64 cos(pi / 2) =
+    6e-17 would put the X = 0 column a hair inside a stripe, cos(pi / 3) = 0.5000000000000001 would decide the
+    exact boundaries u = Y / 2 of column 0 differently from the shader. test="sin": the lab's plain np.cos /
+    np.sin, for the port regression."""
     c, s = np.cos(theta), np.sin(theta)  # np.float64: keeps u, v in float64 (a Python float would make them float32)
     if test != "sin":
-        c, s = (np.round(x) if abs(x - np.round(x)) < 1e-12 else x for x in (c, s))
+        c, s = (np.round(2 * x) / 2 if abs(2 * x - np.round(2 * x)) < 2e-12 else x for x in (c, s))
     return c, s
 
 

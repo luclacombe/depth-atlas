@@ -50,12 +50,13 @@ function oneHot(prefix: string, options: readonly string[], chosen: string, what
 }
 
 /**
- * cos / sin of an angle in degrees, exact at multiples of 90 (Math.cos(pi / 2) = 6e-17 would put the X = 0 column a
- * hair inside a stripe; the reference snaps the same way, appref.render.cos_sin).
+ * cos / sin of an angle in degrees, exact where they are a multiple of 1/2 (0, ±30, ±60, ±90 deg):
+ * Math.cos(pi / 2) = 6e-17 would put the X = 0 column a hair inside a stripe. The reference snaps the same way
+ * (appref.render.cos_sin), so both decide the exact boundaries alike.
  */
 export function cosSin(deg: number): [number, number] {
   const r = (deg * Math.PI) / 180;
-  const snap = (x: number) => (Math.abs(x - Math.round(x)) < 1e-12 ? Math.round(x) + 0 : x);
+  const snap = (x: number) => (Math.abs(2 * x - Math.round(2 * x)) < 2e-12 ? Math.round(2 * x) / 2 + 0 : x);
   return [snap(Math.cos(r)), snap(Math.sin(r))];
 }
 
