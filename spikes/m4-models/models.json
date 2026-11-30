@@ -1,0 +1,177 @@
+{
+ "modnet": {
+  "repo": "Xenova/modnet",
+  "rev": "fa2fa546052fba4c08921230a26cc69a333fca12",
+  "files": [
+   "onnx/model.onnx",
+   "onnx/model_fp16.onnx",
+   "config.json",
+   "preprocessor_config.json"
+  ]
+ },
+ "birefnet_lite": {
+  "repo": "onnx-community/BiRefNet_lite-ONNX",
+  "rev": "de15b22ba131738a16dff04aab8bdf8dc32e3ac1",
+  "files": [
+   "onnx/model.onnx",
+   "onnx/model_fp16.onnx",
+   "config.json",
+   "preprocessor_config.json"
+  ]
+ },
+ "birefnet_lite512": {
+  "repo": "studioludens/birefnet-lite-512",
+  "rev": "962e67969ec6acec9c19fab76acee4f5e22e990c",
+  "files": [
+   "onnx/model.onnx",
+   "onnx/model_fp16.onnx",
+   "config.json",
+   "preprocessor_config.json"
+  ]
+ },
+ "birefnet_lite1024w": {
+  "repo": "jiabins0303/birefnet-lite-1024-webgpu",
+  "rev": "1ad01cef0f4101a285c5a3e0bd7f15597d93403f",
+  "files": [
+   "onnx/model_fp16.onnx",
+   "config.json",
+   "preprocessor_config.json"
+  ]
+ },
+ "birefnet": {
+  "repo": "onnx-community/BiRefNet-ONNX",
+  "rev": "534d3c82d3bb8b2f0867db6dfbc3a525b8e42f67",
+  "files": [
+   "onnx/model_fp16.onnx",
+   "config.json",
+   "preprocessor_config.json"
+  ]
+ },
+ "ben2": {
+  "repo": "onnx-community/BEN2-ONNX",
+  "rev": "c552aa82688edce09f0ac9d2e31ad53d9d629010",
+  "files": [
+   "onnx/model_fp16.onnx",
+   "config.json",
+   "preprocessor_config.json"
+  ]
+ },
+ "ormbg": {
+  "repo": "onnx-community/ormbg-ONNX",
+  "rev": "034e2d884afbab897e10e78fc5bb566b29533fd6",
+  "files": [
+   "onnx/model.onnx",
+   "onnx/model_fp16.onnx",
+   "config.json",
+   "preprocessor_config.json"
+  ]
+ },
+ "isnet": {
+  "repo": "imgly/isnet-general-onnx",
+  "rev": "440dea96dd4a3b06bbbf5abec3e26569dd7ec49f",
+  "files": [
+   "onnx/model.onnx",
+   "onnx/model_fp16.onnx",
+   "config.json",
+   "preprocessor_config.json"
+  ]
+ },
+ "u2netp": {
+  "repo": "BritishWerewolf/U-2-Netp",
+  "rev": "7112208dbac3a3642496c8d54e2f0f9bb3dc1dc8",
+  "files": [
+   "onnx/model.onnx",
+   "config.json",
+   "preprocessor_config.json"
+  ]
+ },
+ "rmbg14": {
+  "repo": "briaai/RMBG-1.4",
+  "rev": "da1d078376e6691105a5530a374a010627fc60b5",
+  "files": [
+   "onnx/model_fp16.onnx",
+   "config.json",
+   "preprocessor_config.json"
+  ]
+ },
+ "dav2s": {
+  "repo": "onnx-community/depth-anything-v2-small",
+  "rev": "4472b7362082ad9968fee890ca0f1e5aca36b93d",
+  "files": [
+   "onnx/model.onnx",
+   "onnx/model_fp16.onnx",
+   "config.json",
+   "preprocessor_config.json"
+  ]
+ },
+ "dav2b": {
+  "repo": "onnx-community/depth-anything-v2-base",
+  "rev": "dd4557d492cd7b563738ac8d9ccff9094620983c",
+  "files": [
+   "onnx/model_fp16.onnx",
+   "config.json",
+   "preprocessor_config.json"
+  ]
+ },
+ "da3s": {
+  "repo": "onnx-community/depth-anything-v3-small",
+  "rev": "0b6a7f3bf5595f9950b91389e0da3a0de130324c",
+  "files": [
+   "onnx/model.onnx",
+   "onnx/model.onnx_data",
+   "config.json"
+  ]
+ },
+ "dads": {
+  "repo": "open-noodle/distill-any-depth-small",
+  "rev": "27f1d11ab96b74db0bcd7bf622dc93f978a58055",
+  "files": [
+   "depth/model.onnx",
+   "config.json"
+  ]
+ },
+ "metric3ds": {
+  "repo": "onnx-community/metric3d-vit-small",
+  "rev": "ee63b95d92d2f629b3e019e88f57eea7c1e97d4b",
+  "files": [
+   "onnx/model.onnx",
+   "onnx/model_fp16.onnx",
+   "config.json",
+   "preprocessor_config.json"
+  ]
+ },
+ "moge2s": {
+  "repo": "Ruicheng/moge-2-vits-normal-onnx",
+  "rev": "e50ffda41565591092adea54c6ac83d6212e1e23",
+  "files": [
+   "model.onnx"
+  ]
+ },
+ "teed": {
+  "repo": "Shaboomi/teed-onnx",
+  "rev": "21b62020eba372c54ef1d9c07f9a3eb8adc364ab",
+  "files": [
+   "teed.onnx"
+  ]
+ },
+ "dinov2s": {
+  "repo": "onnx-community/dinov2-small",
+  "rev": "8b1f705a3a7f6f062f6bdd21986c1583d3ef105d",
+  "files": [
+   "onnx/model.onnx",
+   "onnx/model_fp16.onnx",
+   "config.json",
+   "preprocessor_config.json"
+  ]
+ },
+ "dinov3s": {
+  "repo": "onnx-community/dinov3-vits16-pretrain-lvd1689m-ONNX",
+  "rev": "48988dfe73065df8d6f5ccc0edc7c8bcf307de41",
+  "files": [
+   "onnx/model.onnx",
+   "onnx/model.onnx_data",
+   "config.json",
+   "preprocessor_config.json"
+  ]
+ }
+}

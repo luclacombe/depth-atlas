@@ -1,0 +1,138 @@
+{"model": "modnet", "dtype": "fp32", "photo": "fishmonger", "cpu_ms": 138, "outs": {"output": [1, 1, 512, 512]}}
+{"model": "modnet", "dtype": "fp32", "photo": "cat", "cpu_ms": 124, "outs": {"output": [1, 1, 512, 512]}}
+{"model": "modnet", "dtype": "fp32", "photo": "boots", "cpu_ms": 132, "outs": {"output": [1, 1, 512, 512]}}
+{"model": "modnet", "dtype": "fp32", "photo": "lighthouse", "cpu_ms": 127, "outs": {"output": [1, 1, 512, 512]}}
+{"model": "modnet", "dtype": "fp32", "photo": "lake", "cpu_ms": 123, "outs": {"output": [1, 1, 512, 512]}}
+{"model": "modnet", "dtype": "fp32", "photo": "sunflower", "cpu_ms": 130, "outs": {"output": [1, 1, 512, 512]}}
+{"model": "birefnet_lite", "dtype": "fp32", "photo": "fishmonger", "cpu_ms": 9489, "outs": {"output_image": [1, 1, 1024, 1024]}}
+{"model": "birefnet_lite", "dtype": "fp32", "photo": "cat", "cpu_ms": 8388, "outs": {"output_image": [1, 1, 1024, 1024]}}
+{"model": "birefnet_lite", "dtype": "fp32", "photo": "boots", "cpu_ms": 7206, "outs": {"output_image": [1, 1, 1024, 1024]}}
+{"model": "birefnet_lite", "dtype": "fp32", "photo": "lighthouse", "cpu_ms": 7667, "outs": {"output_image": [1, 1, 1024, 1024]}}
+{"model": "birefnet_lite", "dtype": "fp32", "photo": "lake", "cpu_ms": 6875, "outs": {"output_image": [1, 1, 1024, 1024]}}
+{"model": "birefnet_lite", "dtype": "fp32", "photo": "sunflower", "cpu_ms": 7297, "outs": {"output_image": [1, 1, 1024, 1024]}}
+{"model": "birefnet_lite", "dtype": "fp16", "photo": "fishmonger", "cpu_ms": 12206, "outs": {"output_image": [1, 1, 1024, 1024]}}
+{"model": "birefnet_lite", "dtype": "fp16", "photo": "cat", "cpu_ms": 9518, "outs": {"output_image": [1, 1, 1024, 1024]}}
+{"model": "birefnet_lite", "dtype": "fp16", "photo": "boots", "cpu_ms": 7502, "outs": {"output_image": [1, 1, 1024, 1024]}}
+{"model": "birefnet_lite", "dtype": "fp16", "photo": "lighthouse", "cpu_ms": 7848, "outs": {"output_image": [1, 1, 1024, 1024]}}
+{"model": "birefnet_lite", "dtype": "fp16", "photo": "lake", "cpu_ms": 6803, "outs": {"output_image": [1, 1, 1024, 1024]}}
+{"model": "birefnet_lite", "dtype": "fp16", "photo": "sunflower", "cpu_ms": 8363, "outs": {"output_image": [1, 1, 1024, 1024]}}
+{"model": "ormbg", "dtype": "fp32", "photo": "fishmonger", "cpu_ms": 1149, "outs": {"alphas": [1, 1, 1024, 1024]}}
+{"model": "ormbg", "dtype": "fp32", "photo": "cat", "cpu_ms": 1242, "outs": {"alphas": [1, 1, 1024, 1024]}}
+{"model": "ormbg", "dtype": "fp32", "photo": "boots", "cpu_ms": 1093, "outs": {"alphas": [1, 1, 1024, 1024]}}
+{"model": "ormbg", "dtype": "fp32", "photo": "lighthouse", "cpu_ms": 1012, "outs": {"alphas": [1, 1, 1024, 1024]}}
+{"model": "ormbg", "dtype": "fp32", "photo": "lake", "cpu_ms": 987, "outs": {"alphas": [1, 1, 1024, 1024]}}
+{"model": "ormbg", "dtype": "fp32", "photo": "sunflower", "cpu_ms": 991, "outs": {"alphas": [1, 1, 1024, 1024]}}
+{"model": "isnet", "dtype": "fp32", "photo": "fishmonger", "cpu_ms": 1023, "outs": {"output": [1, 1, 1024, 1024]}}
+{"model": "isnet", "dtype": "fp32", "photo": "cat", "cpu_ms": 1113, "outs": {"output": [1, 1, 1024, 1024]}}
+{"model": "isnet", "dtype": "fp32", "photo": "boots", "cpu_ms": 1023, "outs": {"output": [1, 1, 1024, 1024]}}
+{"model": "isnet", "dtype": "fp32", "photo": "lighthouse", "cpu_ms": 1096, "outs": {"output": [1, 1, 1024, 1024]}}
+{"model": "isnet", "dtype": "fp32", "photo": "lake", "cpu_ms": 1025, "outs": {"output": [1, 1, 1024, 1024]}}
+{"model": "isnet", "dtype": "fp32", "photo": "sunflower", "cpu_ms": 1000, "outs": {"output": [1, 1, 1024, 1024]}}
+{"model": "u2netp", "dtype": "fp32", "photo": "fishmonger", "cpu_ms": 161, "outs": {"1959": [1, 1, 320, 320], "1960": [1, 1, 320, 320], "1961": [1, 1, 320, 320], "1962": [1, 1, 320, 320], "1963": [1, 1, 320, 320], "1964": [1, 1, 320, 320], "1965": [1, 1, 320, 320]}}
+{"model": "u2netp", "dtype": "fp32", "photo": "cat", "cpu_ms": 153, "outs": {"1959": [1, 1, 320, 320], "1960": [1, 1, 320, 320], "1961": [1, 1, 320, 320], "1962": [1, 1, 320, 320], "1963": [1, 1, 320, 320], "1964": [1, 1, 320, 320], "1965": [1, 1, 320, 320]}}
+{"model": "u2netp", "dtype": "fp32", "photo": "boots", "cpu_ms": 139, "outs": {"1959": [1, 1, 320, 320], "1960": [1, 1, 320, 320], "1961": [1, 1, 320, 320], "1962": [1, 1, 320, 320], "1963": [1, 1, 320, 320], "1964": [1, 1, 320, 320], "1965": [1, 1, 320, 320]}}
+{"model": "u2netp", "dtype": "fp32", "photo": "lighthouse", "cpu_ms": 139, "outs": {"1959": [1, 1, 320, 320], "1960": [1, 1, 320, 320], "1961": [1, 1, 320, 320], "1962": [1, 1, 320, 320], "1963": [1, 1, 320, 320], "1964": [1, 1, 320, 320], "1965": [1, 1, 320, 320]}}
+{"model": "u2netp", "dtype": "fp32", "photo": "lake", "cpu_ms": 139, "outs": {"1959": [1, 1, 320, 320], "1960": [1, 1, 320, 320], "1961": [1, 1, 320, 320], "1962": [1, 1, 320, 320], "1963": [1, 1, 320, 320], "1964": [1, 1, 320, 320], "1965": [1, 1, 320, 320]}}
+{"model": "u2netp", "dtype": "fp32", "photo": "sunflower", "cpu_ms": 144, "outs": {"1959": [1, 1, 320, 320], "1960": [1, 1, 320, 320], "1961": [1, 1, 320, 320], "1962": [1, 1, 320, 320], "1963": [1, 1, 320, 320], "1964": [1, 1, 320, 320], "1965": [1, 1, 320, 320]}}
+{"model": "rmbg14", "dtype": "fp16", "photo": "fishmonger", "cpu_ms": 1114, "outs": {"output": [1, 1, 1024, 1024]}}
+{"model": "rmbg14", "dtype": "fp16", "photo": "cat", "cpu_ms": 1030, "outs": {"output": [1, 1, 1024, 1024]}}
+{"model": "rmbg14", "dtype": "fp16", "photo": "boots", "cpu_ms": 1691, "outs": {"output": [1, 1, 1024, 1024]}}
+{"model": "rmbg14", "dtype": "fp16", "photo": "lighthouse", "cpu_ms": 1011, "outs": {"output": [1, 1, 1024, 1024]}}
+{"model": "rmbg14", "dtype": "fp16", "photo": "lake", "cpu_ms": 1034, "outs": {"output": [1, 1, 1024, 1024]}}
+{"model": "rmbg14", "dtype": "fp16", "photo": "sunflower", "cpu_ms": 1048, "outs": {"output": [1, 1, 1024, 1024]}}
+{"model": "ben2", "dtype": "fp16", "photo": "fishmonger", "cpu_ms": 7608, "outs": {"alphas": [1, 1, 1024, 1024]}}
+{"model": "ben2", "dtype": "fp16", "photo": "cat", "cpu_ms": 7561, "outs": {"alphas": [1, 1, 1024, 1024]}}
+{"model": "ben2", "dtype": "fp16", "photo": "boots", "cpu_ms": 6964, "outs": {"alphas": [1, 1, 1024, 1024]}}
+{"model": "ben2", "dtype": "fp16", "photo": "lighthouse", "cpu_ms": 6884, "outs": {"alphas": [1, 1, 1024, 1024]}}
+{"model": "ben2", "dtype": "fp16", "photo": "lake", "cpu_ms": 6746, "outs": {"alphas": [1, 1, 1024, 1024]}}
+{"model": "ben2", "dtype": "fp16", "photo": "sunflower", "cpu_ms": 7183, "outs": {"alphas": [1, 1, 1024, 1024]}}
+{"model": "dav2s", "dtype": "fp32", "photo": "fishmonger", "cpu_ms": 368, "outs": {"predicted_depth": [1, 518, 518]}}
+{"model": "dav2s", "dtype": "fp32", "photo": "cat", "cpu_ms": 360, "outs": {"predicted_depth": [1, 518, 518]}}
+{"model": "dav2s", "dtype": "fp32", "photo": "boots", "cpu_ms": 361, "outs": {"predicted_depth": [1, 518, 518]}}
+{"model": "dav2s", "dtype": "fp32", "photo": "lighthouse", "cpu_ms": 369, "outs": {"predicted_depth": [1, 518, 518]}}
+{"model": "dav2s", "dtype": "fp32", "photo": "lake", "cpu_ms": 359, "outs": {"predicted_depth": [1, 518, 518]}}
+{"model": "dav2s", "dtype": "fp32", "photo": "sunflower", "cpu_ms": 363, "outs": {"predicted_depth": [1, 518, 518]}}
+{"model": "dav2b", "dtype": "fp16", "photo": "fishmonger", "cpu_ms": 1256, "outs": {"predicted_depth": [1, 518, 518]}}
+{"model": "dav2b", "dtype": "fp16", "photo": "cat", "cpu_ms": 1211, "outs": {"predicted_depth": [1, 518, 518]}}
+{"model": "dav2b", "dtype": "fp16", "photo": "boots", "cpu_ms": 1188, "outs": {"predicted_depth": [1, 518, 518]}}
+{"model": "dav2b", "dtype": "fp16", "photo": "lighthouse", "cpu_ms": 1268, "outs": {"predicted_depth": [1, 518, 518]}}
+{"model": "dav2b", "dtype": "fp16", "photo": "lake", "cpu_ms": 1205, "outs": {"predicted_depth": [1, 518, 518]}}
+{"model": "dav2b", "dtype": "fp16", "photo": "sunflower", "cpu_ms": 1206, "outs": {"predicted_depth": [1, 518, 518]}}
+{"model": "da3s", "dtype": "fp32", "photo": "fishmonger", "cpu_ms": 432, "outs": {"predicted_depth": [1, 1, 504, 504], "confidence": [1, 1, 504, 504], "extrinsics": [1, 1, 3, 4], "intrinsics": [1, 1, 3, 3]}}
+{"model": "da3s", "dtype": "fp32", "photo": "cat", "cpu_ms": 402, "outs": {"predicted_depth": [1, 1, 504, 504], "confidence": [1, 1, 504, 504], "extrinsics": [1, 1, 3, 4], "intrinsics": [1, 1, 3, 3]}}
+{"model": "da3s", "dtype": "fp32", "photo": "boots", "cpu_ms": 454, "outs": {"predicted_depth": [1, 1, 504, 504], "confidence": [1, 1, 504, 504], "extrinsics": [1, 1, 3, 4], "intrinsics": [1, 1, 3, 3]}}
+{"model": "da3s", "dtype": "fp32", "photo": "lighthouse", "cpu_ms": 501, "outs": {"predicted_depth": [1, 1, 504, 504], "confidence": [1, 1, 504, 504], "extrinsics": [1, 1, 3, 4], "intrinsics": [1, 1, 3, 3]}}
+{"model": "da3s", "dtype": "fp32", "photo": "lake", "cpu_ms": 525, "outs": {"predicted_depth": [1, 1, 504, 504], "confidence": [1, 1, 504, 504], "extrinsics": [1, 1, 3, 4], "intrinsics": [1, 1, 3, 3]}}
+{"model": "da3s", "dtype": "fp32", "photo": "sunflower", "cpu_ms": 418, "outs": {"predicted_depth": [1, 1, 504, 504], "confidence": [1, 1, 504, 504], "extrinsics": [1, 1, 3, 4], "intrinsics": [1, 1, 3, 3]}}
+{"model": "dads", "dtype": "fp32", "photo": "fishmonger", "cpu_ms": 469, "outs": {"predicted_depth": [1, 518, 518]}}
+{"model": "dads", "dtype": "fp32", "photo": "cat", "cpu_ms": 477, "outs": {"predicted_depth": [1, 518, 518]}}
+{"model": "dads", "dtype": "fp32", "photo": "boots", "cpu_ms": 453, "outs": {"predicted_depth": [1, 518, 518]}}
+{"model": "dads", "dtype": "fp32", "photo": "lighthouse", "cpu_ms": 453, "outs": {"predicted_depth": [1, 518, 518]}}
+{"model": "dads", "dtype": "fp32", "photo": "lake", "cpu_ms": 457, "outs": {"predicted_depth": [1, 518, 518]}}
+{"model": "dads", "dtype": "fp32", "photo": "sunflower", "cpu_ms": 456, "outs": {"predicted_depth": [1, 518, 518]}}
+{"model": "metric3ds", "dtype": "fp32", "photo": "fishmonger", "cpu_ms": 675, "outs": {"predicted_depth": [1, 516, 516], "predicted_normal": [1, 3, 516, 516], "normal_confidence": [1, 516, 516]}}
+{"model": "metric3ds", "dtype": "fp32", "photo": "cat", "cpu_ms": 661, "outs": {"predicted_depth": [1, 516, 516], "predicted_normal": [1, 3, 516, 516], "normal_confidence": [1, 516, 516]}}
+{"model": "metric3ds", "dtype": "fp32", "photo": "boots", "cpu_ms": 657, "outs": {"predicted_depth": [1, 516, 516], "predicted_normal": [1, 3, 516, 516], "normal_confidence": [1, 516, 516]}}
+{"model": "metric3ds", "dtype": "fp32", "photo": "lighthouse", "cpu_ms": 660, "outs": {"predicted_depth": [1, 516, 516], "predicted_normal": [1, 3, 516, 516], "normal_confidence": [1, 516, 516]}}
+{"model": "metric3ds", "dtype": "fp32", "photo": "lake", "cpu_ms": 662, "outs": {"predicted_depth": [1, 516, 516], "predicted_normal": [1, 3, 516, 516], "normal_confidence": [1, 516, 516]}}
+{"model": "metric3ds", "dtype": "fp32", "photo": "sunflower", "cpu_ms": 662, "outs": {"predicted_depth": [1, 516, 516], "predicted_normal": [1, 3, 516, 516], "normal_confidence": [1, 516, 516]}}
+{"model": "moge2s", "dtype": "fp32", "photo": "fishmonger", "cpu_ms": 1703, "outs": {"points": [1, 518, 518, 3], "normal": [1, 518, 518, 3], "mask": [1, 518, 518], "scale": [1]}}
+{"model": "moge2s", "dtype": "fp32", "photo": "cat", "cpu_ms": 1729, "outs": {"points": [1, 518, 518, 3], "normal": [1, 518, 518, 3], "mask": [1, 518, 518], "scale": [1]}}
+{"model": "moge2s", "dtype": "fp32", "photo": "boots", "cpu_ms": 1689, "outs": {"points": [1, 518, 518, 3], "normal": [1, 518, 518, 3], "mask": [1, 518, 518], "scale": [1]}}
+{"model": "moge2s", "dtype": "fp32", "photo": "lighthouse", "cpu_ms": 1732, "outs": {"points": [1, 518, 518, 3], "normal": [1, 518, 518, 3], "mask": [1, 518, 518], "scale": [1]}}
+{"model": "moge2s", "dtype": "fp32", "photo": "lake", "cpu_ms": 2079, "outs": {"points": [1, 518, 518, 3], "normal": [1, 518, 518, 3], "mask": [1, 518, 518], "scale": [1]}}
+{"model": "moge2s", "dtype": "fp32", "photo": "sunflower", "cpu_ms": 2138, "outs": {"points": [1, 518, 518, 3], "normal": [1, 518, 518, 3], "mask": [1, 518, 518], "scale": [1]}}
+{"model": "dinov2s", "dtype": "fp32", "photo": "fishmonger", "cpu_ms": 355, "outs": {"last_hidden_state": [1, 1370, 384]}}
+{"model": "dinov2s", "dtype": "fp32", "photo": "cat", "cpu_ms": 346, "outs": {"last_hidden_state": [1, 1370, 384]}}
+{"model": "dinov2s", "dtype": "fp32", "photo": "boots", "cpu_ms": 349, "outs": {"last_hidden_state": [1, 1370, 384]}}
+{"model": "dinov2s", "dtype": "fp32", "photo": "lighthouse", "cpu_ms": 345, "outs": {"last_hidden_state": [1, 1370, 384]}}
+{"model": "dinov2s", "dtype": "fp32", "photo": "lake", "cpu_ms": 340, "outs": {"last_hidden_state": [1, 1370, 384]}}
+{"model": "dinov2s", "dtype": "fp32", "photo": "sunflower", "cpu_ms": 348, "outs": {"last_hidden_state": [1, 1370, 384]}}
+{"model": "dinov3s", "dtype": "fp32", "photo": "fishmonger", "cpu_ms": 253, "outs": {"last_hidden_state": [1, 1029, 384], "pooler_output": [1, 384]}}
+{"model": "dinov3s", "dtype": "fp32", "photo": "cat", "cpu_ms": 242, "outs": {"last_hidden_state": [1, 1029, 384], "pooler_output": [1, 384]}}
+{"model": "dinov3s", "dtype": "fp32", "photo": "boots", "cpu_ms": 243, "outs": {"last_hidden_state": [1, 1029, 384], "pooler_output": [1, 384]}}
+{"model": "dinov3s", "dtype": "fp32", "photo": "lighthouse", "cpu_ms": 241, "outs": {"last_hidden_state": [1, 1029, 384], "pooler_output": [1, 384]}}
+{"model": "dinov3s", "dtype": "fp32", "photo": "lake", "cpu_ms": 248, "outs": {"last_hidden_state": [1, 1029, 384], "pooler_output": [1, 384]}}
+{"model": "dinov3s", "dtype": "fp32", "photo": "sunflower", "cpu_ms": 233, "outs": {"last_hidden_state": [1, 1029, 384], "pooler_output": [1, 384]}}
+{"model": "birefnet", "dtype": "fp16", "photo": "cat", "cpu_ms": 15000, "outs": {"output_image": [1, 1, 1024, 1024]}}
+{"model": "birefnet", "dtype": "fp16", "photo": "boots", "cpu_ms": 18766, "outs": {"output_image": [1, 1, 1024, 1024]}}
+{"model": "birefnet", "dtype": "fp16", "photo": "lighthouse", "cpu_ms": 15654, "outs": {"output_image": [1, 1, 1024, 1024]}}
+{"model": "birefnet", "dtype": "fp16", "photo": "lake", "cpu_ms": 13712, "outs": {"output_image": [1, 1, 1024, 1024]}}
+{"model": "birefnet", "dtype": "fp16", "photo": "sunflower", "cpu_ms": 14745, "outs": {"output_image": [1, 1, 1024, 1024]}}
+{"model": "birefnet", "dtype": "fp16", "photo": "fishmonger", "cpu_ms": 14694, "outs": {"output_image": [1, 1, 1024, 1024]}}
+{"model": "dinov2s", "dtype": "fp32", "photo": "fishmonger", "size": 1022, "cpu_ms": 3231, "outs": {"last_hidden_state": [1, 5330, 384]}}
+{"model": "dinov2s", "dtype": "fp32", "photo": "cat", "size": 1022, "cpu_ms": 3146, "outs": {"last_hidden_state": [1, 5330, 384]}}
+{"model": "dinov2s", "dtype": "fp32", "photo": "boots", "size": 1022, "cpu_ms": 3299, "outs": {"last_hidden_state": [1, 5330, 384]}}
+{"model": "dinov2s", "dtype": "fp32", "photo": "lighthouse", "size": 1022, "cpu_ms": 3586, "outs": {"last_hidden_state": [1, 5330, 384]}}
+{"model": "dinov2s", "dtype": "fp32", "photo": "lake", "size": 1022, "cpu_ms": 3361, "outs": {"last_hidden_state": [1, 5330, 384]}}
+{"model": "dinov2s", "dtype": "fp32", "photo": "sunflower", "size": 1022, "cpu_ms": 3402, "outs": {"last_hidden_state": [1, 5330, 384]}}
+{"model": "dinov3s", "dtype": "fp32", "photo": "fishmonger", "size": 1024, "cpu_ms": 2370, "outs": {"last_hidden_state": [1, 4101, 384], "pooler_output": [1, 384]}}
+{"model": "dinov3s", "dtype": "fp32", "photo": "cat", "size": 1024, "cpu_ms": 2149, "outs": {"last_hidden_state": [1, 4101, 384], "pooler_output": [1, 384]}}
+{"model": "dinov3s", "dtype": "fp32", "photo": "boots", "size": 1024, "cpu_ms": 2045, "outs": {"last_hidden_state": [1, 4101, 384], "pooler_output": [1, 384]}}
+{"model": "dinov3s", "dtype": "fp32", "photo": "lighthouse", "size": 1024, "cpu_ms": 2256, "outs": {"last_hidden_state": [1, 4101, 384], "pooler_output": [1, 384]}}
+{"model": "dinov3s", "dtype": "fp32", "photo": "lake", "size": 1024, "cpu_ms": 1954, "outs": {"last_hidden_state": [1, 4101, 384], "pooler_output": [1, 384]}}
+{"model": "dinov3s", "dtype": "fp32", "photo": "sunflower", "size": 1024, "cpu_ms": 1941, "outs": {"last_hidden_state": [1, 4101, 384], "pooler_output": [1, 384]}}
+{"model": "teed", "dtype": "fp32", "photo": "fishmonger", "size": null, "cpu_ms": 498, "outs": {"edges": [1, 1, 1024, 1024]}}
+{"model": "teed", "dtype": "fp32", "photo": "cat", "size": null, "cpu_ms": 377, "outs": {"edges": [1, 1, 1024, 1024]}}
+{"model": "teed", "dtype": "fp32", "photo": "boots", "size": null, "cpu_ms": 402, "outs": {"edges": [1, 1, 1024, 1024]}}
+{"model": "teed", "dtype": "fp32", "photo": "lighthouse", "size": null, "cpu_ms": 411, "outs": {"edges": [1, 1, 1024, 1024]}}
+{"model": "teed", "dtype": "fp32", "photo": "lake", "size": null, "cpu_ms": 390, "outs": {"edges": [1, 1, 1024, 1024]}}
+{"model": "teed", "dtype": "fp32", "photo": "sunflower", "size": null, "cpu_ms": 297, "outs": {"edges": [1, 1, 1024, 1024]}}
+{"model": "birefnet_lite512", "dtype": "fp32", "photo": "fishmonger", "size": null, "cpu_ms": 1062, "outs": {"output_image": [1, 1, 512, 512]}}
+{"model": "birefnet_lite512", "dtype": "fp32", "photo": "cat", "size": null, "cpu_ms": 1043, "outs": {"output_image": [1, 1, 512, 512]}}
+{"model": "birefnet_lite512", "dtype": "fp32", "photo": "boots", "size": null, "cpu_ms": 994, "outs": {"output_image": [1, 1, 512, 512]}}
+{"model": "birefnet_lite512", "dtype": "fp32", "photo": "lighthouse", "size": null, "cpu_ms": 1004, "outs": {"output_image": [1, 1, 512, 512]}}
+{"model": "birefnet_lite512", "dtype": "fp32", "photo": "lake", "size": null, "cpu_ms": 1001, "outs": {"output_image": [1, 1, 512, 512]}}
+{"model": "birefnet_lite512", "dtype": "fp32", "photo": "sunflower", "size": null, "cpu_ms": 995, "outs": {"output_image": [1, 1, 512, 512]}}
+{"model": "birefnet_lite512", "dtype": "fp16", "photo": "fishmonger", "size": null, "cpu_ms": 1210, "outs": {"output_image": [1, 1, 512, 512]}}
+{"model": "birefnet_lite512", "dtype": "fp16", "photo": "cat", "size": null, "cpu_ms": 1577, "outs": {"output_image": [1, 1, 512, 512]}}
+{"model": "birefnet_lite512", "dtype": "fp16", "photo": "boots", "size": null, "cpu_ms": 1039, "outs": {"output_image": [1, 1, 512, 512]}}
+{"model": "birefnet_lite512", "dtype": "fp16", "photo": "lighthouse", "size": null, "cpu_ms": 1045, "outs": {"output_image": [1, 1, 512, 512]}}
+{"model": "birefnet_lite512", "dtype": "fp16", "photo": "lake", "size": null, "cpu_ms": 1039, "outs": {"output_image": [1, 1, 512, 512]}}
+{"model": "birefnet_lite512", "dtype": "fp16", "photo": "sunflower", "size": null, "cpu_ms": 1025, "outs": {"output_image": [1, 1, 512, 512]}}
+{"model": "birefnet_lite1024w", "dtype": "fp16", "photo": "fishmonger", "size": null, "cpu_ms": 8194, "outs": {"output_image": [1, 1, 1024, 1024]}}
+{"model": "birefnet_lite1024w", "dtype": "fp16", "photo": "cat", "size": null, "cpu_ms": 7492, "outs": {"output_image": [1, 1, 1024, 1024]}}
+{"model": "birefnet_lite1024w", "dtype": "fp16", "photo": "boots", "size": null, "cpu_ms": 5207, "outs": {"output_image": [1, 1, 1024, 1024]}}
+{"model": "birefnet_lite1024w", "dtype": "fp16", "photo": "lighthouse", "size": null, "cpu_ms": 5360, "outs": {"output_image": [1, 1, 1024, 1024]}}
+{"model": "birefnet_lite1024w", "dtype": "fp16", "photo": "lake", "size": null, "cpu_ms": 6127, "outs": {"output_image": [1, 1, 1024, 1024]}}
+{"model": "birefnet_lite1024w", "dtype": "fp16", "photo": "sunflower", "size": null, "cpu_ms": 6513, "outs": {"output_image": [1, 1, 1024, 1024]}}

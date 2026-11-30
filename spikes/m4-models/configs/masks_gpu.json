@@ -1,0 +1,204 @@
+[
+ {
+  "model": "modnet",
+  "file": "onnx/model.onnx",
+  "ep": "webgpu",
+  "feeds": [
+   {
+    "name": "input",
+    "file": "/out/inputs/modnet_512/cat.f32",
+    "dims": [
+     1,
+     3,
+     512,
+     512
+    ]
+   }
+  ],
+  "runs": 5,
+  "tag": "modnet_fp32_webgpu_512",
+  "layout": "NCHW",
+  "save": "browser/cat/modnet_fp32_webgpu_512"
+ },
+ {
+  "model": "modnet",
+  "file": "onnx/model_fp16.onnx",
+  "ep": "webgpu",
+  "feeds": [
+   {
+    "name": "input",
+    "file": "/out/inputs/modnet_512/cat.f32",
+    "dims": [
+     1,
+     3,
+     512,
+     512
+    ]
+   }
+  ],
+  "runs": 5,
+  "tag": "modnet_fp16_webgpu_512",
+  "layout": "NCHW",
+  "save": "browser/cat/modnet_fp16_webgpu_512"
+ },
+ {
+  "model": "birefnet_lite",
+  "file": "onnx/model.onnx",
+  "ep": "webgpu",
+  "feeds": [
+   {
+    "name": "input_image",
+    "file": "/out/inputs/birefnet_lite_1024/cat.f32",
+    "dims": [
+     1,
+     3,
+     1024,
+     1024
+    ]
+   }
+  ],
+  "runs": 5,
+  "tag": "birefnet_lite_fp32_webgpu_1024",
+  "save": "browser/cat/birefnet_lite_fp32_webgpu_1024"
+ },
+ {
+  "model": "birefnet_lite",
+  "file": "onnx/model_fp16.onnx",
+  "ep": "webgpu",
+  "feeds": [
+   {
+    "name": "input_image",
+    "file": "/out/inputs/birefnet_lite_1024/cat.f32",
+    "dims": [
+     1,
+     3,
+     1024,
+     1024
+    ]
+   }
+  ],
+  "runs": 5,
+  "tag": "birefnet_lite_fp16_webgpu_1024",
+  "save": "browser/cat/birefnet_lite_fp16_webgpu_1024"
+ },
+ {
+  "model": "birefnet",
+  "file": "onnx/model_fp16.onnx",
+  "ep": "webgpu",
+  "feeds": [
+   {
+    "name": "input_image",
+    "file": "/out/inputs/birefnet_1024/cat.f32",
+    "dims": [
+     1,
+     3,
+     1024,
+     1024
+    ]
+   }
+  ],
+  "runs": 5,
+  "tag": "birefnet_fp16_webgpu_1024",
+  "save": "browser/cat/birefnet_fp16_webgpu_1024"
+ },
+ {
+  "model": "ben2",
+  "file": "onnx/model_fp16.onnx",
+  "ep": "webgpu",
+  "feeds": [
+   {
+    "name": "pixel_values",
+    "file": "/out/inputs/ben2_1024/cat.f32",
+    "dims": [
+     1,
+     3,
+     1024,
+     1024
+    ]
+   }
+  ],
+  "runs": 5,
+  "tag": "ben2_fp16_webgpu_1024",
+  "save": "browser/cat/ben2_fp16_webgpu_1024"
+ },
+ {
+  "model": "ormbg",
+  "file": "onnx/model_fp16.onnx",
+  "ep": "webgpu",
+  "feeds": [
+   {
+    "name": "pixel_values",
+    "file": "/out/inputs/ormbg_1024/cat.f32",
+    "dims": [
+     1,
+     3,
+     1024,
+     1024
+    ]
+   }
+  ],
+  "runs": 5,
+  "tag": "ormbg_fp16_webgpu_1024",
+  "save": "browser/cat/ormbg_fp16_webgpu_1024"
+ },
+ {
+  "model": "isnet",
+  "file": "onnx/model_fp16.onnx",
+  "ep": "webgpu",
+  "feeds": [
+   {
+    "name": "input",
+    "file": "/out/inputs/isnet_1024/cat.f32",
+    "dims": [
+     1,
+     3,
+     1024,
+     1024
+    ]
+   }
+  ],
+  "runs": 5,
+  "tag": "isnet_fp16_webgpu_1024",
+  "save": "browser/cat/isnet_fp16_webgpu_1024"
+ },
+ {
+  "model": "u2netp",
+  "file": "onnx/model.onnx",
+  "ep": "webgpu",
+  "feeds": [
+   {
+    "name": "input.1",
+    "file": "/out/inputs/u2netp_320/cat.f32",
+    "dims": [
+     1,
+     3,
+     320,
+     320
+    ]
+   }
+  ],
+  "runs": 5,
+  "tag": "u2netp_fp32_webgpu_320",
+  "save": "browser/cat/u2netp_fp32_webgpu_320"
+ },
+ {
+  "model": "rmbg14",
+  "file": "onnx/model_fp16.onnx",
+  "ep": "webgpu",
+  "feeds": [
+   {
+    "name": "input",
+    "file": "/out/inputs/rmbg14_1024/cat.f32",
+    "dims": [
+     1,
+     3,
+     1024,
+     1024
+    ]
+   }
+  ],
+  "runs": 5,
+  "tag": "rmbg14_fp16_webgpu_1024",
+  "save": "browser/cat/rmbg14_fp16_webgpu_1024"
+ }
+]

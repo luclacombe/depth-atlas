@@ -1,0 +1,62 @@
+[
+ {
+  "model": "birefnet_lite512",
+  "file": "onnx/model.onnx",
+  "ep": "webgpu",
+  "feeds": [
+   {
+    "name": "input_image",
+    "file": "/out/inputs/birefnet_lite512_512/cat.f32",
+    "dims": [
+     1,
+     3,
+     512,
+     512
+    ]
+   }
+  ],
+  "runs": 5,
+  "tag": "birefnet_lite512_fp32_webgpu_512",
+  "save": "browser/cat/birefnet_lite512_fp32_webgpu_512"
+ },
+ {
+  "model": "birefnet_lite512",
+  "file": "onnx/model_fp16.onnx",
+  "ep": "webgpu",
+  "feeds": [
+   {
+    "name": "input_image",
+    "file": "/out/inputs/birefnet_lite512_512/cat.f32",
+    "dims": [
+     1,
+     3,
+     512,
+     512
+    ]
+   }
+  ],
+  "runs": 5,
+  "tag": "birefnet_lite512_fp16_webgpu_512",
+  "save": "browser/cat/birefnet_lite512_fp16_webgpu_512"
+ },
+ {
+  "model": "birefnet_lite1024w",
+  "file": "onnx/model_fp16.onnx",
+  "ep": "webgpu",
+  "feeds": [
+   {
+    "name": "input_image",
+    "file": "/out/inputs/birefnet_lite1024w_1024/cat.f32",
+    "dims": [
+     1,
+     3,
+     1024,
+     1024
+    ]
+   }
+  ],
+  "runs": 5,
+  "tag": "birefnet_lite1024w_fp16_webgpu_1024",
+  "save": "browser/cat/birefnet_lite1024w_fp16_webgpu_1024"
+ }
+]

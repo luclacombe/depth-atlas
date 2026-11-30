@@ -1,0 +1,10 @@
+{"photo": "fishmonger", "steps": 4, "ensemble": 4, "device": "mps", "ms": 41789}
+{"photo": "fishmonger", "steps": 1, "ensemble": 1, "device": "mps", "ms": 13793}
+{"photo": "cat", "steps": 4, "ensemble": 4, "device": "mps", "ms": 47161}
+{"photo": "cat", "steps": 1, "ensemble": 1, "device": "mps", "ms": 42533}
+{"photo": "boots", "steps": 4, "ensemble": 4, "device": "mps", "ms": 105032}
+{"photo": "boots", "steps": 1, "ensemble": 1, "device": "mps", "ms": 15914}
+{"photo": "lighthouse", "steps": 4, "ensemble": 4, "device": "mps", "ms": 45014}
+{"photo": "lighthouse", "steps": 1, "ensemble": 1, "device": "mps", "ms": 8104}
+{"photo": "sunflower", "steps": 4, "ensemble": 4, "device": "mps", "ms": 43782}
+{"photo": "sunflower", "steps": 1, "ensemble": 1, "device": "mps", "ms": 10253}

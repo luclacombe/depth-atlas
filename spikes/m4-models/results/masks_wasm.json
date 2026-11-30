@@ -1,0 +1,217 @@
+{
+ "env": {
+  "ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+  "adapter": "apple / metal-3",
+  "f16": true
+ },
+ "results": [
+  {
+   "model": "modnet",
+   "file": "onnx/model_fp16.onnx",
+   "ep": "wasm",
+   "layout": null,
+   "fetchMs": 20,
+   "createMs": 326,
+   "firstMs": 872,
+   "warmMs": 767,
+   "warmAll": [
+    766,
+    767
+   ],
+   "inputs": [
+    "input"
+   ],
+   "outputs": {
+    "output": [
+     1,
+     1,
+     512,
+     512
+    ]
+   },
+   "tag": "modnet_fp16_wasm_512"
+  },
+  {
+   "model": "birefnet_lite",
+   "file": "onnx/model_fp16.onnx",
+   "ep": "wasm",
+   "tag": "birefnet_lite_fp16_wasm_1024",
+   "error": "Error: page.evaluate: Error: failed to call OrtRun(). ERROR_CODE: 6, ERROR_MESSAGE: std::bad_alloc\n    at V (http://localhost:5281/node_modules/onnxruntime-web/dist/ort.webgpu.bundle.min.mjs?v=80c41e92:10:31024)\n    at nr (http://localhost:5281/node_modules/onnxruntime-web/dist/ort.webgpu.bundle.min.mjs?v=80c41e92:11:28200)\n    at async gr.run (http://localhost:5281/node_modules/onnxruntime-web/di",
+   "errors": []
+  },
+  {
+   "model": "birefnet_lite1024w",
+   "file": "onnx/model_fp16.onnx",
+   "ep": "wasm",
+   "tag": "birefnet_lite1024w_fp16_wasm_1024",
+   "error": "Error: page.evaluate: Error: failed to call OrtRun(). ERROR_CODE: 6, ERROR_MESSAGE: std::bad_alloc\n    at V (http://localhost:5281/node_modules/onnxruntime-web/dist/ort.webgpu.bundle.min.mjs?v=80c41e92:10:31024)\n    at nr (http://localhost:5281/node_modules/onnxruntime-web/dist/ort.webgpu.bundle.min.mjs?v=80c41e92:11:28200)\n    at async gr.run (http://localhost:5281/node_modules/onnxruntime-web/di",
+   "errors": []
+  },
+  {
+   "model": "birefnet_lite512",
+   "file": "onnx/model_fp16.onnx",
+   "ep": "wasm",
+   "layout": null,
+   "fetchMs": 102,
+   "createMs": 3683,
+   "firstMs": 5456,
+   "warmMs": 4704,
+   "warmAll": [
+    4652,
+    4704
+   ],
+   "inputs": [
+    "input_image"
+   ],
+   "outputs": {
+    "output_image": [
+     1,
+     1,
+     512,
+     512
+    ]
+   },
+   "tag": "birefnet_lite512_fp16_wasm_512"
+  },
+  {
+   "model": "u2netp",
+   "file": "onnx/model.onnx",
+   "ep": "wasm",
+   "layout": null,
+   "fetchMs": 11,
+   "createMs": 281,
+   "firstMs": 956,
+   "warmMs": 893,
+   "warmAll": [
+    890,
+    893
+   ],
+   "inputs": [
+    "input.1"
+   ],
+   "outputs": {
+    "1959": [
+     1,
+     1,
+     320,
+     320
+    ],
+    "1960": [
+     1,
+     1,
+     320,
+     320
+    ],
+    "1961": [
+     1,
+     1,
+     320,
+     320
+    ],
+    "1962": [
+     1,
+     1,
+     320,
+     320
+    ],
+    "1963": [
+     1,
+     1,
+     320,
+     320
+    ],
+    "1964": [
+     1,
+     1,
+     320,
+     320
+    ],
+    "1965": [
+     1,
+     1,
+     320,
+     320
+    ]
+   },
+   "tag": "u2netp_fp32_wasm_320"
+  },
+  {
+   "model": "isnet",
+   "file": "onnx/model_fp16.onnx",
+   "ep": "wasm",
+   "layout": null,
+   "fetchMs": 84,
+   "createMs": 364,
+   "firstMs": 6912,
+   "warmMs": 6828,
+   "warmAll": [
+    6828,
+    6828
+   ],
+   "inputs": [
+    "input"
+   ],
+   "outputs": {
+    "output": [
+     1,
+     1,
+     1024,
+     1024
+    ]
+   },
+   "tag": "isnet_fp16_wasm_1024"
+  },
+  {
+   "model": "ben2",
+   "file": "onnx/model_fp16.onnx",
+   "ep": "wasm",
+   "layout": null,
+   "fetchMs": 194,
+   "createMs": 908,
+   "firstMs": 42495,
+   "warmMs": 42232,
+   "warmAll": [
+    42123,
+    42232
+   ],
+   "inputs": [
+    "pixel_values"
+   ],
+   "outputs": {
+    "alphas": [
+     1,
+     1,
+     1024,
+     1024
+    ]
+   },
+   "tag": "ben2_fp16_wasm_1024"
+  },
+  {
+   "model": "rmbg14",
+   "file": "onnx/model_fp16.onnx",
+   "ep": "wasm",
+   "layout": null,
+   "fetchMs": 98,
+   "createMs": 425,
+   "firstMs": 6880,
+   "warmMs": 6839,
+   "warmAll": [
+    6823,
+    6839
+   ],
+   "inputs": [
+    "input"
+   ],
+   "outputs": {
+    "output": [
+     1,
+     1,
+     1024,
+     1024
+    ]
+   },
+   "tag": "rmbg14_fp16_wasm_1024"
+  }
+ ]
+}

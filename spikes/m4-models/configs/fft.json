@@ -1,0 +1,4 @@
+[
+ { "fft": true, "n": 1024, "reps": 5, "tag": "fft1024" },
+ { "fft": true, "n": 512, "reps": 5, "tag": "fft512" }
+]

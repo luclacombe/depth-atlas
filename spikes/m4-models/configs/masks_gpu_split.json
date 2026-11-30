@@ -1,0 +1,62 @@
+[
+ {
+  "model": "birefnet_lite",
+  "file": "onnx/model_split.onnx",
+  "ep": "webgpu",
+  "feeds": [
+   {
+    "name": "input_image",
+    "file": "/out/inputs/birefnet_lite_1024/cat.f32",
+    "dims": [
+     1,
+     3,
+     1024,
+     1024
+    ]
+   }
+  ],
+  "runs": 5,
+  "tag": "birefnet_lite_fp32split_webgpu_1024",
+  "save": "browser/cat/birefnet_lite_fp32split_webgpu_1024"
+ },
+ {
+  "model": "birefnet_lite",
+  "file": "onnx/model_fp16_split.onnx",
+  "ep": "webgpu",
+  "feeds": [
+   {
+    "name": "input_image",
+    "file": "/out/inputs/birefnet_lite_1024/cat.f32",
+    "dims": [
+     1,
+     3,
+     1024,
+     1024
+    ]
+   }
+  ],
+  "runs": 5,
+  "tag": "birefnet_lite_fp16split_webgpu_1024",
+  "save": "browser/cat/birefnet_lite_fp16split_webgpu_1024"
+ },
+ {
+  "model": "birefnet",
+  "file": "onnx/model_fp16_split.onnx",
+  "ep": "webgpu",
+  "feeds": [
+   {
+    "name": "input_image",
+    "file": "/out/inputs/birefnet_1024/cat.f32",
+    "dims": [
+     1,
+     3,
+     1024,
+     1024
+    ]
+   }
+  ],
+  "runs": 5,
+  "tag": "birefnet_fp16split_webgpu_1024",
+  "save": "browser/cat/birefnet_fp16split_webgpu_1024"
+ }
+]

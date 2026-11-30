@@ -1,0 +1,124 @@
+[
+ {
+  "model": "dinov2s",
+  "file": "onnx/model.onnx",
+  "ep": "webgpu",
+  "feeds": [
+   {
+    "name": "pixel_values",
+    "file": "/out/inputs/dinov2s_518/cat.f32",
+    "dims": [
+     1,
+     3,
+     518,
+     518
+    ]
+   }
+  ],
+  "runs": 5,
+  "tag": "dinov2s_fp32_webgpu_518",
+  "save": "browser/cat/dinov2s_fp32_webgpu_518"
+ },
+ {
+  "model": "dinov2s",
+  "file": "onnx/model.onnx",
+  "ep": "wasm",
+  "feeds": [
+   {
+    "name": "pixel_values",
+    "file": "/out/inputs/dinov2s_518/cat.f32",
+    "dims": [
+     1,
+     3,
+     518,
+     518
+    ]
+   }
+  ],
+  "runs": 2,
+  "tag": "dinov2s_fp32_wasm_518",
+  "save": "browser/cat/dinov2s_fp32_wasm_518"
+ },
+ {
+  "model": "dinov2s",
+  "file": "onnx/model_fp16.onnx",
+  "ep": "webgpu",
+  "feeds": [
+   {
+    "name": "pixel_values",
+    "file": "/out/inputs/dinov2s_518/cat.f32",
+    "dims": [
+     1,
+     3,
+     518,
+     518
+    ]
+   }
+  ],
+  "runs": 5,
+  "tag": "dinov2s_fp16_webgpu_518",
+  "save": "browser/cat/dinov2s_fp16_webgpu_518"
+ },
+ {
+  "model": "dinov2s",
+  "file": "onnx/model_fp16.onnx",
+  "ep": "wasm",
+  "feeds": [
+   {
+    "name": "pixel_values",
+    "file": "/out/inputs/dinov2s_518/cat.f32",
+    "dims": [
+     1,
+     3,
+     518,
+     518
+    ]
+   }
+  ],
+  "runs": 2,
+  "tag": "dinov2s_fp16_wasm_518",
+  "save": "browser/cat/dinov2s_fp16_wasm_518"
+ },
+ {
+  "model": "dinov3s",
+  "file": "onnx/model.onnx",
+  "ep": "webgpu",
+  "feeds": [
+   {
+    "name": "pixel_values",
+    "file": "/out/inputs/dinov3s_512/cat.f32",
+    "dims": [
+     1,
+     3,
+     512,
+     512
+    ]
+   }
+  ],
+  "runs": 5,
+  "tag": "dinov3s_fp32_webgpu_512",
+  "data": "onnx/model.onnx_data",
+  "save": "browser/cat/dinov3s_fp32_webgpu_512"
+ },
+ {
+  "model": "dinov3s",
+  "file": "onnx/model.onnx",
+  "ep": "wasm",
+  "feeds": [
+   {
+    "name": "pixel_values",
+    "file": "/out/inputs/dinov3s_512/cat.f32",
+    "dims": [
+     1,
+     3,
+     512,
+     512
+    ]
+   }
+  ],
+  "runs": 2,
+  "tag": "dinov3s_fp32_wasm_512",
+  "data": "onnx/model.onnx_data",
+  "save": "browser/cat/dinov3s_fp32_wasm_512"
+ }
+]

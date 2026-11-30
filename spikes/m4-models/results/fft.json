@@ -1,0 +1,21 @@
+{
+ "env": {
+  "ua": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) HeadlessChrome/158.0.0.0 Safari/537.36",
+  "adapter": "apple / metal-3",
+  "f16": true
+ },
+ "results": [
+  {
+   "n": 1024,
+   "forwardPlusInverseMs": 97,
+   "roundTripMaxErr": 4.884981308350689e-15,
+   "tag": "fft1024"
+  },
+  {
+   "n": 512,
+   "forwardPlusInverseMs": 20,
+   "roundTripMaxErr": 4.829470157119431e-15,
+   "tag": "fft512"
+  }
+ ]
+}

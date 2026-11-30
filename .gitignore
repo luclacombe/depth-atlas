@@ -37,6 +37,11 @@ spikes/browser-models/dist/
 spikes/browser-models/public/ort/
 spikes/browser-models/results/*.png
 
+# M4 spike: weights, bench inputs/outputs, signals, renders (regenerable; see spikes/m4-models/README.md)
+spikes/m4-models/models/
+spikes/m4-models/out/
+spikes/m4-models/node_modules/
+
 # OS / editors
 .DS_Store
 .idea/
