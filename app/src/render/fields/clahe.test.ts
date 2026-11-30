@@ -5,11 +5,11 @@ import { loadVectors } from '../../../tests/unit/vectors';
 import { clahe16 } from './clahe';
 
 const c = loadVectors(resolve(import.meta.dirname, '../testdata/fields'), 'clahe');
-const inputs = c.inputs as { name: string; n: number; clip: number }[];
+const inputs = c.inputs as { name: string; n: number; clip: number; tiles: number }[];
 
 describe('clahe16 vs cv2', () => {
-  it.each(inputs)('$name ($n px, clip $clip) is bit-exact', ({ name, n, clip }) => {
-    const out = clahe16(Uint16Array.from(c.arrays[`${name}In`]), n, clip);
+  it.each(inputs)('$name ($n px, $tiles tiles, clip $clip) is bit-exact', ({ name, n, clip, tiles }) => {
+    const out = clahe16(Uint16Array.from(c.arrays[`${name}In`]), n, clip, tiles);
     expect(Array.from(out)).toEqual(Array.from(c.arrays[`${name}Out`]));
   });
 

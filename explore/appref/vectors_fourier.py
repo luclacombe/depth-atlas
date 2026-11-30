@@ -28,8 +28,9 @@ def fft_case():
 
 
 def clahe_case():
-    """cv2 16-bit CLAHE on three inputs: full range at clip 2.5 (limit 1), a narrow range at clip 1000 (limit 3:
-    clipping with a residual to spread), and clip 0 (no clipping)."""
+    """cv2 16-bit CLAHE on four inputs: full range at clip 2.5 (limit 1), a narrow range at clip 1000 (limit 3:
+    clipping with a residual to spread), clip 0 (no clipping), and 128 px tiles as at 1024 (2 x 2 tiles of a
+    256 px image), where cv2's fused multiply-add in the interpolation decides some pixels."""
     rng = np.random.default_rng(11)
 
     def img(n, lo, hi):
@@ -38,13 +39,13 @@ def clahe_case():
         a = (a - a.min()) / (a.max() - a.min())
         return (lo + a * (hi - lo)).astype(np.uint16)
 
-    inputs = [("full", img(64, 0, 65535), 2.5), ("narrow", img(128, 30000, 30400), 1000.0),
-              ("noclip", img(128, 1000, 60000), 0.0)]
+    inputs = [("full", img(64, 0, 65535), 2.5, 8), ("narrow", img(128, 30000, 30400), 1000.0, 8),
+              ("noclip", img(128, 1000, 60000), 0.0, 8), ("tile128", img(256, 0, 65535), 2.5, 2)]
     arrays, meta = {}, []
-    for name, u, clip in inputs:
+    for name, u, clip, tiles in inputs:
         arrays[f"{name}In"] = u.astype(np.float32)
-        arrays[f"{name}Out"] = F.clahe16(u, clip).astype(np.float32)
-        meta.append(dict(name=name, n=int(u.shape[0]), clip=clip))
+        arrays[f"{name}Out"] = F.clahe16(u, clip, tiles).astype(np.float32)
+        meta.append(dict(name=name, n=int(u.shape[0]), clip=clip, tiles=tiles))
     return arrays, dict(inputs=meta)
 
 

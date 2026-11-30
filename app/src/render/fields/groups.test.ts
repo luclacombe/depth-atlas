@@ -133,5 +133,7 @@ describe('field groups vs appref (fixture a, 1024 x 1024, 4096 sampled pixels)',
     );
     console.log(report.join('\n'));
     for (const [k, v] of Object.entries(got)) expect(mae(v, c.arrays[k]), k).toBeLessThan(1e-5);
+    // the CLAHE outputs are k / 65535 levels: exact, not just close
+    for (const k of ['relief', 'tone']) expect(maxAbsDiff(got[k], c.arrays[k]), k).toBe(0);
   });
 });
