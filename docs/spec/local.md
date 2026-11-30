@@ -262,18 +262,21 @@ depth-atlas models list [--json]                   # catalogue + state on this m
 depth-atlas models pull <id>
 depth-atlas models rm <id>
 depth-atlas render <image> -o <out.png>
-    [--look moire] [--preset sunset] [--set key=value ...] [--params-json '{...}']
-    [--crop x,y,size] [--size 1024|512|460] [--subject person|scene|object] [--json]
+    [--look moire] [--preset sunset] [--set key=value ...] [--params-json '{...}'] [--subject person|scene|object]
+    | [--recipe <recipe.json | link | code>]
+    [--crop x,y,size] [--size 1024|512|460] [--json]
 depth-atlas serve [--port 5390] [--open]           # the UI
 ```
 
 **M5** (owner answers and the engine spec): `effects` is now `looks` and `--effect` is `--look` (the app's term; v0 effect ids are look ids). `--subject` replaces `--depth-model` and `--mask-model`: phase 1 has one model per task, and the subject mode picks the mask model. A look or mode whose model is not installed exits 3 and names `models pull <id>`; `render` never downloads (an agent sees every download it causes). `render --json` prints:
 
 ```json
-{ "schemaVersion": 1, "png": "/abs/path/out.png", "look": "moire", "preset": "sunset", "params": { "...": "every param, resolved" },
-  "subject": "person", "subjectFound": true, "size": 1024, "crop": [0, 0, 1024], "models": ["da-v2-small", "modnet"],
-  "backend": "webgpu", "ms": 4120 }
+{ "schemaVersion": 1, "png": "/abs/path/out.png",
+  "recipe": { "v": 1, "subject": "person", "a": { "look": "moire", "preset": "sunset", "params": { "...": "every param, resolved" } } },
+  "subjectFound": true, "size": 1024, "crop": [0, 0, 1024], "models": ["da-v2-small", "modnet"], "backend": "webgpu", "ms": 4120 }
 ```
+
+**M8** (ui.md D5): `--recipe` renders anything the app's recipe panel shows, compose included: a path to a recipe JSON file, an app link, or the panel's code, parsed by `core/recipe.ts` ([engine.md](engine.md) 6.5), the same codec the app uses. It replaces `--look`, `--preset`, `--set`, `--params-json` and `--subject`; combining them exits 2. Those flags build a one-layer recipe, so `render` has one path. `--json` prints that recipe with every param resolved, which `--recipe` and the app's Paste both accept: an agent can repeat or hand back exactly what it rendered.
 
 Depth and mask files stay in "Later" (owner: PNG path and resolved params are enough for now).
 
@@ -348,6 +351,7 @@ P1: server, store, CLI basics ([engine.md](engine.md) section 11).
 P2: render and publish.
 
 - [ ] `render photo.jpg -o out.png --look moire --preset sunset --json` on the owner's Mac with Chrome and real models (by hand): the PNG matches an export of the same photo, crop and params from the web app (identical, or within the parity thresholds if headless Chrome picks a different GPU path), and the JSON has the fields of section 9.
+- [ ] `--recipe` with a compose code from the app renders the same image as the app's export (by hand, as above); a recipe with a bad value exits 2 naming it; `--recipe` with `--look` exits 2.
 - [ ] `--set` and `--params-json` out of range or off the step grid exit 2 with the allowed range and the nearest valid value (from `checkParams`); a look or mode whose model is missing exits 3 and names `models pull <id>`; no Chrome or Edge exits 6 with the install hint.
 - [ ] CI smoke on Linux (no GPU, no models; `tests/cli/`): the CLI drives `?cli=1&fixture=a` through `serve`, renders three looks from the fixture signals (`engine/fixture-signals.ts`) on SwiftShader, checks the PNGs are 1024 x 1024 and differ from each other, and checks the `--json` output against its schema.
 - [ ] The publish workflow runs `npm publish --dry-run` with provenance on a tag; the package contains only `dist/`, the CLI bundle, `README`, `LICENSE` and the licence notices.

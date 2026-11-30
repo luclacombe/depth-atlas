@@ -4,7 +4,7 @@ Status: spec, 2026-11-30. The 23 lab looks that are not in the app yet, the two 
 
 ## 1. Catalogue
 
-| Family | Look id | Label (provisional) | Lab source | Fields beyond base | Unit |
+| Family | Look id | Label | Lab source | Fields beyond base | Unit |
 |---|---|---|---|---|---|
 | Depth | `depth` | Depth | v0 | | v0 |
 | Depth | `normals` | Normals | `normal_map` | | L0 |
@@ -16,15 +16,15 @@ Status: spec, 2026-11-30. The 23 lab looks that are not in the app yet, the two 
 | Lines | `moire` style `fringes` | Moiré (fringes) | `moire4.fringes` (v0 deferred) | | L5 |
 | Lines | `moire-engraved` | Engraved moiré | `moire4.engraved` (v0 deferred) | `tone` | L5 |
 | Lines | `topo-engraving` | Engraving | `topo_variants.engraving` (v0 deferred) | `tone` | L5 |
-| Clay | `clay` | Clay | `clay_hd` | | L1 |
-| Clay | `studio` | Studio | `clay_studio` | | L1 |
-| Clay | `chrome` | Chrome | `clay_chrome` | | L1 |
-| Clay | `foil` | Foil | `clay_foil` | | L1 |
-| Clay | `scan` | Scan | `clay_scan` | | L1 |
-| Clay | `engraved` | Engraved | `clay_engraved` | | L1 |
-| Clay | `xray` | X-ray | `clay_xray` | | L1 |
-| Clay | `glow` | Glow | `sunset_hd` | | L1 |
-| Print | `dither` | Dither | `bayer_hd`, `clay_dither` | | L2 |
+| Shading | `clay` | Clay | `clay_hd` | | L1 |
+| Shading | `studio` | Studio | `clay_studio` | | L1 |
+| Shading | `chrome` | Chrome | `clay_chrome` | | L1 |
+| Shading | `foil` | Foil | `clay_foil` | | L1 |
+| Shading | `scan` | Scan | `clay_scan` | | L1 |
+| Shading | `engraved` | Engraved | `clay_engraved` | | L1 |
+| Shading | `xray` | X-ray | `clay_xray` | | L1 |
+| Shading | `glow` | Glow | `sunset_hd` | | L1 |
+| Print | `dither` | Bayer dither | `bayer_hd`, `clay_dither` | | L2 |
 | Print | `ink` | Ink | `new_ink` (M4) | `edges` | L2 |
 | Print | `ink-topo` | Ink topo | `new_ink_topo` (M4) | `edges` | L2 |
 | Features | `dino` | Features | `dino_hd` | `dino` | L4 |
@@ -35,11 +35,11 @@ Status: spec, 2026-11-30. The 23 lab looks that are not in the app yet, the two 
 | Features | `dino-topo` | Feature topo | `dino_topo` | `dino` | L4 |
 | Fourier | `fourier-rgb` | Phase | `fourier_rgb` | `fourier` | L3 |
 | Fourier | `fourier-swap` | Swap | `fourier_swap` | `fourier` | L3 |
-| Fourier | `fourier-band` | Ripples | `fourier_bandpass` | `fourier` | L3 |
+| Fourier | `fourier-band` | Band-pass | `fourier_bandpass` | `fourier` | L3 |
 
-29 looks: v0's 4 and 25 new, plus a `fringes` style of v0's moiré. All 23 lab looks not in v0 are covered (`topo_hd` as a preset of v0's topo, `bayer_hd` and `clay_dither` as one `dither` look); none is dropped. The three looks v0 deferred ([effects.md](effects.md) section 4.5) are added on the owner's decision of 2026-11-30 (section 3.7). `FAMILIES` order = the table's order. Families and labels are provisional: the UX session settles them (owner decision; engine.md Waits on UX 11). Ids are stable; changing labels or grouping is data.
+29 looks: v0's 4 and 25 new, plus a `fringes` style of v0's moiré. All 23 lab looks not in v0 are covered (`topo_hd` as a preset of v0's topo, `bayer_hd` and `clay_dither` as one `dither` look); none is dropped. The three looks v0 deferred ([effects.md](effects.md) section 4.5) are added on the owner's decision of 2026-11-30 (section 3.7). `FAMILIES` order = the table's order. Families and labels were settled in the UX session (engine.md UX decision 11). Ids are stable; changing labels or grouping is data.
 
-Why this grouping: a family is what the user would compare side by side. Clay looks are all "a lit material on the subject", Lines all draw lines from depth, Features all colour by what DINO sees, Print imitates a printing process. A user who likes one look in a family will try its neighbours.
+Why this grouping: a family is what the user would compare side by side. Shading looks are all "a lit material on the subject", Lines all draw lines from depth, Features all colour by what DINO sees, Print imitates a printing process. A user who likes one look in a family will try its neighbours.
 
 ## 2. Shared building blocks (unit L0)
 
@@ -100,6 +100,8 @@ Files per family: `effects/families/<family>.ts` (the `LookInfo` data, DOM-free,
 
 Format per look: recipe (shader, on base fields unless noted), params (`id` [range] default; step 0.01 unless the param is a count ("step 1") or in degrees (step 1); **bold** = in `main`, in that order), presets (first is the default, `params: {}`). "bg" is `bgParam` (hidden in scene mode). Defaults reproduce the lab look (section 5). Colours are the lab's 0..1 values written as hex (rounded to the nearest 1/255).
 
+Each look also gets `formula`, one or two display lines written from its recipe here, and each param a `hint` (one sentence) and, where the maths names it, a `symbol` (engine.md 6.2). They are display text: the owner checks them on the contact sheet, tests only check they are not empty.
+
 ### 3.1 Depth family
 
 **normals**: `onBg(n' · 0.5 + 0.5, bg)` with `n'` = `n` scaled by bump.
@@ -118,9 +120,9 @@ Presets: `default`; `sunset` (palette sunset, bg `#0e0c22`).
 Params: **n** [8..48] step 1, 24; **contour** [0..1] 0.55; **palette** {terrain, sunset, grey} terrain; width [0.5..2] 0.9; az -144; el 33; bg `#ede6d1`.
 Presets: `default`; `night` (palette sunset, bg `#0d1117`, contour 0.7).
 
-### 3.3 Clay family
+### 3.3 Shading family
 
-Every clay look shades the subject with `shade` (and `rim`) and puts it over `bg`. All take `bump` as an advanced param (default 1) except glow.
+Every look in this family shades the subject with `shade` (and `rim`) and puts it over `bg`. All take `bump` as an advanced param (default 1) except glow.
 
 **clay**: `onBg(tint · (ambient + (1 - ambient) · shade), bg)`.
 Params: **az** -144; **el** 33; **tint** `#f5ebdb`; ambient [0..0.5] 0.12; bump; bg `#000000`.
@@ -131,7 +133,7 @@ Params: **key** colour `#ff9e52`; **fill** colour `#731f6b`; **rimColour** `#33d
 Presets: `default`; `cool` (key `#9ecbff`, fill `#3b1f73`, rimColour `#f778ba`).
 
 **chrome**: mirror: `r = 2 nz · n - (0, 0, 1)`, `t = -ry`; `env = t > 0 ? ramp(sky, t) : ramp(ground, -t)`; `env += exp(-60 |t|) · horizon`; `env += glare · clamp(dot(r, Lh))^80` with `Lh` the lab's (-0.5, -0.7, 0.5) normalised (fixed); `onBg(env, bg)`.
-Params: **sky** select {sunset, ice} sunset (each a fixed sky + ground ramp pair in `families/clay.gl.ts`: sunset sky `#ffaa5a` @0, `#f55a46` @.15, `#781e64` @.45, `#140a32` @1, ground `#965046` @0, `#3c2332` @.4, `#19121e` @1; ice sky `#e6f4ff` @0, `#7cc4ff` @.2, `#2a4a8c` @.5, `#0a1024` @1, ground `#5a6470` @0, `#1c222c` @.4, `#0a0c10` @1); **glare** [0..3] 1.5; **horizon** `#ffe6b3`; bump; bg `#0a0814`.
+Params: **sky** select {sunset, ice} sunset (each a fixed sky + ground ramp pair in `families/shading.gl.ts`: sunset sky `#ffaa5a` @0, `#f55a46` @.15, `#781e64` @.45, `#140a32` @1, ground `#965046` @0, `#3c2332` @.4, `#19121e` @1; ice sky `#e6f4ff` @0, `#7cc4ff` @.2, `#2a4a8c` @.5, `#0a1024` @1, ground `#5a6470` @0, `#1c222c` @.4, `#0a0c10` @1); **glare** [0..3] 1.5; **horizon** `#ffe6b3`; bump; bg `#0a0814`.
 Presets: `default`; `ice` (sky ice, horizon `#ffffff`, bg `#05070c`).
 
 **foil**: thin-film hue: `a = 0.6 nx + 0.4 ny + 1.8 (1 - nz) + 0.5 eq`; `hsv2rgb(fract(a · hueScale), saturation, clamp(0.35 + 0.75 · shade))`; `onBg`.
@@ -222,7 +224,7 @@ Presets: `default` (the lab look); `dark` (invertTone true, ink `#e6edf3`, bg `#
 | `bands` | lines | [] | n, k, c1, c2 |
 | `topo` | lines | [] | inkMode, n, majorInk, minorInk, ink0, ink1 |
 
-These are v0's `MAIN_PARAMS` lists unchanged; U1 moves them into the look data (with the looks themselves, into `families/depth.ts` and `families/lines.ts`). How many the UI shows first stays a UI constant (v0: 4); whether that changes is the UX session's call (engine.md Waits on UX 2). U1 also adds `when: [{ subject: ['person', 'object'] }]` to v0 params that only change the area outside the subject (for example topo `bgInk` and `bgAlpha`, moiré `bgDim`), checking each against the v0 shader. Goldens do not change: they render in person mode.
+These are v0's `MAIN_PARAMS` lists unchanged; U1 moves them into the look data (with the looks themselves, into `families/depth.ts` and `families/lines.ts`). How many the UI shows first stays a UI constant: 3 from M8 (v0: 4; engine.md UX decision 2). U1 also adds `when: [{ subject: ['person', 'object'] }]` to v0 params that only change the area outside the subject (for example topo `bgInk` and `bgAlpha`, moiré `bgDim`), checking each against the v0 shader. Goldens do not change: they render in person mode.
 
 ## 5. Reference and parity
 
