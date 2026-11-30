@@ -18,7 +18,7 @@ Every piece is checked in layers, cheapest first:
 | M0b Browser model spike + public-domain portraits | `m0-spike` | done, verified (ref.py gates re-run by main: PASS) | `spikes/browser-models/`, `tools/portraits/` |
 | M0 decision (user judges sheet; 518 vs two-scale; q8 ok?) | main + user | done: user accepted fp32/WASM-fp16 output (2026-11-29) | spec updates |
 | M1 walking skeleton | `m1-skeleton` | done, verified (`npm run check` re-run by main: green); publication cleanup running | app/, tools/export_fixtures.py, CI, fixtures |
-| M2 effects + UI in parallel | tbd | not started | |
+| M2 effects + UI in parallel | `m2-effects`, `m2-ui` (own worktrees, PRs) | running | PRs reviewed and merged by main |
 | M3 integrate + launch | main | not started | |
 
 ## Decisions taken while orchestrating
@@ -43,3 +43,5 @@ Every piece is checked in layers, cheapest first:
 - 2026-11-30: User: host on GitHub **public** with a public licence (MIT), but only after a **fresh security and personal-data audit** clears it. Then continue M2 and M3 without waiting. Release gate after M1: (1) fresh Opus auditor subagent over full history + tree (gitleaks is installed at /opt/homebrew/bin/gitleaks), (2) fix findings, (3) add MIT LICENSE, (4) push, flip to public, enable Pages (workflow), (5) deploy + phone test. Commit identity is already the GitHub noreply address.
 - 2026-11-30: LICENSE copyright line uses the GitHub handle only: `Copyright (c) 2026 luclacombe`. The author's real name appears nowhere in public files except as the handle (user, 2026-11-30: "as little as possible"). Removed the spec's owner line; the first local commit still contains it, so the history is rewritten (or squashed) before the first push. The audit checks the whole history for personal data.
 - 2026-11-30: Fresh pre-publication audit (Opus subagent): no secrets (gitleaks over history clean), no personal images. Blockers: first name in an old commit, personal camera file names, photo descriptions, local paths, missing LICENSE. Fix: relabel to lab1..lab4, scrub, LICENSE, workflow hardening, .gitignore safety net, then squash to one root commit (nothing pushed yet). Deferred to M3: third-party licence notices in the built site, README model/portrait credits.
+- 2026-11-30: Published. One squashed root commit 5dba790 (main verified: 1 commit, history grep clean, gitleaks clean, only PD-derived images), pushed, repo flipped PUBLIC (MIT detected by GitHub), Pages enabled (build_type workflow): https://luclacombe.github.io/portrait-lab/. Pre-squash backup bundle deleted.
+- M2 process: each session works in its own worktree branch, pushes it and opens a PR; CI runs on the PR; main reviews, merges, pushes. Ownership: effects session = `app/src/effects/`, `app/src/render/`, `tests/parity/`, `explore/appref/` + goldens; UI session = `app/src/ui/`, `tests/e2e/`. Shared files (`core/`, `main.tsx`, `package.json`, CI) = main only; sessions report needed changes instead.
