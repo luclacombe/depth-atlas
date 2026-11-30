@@ -4,6 +4,7 @@ import { join, normalize, resolve } from 'node:path';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig, type Connect, type Plugin } from 'vite';
+import { CATALOGUE } from './src/models/catalogue';
 
 const FIXTURES = resolve(import.meta.dirname, 'fixtures');
 
@@ -44,19 +45,25 @@ const fixturesMiddleware: Connect.NextHandleFunction = (req, res, next) => {
 };
 
 // Third-party notices (M3): every npm package whose code ends up in the build (main bundle and workers) is listed
-// with its licence text in <outDir>/licences.txt, after the models, which are not bundled: the browser
-// downloads them from Hugging Face. Model pins: src/signals/models.ts; licences checked on the model cards.
+// with its licence text in <outDir>/licences.txt, after the models, which are not bundled: the browser downloads
+// them from Hugging Face. The model list comes from the catalogue (src/models/catalogue.ts), so a new model is
+// credited without touching this file.
 const NOTICES_FILE = 'licences.txt'; // main.tsx links to it
-const MODEL_NOTICES = `Depth Atlas is MIT licensed: https://github.com/luclacombe/depth-atlas
-
-Models (downloaded from Hugging Face by your browser, not part of this site)
-- Depth Anything V2 Small: Apache-2.0
-  https://huggingface.co/onnx-community/depth-anything-v2-small
-  (ONNX export of https://huggingface.co/depth-anything/Depth-Anything-V2-Small)
-- MODNet: Apache-2.0
-  https://huggingface.co/Xenova/modnet
-  (ONNX export of https://github.com/ZHKKKe/MODNet)
-`;
+const MODEL_NOTICES = [
+  'Depth Atlas is MIT licensed: https://github.com/luclacombe/depth-atlas',
+  '',
+  'Models (downloaded from Hugging Face by your browser when a look needs them, not part of this site)',
+  ...CATALOGUE.flatMap((m) => [
+    `- ${m.label}: ${m.licence.spdx}`,
+    `  ${m.licence.attribution}`,
+    `  Licence: ${m.licence.url}`,
+    `  Original project: ${m.upstream}`,
+    ...[...new Set(m.variants.map((v) => v.file.repo))].map(
+      (repo) => `  Files: https://huggingface.co/${repo}`,
+    ),
+  ]),
+  '',
+].join('\n');
 
 /** Packages compiled into the CSS by Tailwind (src/index.css @import), which the JS module graph does not show. */
 const CSS_PACKAGES = ['tailwindcss', 'tw-animate-css'];
