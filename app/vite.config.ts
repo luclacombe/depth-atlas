@@ -65,6 +65,12 @@ const COPYRIGHT: Record<string, string> = {
   'onnxruntime-common': 'Microsoft Corporation',
   'onnxruntime-web': 'Microsoft Corporation',
 };
+/** Extra lines for a package: ORT's wasm statically links third-party code whose notices live in its repository. */
+function extraNotice(name: string, dir: string): string {
+  if (name !== 'onnxruntime-web') return '';
+  const commit = readFileSync(join(dir, '__commit.txt'), 'utf8').trim();
+  return `\n\nThe ONNX Runtime WebAssembly files include third-party code; its notices:\nhttps://github.com/microsoft/onnxruntime/blob/${commit}/ThirdPartyNotices.txt`;
+}
 const MIT = (holder: string) => `MIT License
 
 Copyright (c) ${holder}
@@ -101,7 +107,7 @@ function notice(dir: string): { key: string; text: string } {
     author?: string | { name: string };
   };
   const licence = typeof pkg.license === 'object' ? pkg.license.type : (pkg.license ?? 'unknown');
-  const files = readdirSync(dir).filter((f) => /^(licen[cs]e|copying|notice)/i.test(f));
+  const files = readdirSync(dir).filter((f) => /^(licen[cs]e|copying|notice|thirdpartynotices)/i.test(f));
   let text = files.map((f) => readFileSync(join(dir, f), 'utf8').trim()).join('\n\n');
   if (!text) {
     const author = typeof pkg.author === 'object' ? pkg.author.name : pkg.author;
@@ -110,12 +116,12 @@ function notice(dir: string): { key: string; text: string } {
   }
   const key = `${pkg.name}@${pkg.version}`;
   const head = [key, `License: ${licence}`, ...(pkg.homepage ? [pkg.homepage] : [])].join('\n');
-  return { key, text: `${head}\n\n${text}` };
+  return { key, text: `${head}\n\n${text}${extraNotice(pkg.name, dir)}` };
 }
 
 /** One collector per build (main + each worker bundle); the main build writes the file at the end. */
 function licenceNotices(): { main: Plugin; worker: Plugin } {
-  const dirs = new Set(CSS_PACKAGES.map((name) => resolve(import.meta.dirname, 'node_modules', name)));
+  const dirs = new Set<string>();
   const collect: Plugin['generateBundle'] = (_, bundle) => {
     for (const out of Object.values(bundle))
       if (out.type === 'chunk')
@@ -129,6 +135,11 @@ function licenceNotices(): { main: Plugin; worker: Plugin } {
     main: {
       name: 'portrait-lab:licences',
       apply: 'build',
+      buildStart() {
+        // a fresh list per build (watch mode rebuilds in one process); workers are bundled after this hook
+        dirs.clear();
+        for (const name of CSS_PACKAGES) dirs.add(resolve(import.meta.dirname, 'node_modules', name));
+      },
       generateBundle: {
         order: 'post',
         // workers are bundled while the main build transforms the modules that start them, so they are in `dirs`

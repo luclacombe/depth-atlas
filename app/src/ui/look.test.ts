@@ -1,19 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { EffectInfo, Param } from '@/core/effects';
-import { encodeParams, isActive, resolveParams } from '@/core/params';
+import { decimals, encodeParams, isActive, resolveParams, snapToStep as snap } from '@/core/params';
 import { EFFECTS } from '@/effects/meta';
-import {
-  CUSTOM,
-  decimals,
-  groupParams,
-  lookLabel,
-  matchPreset,
-  parseHex,
-  readout,
-  shuffle,
-  snap,
-  withParam,
-} from './look';
+import { CUSTOM, groupParams, lookLabel, matchPreset, parseHex, readout, shuffle, withParam } from './look';
 import { lookFromHash } from './lib/url';
 
 const byId = (id: string) => EFFECTS.find((e) => e.id === id)!;

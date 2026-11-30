@@ -34,8 +34,6 @@ export function groupParams(info: EffectInfo, params: Params): { main: Param[]; 
   return { main, advanced: visible.filter((p) => !main.includes(p)) };
 }
 
-export { decimals };
-
 type NumberParam = Extract<Param, { kind: 'number' }>;
 
 export function formatNumber(p: NumberParam, v: number): string {
@@ -46,9 +44,6 @@ export function formatNumber(p: NumberParam, v: number): string {
 export function readout(p: NumberParam, v: number, long = false): string {
   return formatNumber(p, v) + (p.unit ? (long ? p.unit.long : p.unit.short) : '');
 }
-
-/** Snap to the param's step grid and range (core's snapToStep, also applied to every validated value). */
-export const snap = snapToStep;
 
 /** The full params of a preset (defaults <- preset). */
 export const presetParams = (info: EffectInfo, presetId: string): Params => resolveParams(info, presetId);
@@ -88,7 +83,7 @@ export function shuffle(
     const span = 0.25 * (p.max - p.min);
     const lo = Math.max(p.min, v - span);
     const hi = Math.min(p.max, v + span);
-    out[p.id] = snap(p, lo + rng() * (hi - lo));
+    out[p.id] = snapToStep(p, lo + rng() * (hi - lo));
   }
   return { presetId: preset.id, params: out };
 }

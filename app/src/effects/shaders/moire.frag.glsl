@@ -13,9 +13,9 @@ uniform float uSinA; // classic
 uniform float uBgDim; // classic, radial
 uniform bool uInkSolid; // classic, radial
 uniform vec3 uInk0; // classic, radial, dots, woven
-uniform vec3 uInk1; // classic, radial, woven
-uniform vec3 uInk2; // classic, radial
-uniform float uInkMid; // classic, radial
+uniform vec3 uInk1; // classic and radial with ramp ink, woven
+uniform vec3 uInk2; // classic, radial (ramp ink)
+uniform float uInkMid; // classic, radial (ramp ink)
 uniform vec3 uBg;
 
 // F at a texel, split as F = A + B with A = Kb * depth and B = m15 * (Ks * eq + kd * detail): rgb bends B per

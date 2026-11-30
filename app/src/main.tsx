@@ -5,7 +5,7 @@
 //   ?parity=1       dev/test only: the page Playwright drives for the parity tests
 //   ?dev=signals    depth + mask viewer with timings (also in production: it is the on-device check)
 //                   &fixture=a|b (dev only) &backend=webgpu|wasm &fail=load|infer
-import { StrictMode, Suspense, lazy } from 'react';
+import { StrictMode, Suspense, lazy, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { loadFixture } from '@/core/fixtures';
 import { EFFECTS } from '@/effects/meta';
@@ -54,16 +54,25 @@ function route(q: URLSearchParams) {
     createRenderer,
     effects: EFFECTS,
     examples,
-    licencesUrl: `${import.meta.env.BASE_URL}licences.txt`, // written by vite.config.ts at build time
+    // written by vite.config.ts at build time, so it exists only in builds
+    licencesUrl: import.meta.env.PROD ? `${import.meta.env.BASE_URL}licences.txt` : undefined,
     fixture: fixture ? { name: fixture, load: loadFixture } : undefined,
   };
   return <PortraitApp deps={deps} />;
 }
 
+/** The route, chosen once per page load inside the error boundary (so a throw while choosing it is caught too). */
+function Route() {
+  const [page] = useState(() => route(new URLSearchParams(location.search)));
+  return page;
+}
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <ErrorBoundary>
-      <Suspense fallback={null}>{route(new URLSearchParams(location.search))}</Suspense>
+      <Suspense fallback={null}>
+        <Route />
+      </Suspense>
     </ErrorBoundary>
   </StrictMode>,
 );

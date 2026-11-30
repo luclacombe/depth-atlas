@@ -24,7 +24,7 @@ Mobile first (single column), two columns from `md`:
   M2: each effect keeps its last look for the session, so switching tabs and back keeps edits.
 - **Preset chips** for the current effect; the active preset is highlighted until a param is edited ("Custom").
   M2: the Custom chip names the preset the look started from ("Custom from Accent"; the preview label says "Custom (from Accent)").
-- **Controls**, generated from the effect's `Param[]`. A param with `when` is hidden unless its condition holds (for example `angle` only for moiré classic).
+- **Controls**, generated from the effect's `Param[]`. A param with `when` is hidden unless all its conditions hold (for example `angle` only for moiré classic).
   `number` -> slider with value readout and keyboard steps; `color` -> swatch + native colour input + hex field; `select` -> segmented control (<= 4 options) or select; `boolean` -> switch.
   Group: first the 3-4 most important params (style, main colours, wavelength / count), the rest under "Advanced". This ordering list is the only per-effect knowledge in the UI.
   M2: the segmented control is a Radix toggle group (`radiogroup`); more than 4 options use the native `<select>` (best on phones, no new dependency). Hex fields take `#rgb`, `rgb` or `#rrggbb` and revert on blur if invalid. Units in readouts / `aria-valuetext` exist only for moiré `lambda` (px) and `angle` (degrees). M3: they are `Param.unit` in `effects/meta.ts` (the `UNITS` map in `ui/look.ts` is gone), so the ordering list is the UI's only per-effect knowledge. Advanced is a `<details>` whose open state survives tab switches. At most 4 params come first; an ordering list may name more, and the first 4 visible ones are used (moiré RGB: style, wavelength, depth cycles).
