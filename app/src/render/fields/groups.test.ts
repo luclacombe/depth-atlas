@@ -5,8 +5,9 @@ import { PNG } from 'pngjs';
 import { describe, expect, it } from 'vitest';
 import { loadVectors, maxAbsDiff } from '../../../tests/unit/vectors';
 import { derive } from '../derive';
-import { fourier, percentile } from './fourier';
-import { relief, tone } from './relief';
+import { fourier } from './fourier';
+import { relief } from './relief';
+import { tone } from './tone';
 import type { GroupFields, GroupTexture } from './types';
 
 const DIR = resolve(import.meta.dirname, '../testdata/fields');
@@ -76,19 +77,6 @@ describe('flat fields: no NaN, zero divisors give 0', () => {
     expect(got.phaseLum.every((v) => v === 0)).toBe(true);
     expect(got.swap.every((v) => v === 0)).toBe(true);
     expect(got.bandMid.every((v) => v === 0.5)).toBe(true);
-  });
-});
-
-describe('percentile by selection', () => {
-  it('equals numpy linear interpolation on sorted data, with ties', () => {
-    const a = Float64Array.from({ length: 1001 }, (_, i) => Math.floor(Math.sin(i * 12.9898) * 50));
-    const s = a.slice().sort();
-    for (const q of [0, 1, 2, 50, 99.5, 99.8, 100]) {
-      const vi = (s.length - 1) * (q / 100);
-      const lo = Math.floor(vi);
-      const want = s[lo] + (s[Math.min(lo + 1, s.length - 1)] - s[lo]) * (vi - lo);
-      expect(percentile(a, q)).toBeCloseTo(want, 12);
-    }
   });
 });
 

@@ -1,22 +1,19 @@
 """Test vectors for render/fields/{fft,clahe,relief,fourier}.ts (engine.md 4.2, unit U4b).
 
-Each case returns (arrays, extra) for tools/export_test_vectors.py's <case>.json + <case>.f32 format.
-Run alone: uv run --project explore python -m appref.vectors_fourier (fixture_a reads app/fixtures/a).
+A vectors module of tools/export_test_vectors.py (contract there):
+
+    uv run --project explore python tools/export_test_vectors.py fourier
 """
 from __future__ import annotations
 
-import sys
-from pathlib import Path
-
 import numpy as np
-from PIL import Image
 from scipy.ndimage import gaussian_filter
 
 from . import fourier as F
+from . import signals_onnx as so
 from .derive import derive
 
-ROOT = Path(__file__).resolve().parents[2]
-OUT = ROOT / "app" / "src" / "render" / "testdata" / "fields"
+OUT = "app/src/render/testdata/fields"
 
 
 def fft_case():
@@ -89,11 +86,8 @@ def flat_case():
 
 def fixture_a_case():
     """Fixture a at 1024 at 4096 seeded pixels (the TS test derives its own fields from the fixture files)."""
-    fx = ROOT / "app" / "fixtures" / "a"
-    im = np.asarray(Image.open(fx / "image.png").convert("RGB"))
-    d = (np.fromfile(fx / "depth.u16", "<u2").reshape(1024, 1024) / 65535).astype(np.float32)
-    m = (np.fromfile(fx / "mask.u8", np.uint8).reshape(1024, 1024) / 255).astype(np.float32)
-    f = derive(im, d, m).as_float32()
+    out = so.load_outputs("a")
+    f = derive(so.load_image("a"), out["depth"], out["mask-person"]).as_float32()
     idx = np.sort(np.random.default_rng(42).choice(1024 * 1024, 4096, replace=False))
     return dict(index=idx.astype(np.float32), **{k: v.ravel()[idx] for k, v in group_outputs(f).items()}), \
         dict(n=1024, fixture="a")
@@ -102,15 +96,3 @@ def fixture_a_case():
 CASES = {"fft": fft_case, "clahe": clahe_case, "synthetic": synthetic_case, "flat": flat_case,
          "fixture_a": fixture_a_case}
 
-
-def main():
-    sys.path.insert(0, str(ROOT / "tools"))
-    from export_test_vectors import write_case  # noqa: PLC0415
-
-    for name, fn in CASES.items():
-        arrays, extra = fn()
-        write_case(name, arrays, extra, out=OUT)
-
-
-if __name__ == "__main__":
-    main()

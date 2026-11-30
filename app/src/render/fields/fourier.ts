@@ -5,7 +5,7 @@
 // - A channel's spectrum is fft2(channel) with the DC bin set to exactly 0: the lab's fft2(channel - mean) in exact
 //   arithmetic. In floating point the lab's DC is a rounding residue whose sign flips the DC phasor.
 // - A constant channel has an all-zero spectrum and no phase: its phase-only image is 0. Divisors below TINY give 0.
-import { percentileSorted } from '@/core/numeric';
+import { percentile } from '@/core/numeric';
 import { blur, TINY } from '../derive';
 import { fft2 } from './fft';
 import type { GroupFn } from './types';
@@ -91,52 +91,6 @@ function inverseReal2(X: Spectrum, Y: Spectrum | null, n: number): [Float64Array
   }
   fft2(re, im, n, true);
   return [re, im];
-}
-
-/**
- * numpy.percentile(a, q) (linear) by selection instead of a full sort: quickselect the lower neighbour, then the
- * upper one is the minimum of the part above it. percentileSorted does numpy's interpolation on those two.
- */
-export function percentile(a: ArrayLike<number>, q: number): number {
-  const s = Float64Array.from(a);
-  const n = s.length;
-  const k = Math.min(Math.floor((n - 1) * (q / 100)), n - 1);
-  const exchange = (i: number, j: number) => {
-    const t = s[i];
-    s[i] = s[j];
-    s[j] = t;
-  };
-  let l = 0;
-  let r = n - 1;
-  while (r > l) {
-    // Hoare partition around the median of three
-    const m = (l + r) >> 1;
-    if (s[m] < s[l]) exchange(m, l);
-    if (s[r] < s[l]) exchange(r, l);
-    if (s[r] < s[m]) exchange(r, m);
-    const pivot = s[m];
-    let i = l;
-    let j = r;
-    while (i <= j) {
-      while (s[i] < pivot) i++;
-      while (s[j] > pivot) j--;
-      if (i <= j) {
-        exchange(i, j);
-        i++;
-        j--;
-      }
-    }
-    if (k <= j) r = j;
-    else if (k >= i) l = i;
-    else break;
-  }
-  let next = s[k];
-  if (k + 1 < n) {
-    next = Infinity;
-    for (let i = k + 1; i < n; i++) if (s[i] < next) next = s[i];
-  }
-  // a sparse view of the sorted array: percentileSorted only reads indices k and k + 1
-  return percentileSorted({ length: n, [k]: s[k], [k + 1]: next }, q);
 }
 
 const clamp01 = (v: number) => (v < 0 ? 0 : v > 1 ? 1 : v);
