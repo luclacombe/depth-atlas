@@ -37,8 +37,8 @@ Mobile first (single column), two columns from `md`:
 - State: one reducer `{ stage, source, crop, signalsReady, effect, params, presetId | 'custom' }`. Rendering is a side effect: on any params change, `requestAnimationFrame` -> `renderer.render(effect, params)`. Slider drags render every frame.
 - URL hash holds `effect` + `params` (`encodeParams`); loading a URL with a hash applies it after signals are ready. The image is never put in the URL or storage.
   M2: besides Copy link (which writes the hash, then copies the full URL, with an "in the address bar" fallback when the clipboard is refused), the address bar follows the look in the editor via `history.replaceState`, debounced 400 ms (Safari limits the call rate), so a reload keeps it. A hash whose params equal a preset restores that preset; any other is "Custom".
-- Export dialog: size 1024 (default) / 512 / 460; file name `portrait-lab-<effect>-<preset>.png`; download via an object URL. Note under the button: "GitHub crops avatars to a circle; the preview above shows roughly what it will look like."
-  M2: the dialog shows a small round preview of the look, so "the preview above" holds there too. The file name is editable (sanitised, `.png` enforced); an edited look is `portrait-lab-<effect>-custom.png`. Export errors show inline with "Try again".
+- Export dialog: size 1024 (default) / 512 / 460; file name `depth-atlas-<effect>-<preset>.png`; download via an object URL. Note under the button: "GitHub crops avatars to a circle; the preview above shows roughly what it will look like."
+  M2: the dialog shows a small round preview of the look, so "the preview above" holds there too. The file name is editable (sanitised, `.png` enforced); an edited look is `depth-atlas-<effect>-custom.png`. Export errors show inline with "Try again".
 - Errors from `SignalsApi` show inline with a retry; unsupported files say which types work.
 
 ## 4. Look and feel

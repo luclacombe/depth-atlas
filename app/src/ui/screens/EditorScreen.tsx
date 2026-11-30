@@ -140,7 +140,7 @@ export function EditorScreen({
       )}
     >
       <header className="flex flex-wrap items-center gap-2 md:col-span-2">
-        <h1 className="mr-auto text-lg font-semibold tracking-tight">Portrait Lab</h1>
+        <h1 className="mr-auto text-lg font-semibold tracking-tight">Depth Atlas</h1>
         {onChangeCrop && (
           <Button variant="ghost" size="sm" onClick={onChangeCrop}>
             <Crop aria-hidden />

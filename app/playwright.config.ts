@@ -1,7 +1,7 @@
 // Browser tests (docs/spec/foundation.md §2): Chromium only, WebGL2 through SwiftShader so local runs and CI
 // render with the same rasteriser.
 // - project "dev": `vite --mode test` serves app/fixtures/ (dev server only): smoke, parity, e2e.
-// - project "prod": the production build under /portrait-lab/ with its CSP (as on GitHub Pages), Hugging Face
+// - project "prod": the production build under /depth-atlas/ with its CSP (as on GitHub Pages), Hugging Face
 //   stubbed: checks the CSP and the host allowlist on the real model path without downloading models.
 import { defineConfig, devices } from '@playwright/test';
 
@@ -39,7 +39,7 @@ export default defineConfig({
     {
       name: 'prod',
       testMatch: ['prod/**/*.spec.ts'],
-      use: { ...chromium, baseURL: `http://localhost:${PROD_PORT}/portrait-lab/` },
+      use: { ...chromium, baseURL: `http://localhost:${PROD_PORT}/depth-atlas/` },
     },
   ],
   webServer: [
@@ -52,8 +52,8 @@ export default defineConfig({
     {
       // own outDir, so it never races `npm run build` (dist/)
       command: `npx vite build --outDir dist-e2e --emptyOutDir --logLevel warn && npx vite preview --outDir dist-e2e --port ${PROD_PORT} --strictPort`,
-      url: `http://localhost:${PROD_PORT}/portrait-lab/`,
-      env: { BASE_PATH: '/portrait-lab/' },
+      url: `http://localhost:${PROD_PORT}/depth-atlas/`,
+      env: { BASE_PATH: '/depth-atlas/' },
       reuseExistingServer: false, // a server already on the port may be another worktree's branch
       timeout: 180_000,
     },

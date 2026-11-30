@@ -47,7 +47,7 @@ test('CSP holds, only allowed hosts, a model failure is shown and Cancel returns
   await page.goto('./');
   const meta = await page.locator('meta[http-equiv="Content-Security-Policy"]').getAttribute('content');
   expect(meta).toContain("connect-src 'self' https://huggingface.co https://*.hf.co");
-  await expect(page.getByRole('heading', { name: 'Portrait Lab' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Depth Atlas' })).toBeVisible();
 
   await page.getByLabel('Choose a photo').setInputFiles(PORTRAIT);
   const signalsWorker = page.waitForEvent('worker', (w) => !w.url().includes('derive'));

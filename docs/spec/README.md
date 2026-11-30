@@ -1,4 +1,4 @@
-# Portrait Lab: web app spec (v0)
+# Depth Atlas: web app spec (v0)
 
 Status: draft, 2026-11-28. Source of truth for the v0 build; the four linked specs are the per-area detail.
 

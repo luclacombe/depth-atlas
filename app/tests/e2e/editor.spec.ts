@@ -89,7 +89,7 @@ test('dragging a slider re-renders live and makes the look Custom; Reset restore
     'Preview: Moiré, Custom (from Sunset)',
   );
   const edited = await exportPng(page);
-  expect(edited.name).toBe('portrait-lab-moire-custom.png');
+  expect(edited.name).toBe('depth-atlas-moire-custom.png');
   expect(meanDiff(before, edited.buf)).toBeGreaterThan(2);
 
   // keyboard steps
@@ -185,7 +185,7 @@ test('the address bar follows the look; a link to a preset restores that preset'
 test('Export downloads a 1024 x 1024 PNG by default, and 512 when chosen', async ({ page }) => {
   await openEditor(page);
   const big = await exportPng(page);
-  expect(big.name).toBe('portrait-lab-moire-sunset.png');
+  expect(big.name).toBe('depth-atlas-moire-sunset.png');
   const png = decodePng(big.buf);
   expect([png.width, png.height]).toEqual([1024, 1024]);
   const small = decodePng((await exportPng(page, 512)).buf);

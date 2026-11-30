@@ -6,8 +6,8 @@ const ORIGIN = 'https://example.github.io';
 describe('allowedUrl', () => {
   it('allows the app origin, Hugging Face and its CDN, blob: and data:', () => {
     for (const u of [
-      `${ORIGIN}/portrait-lab/assets/x.wasm`,
-      '/portrait-lab/assets/x.wasm',
+      `${ORIGIN}/depth-atlas/assets/x.wasm`,
+      '/depth-atlas/assets/x.wasm',
       'https://huggingface.co/onnx-community/depth-anything-v2-small/resolve/abc/config.json',
       'https://us.aws.cdn.hf.co/xet/abc',
       'https://cas-bridge.xethub.hf.co/x',
@@ -23,7 +23,7 @@ describe('allowedUrl', () => {
       'https://evilhf.co/x',
       'http://huggingface.co/x',
       'https://example.github.io.evil.example/x',
-      'https://other.github.io/portrait-lab/x',
+      'https://other.github.io/depth-atlas/x',
     ])
       expect(allowedUrl(u, ORIGIN), u).toBe(false);
   });

@@ -5,7 +5,7 @@
 import { chromium, firefox, webkit } from '@playwright/test';
 import { resolve } from 'node:path';
 
-const URL_ = process.argv[2] ?? 'https://luclacombe.github.io/portrait-lab/';
+const URL_ = process.argv[2] ?? 'https://luclacombe.github.io/depth-atlas/';
 const portrait = resolve(import.meta.dirname, '../../../tools/portraits/outdoor-fishmonger.jpg');
 const engine = process.env.BROWSER ?? 'chrome';
 const browser =

@@ -41,7 +41,7 @@ test('fixture a: renders the sunset moiré and exports a 1024 PNG, no foreign ho
   await expect(preview).toHaveAttribute('aria-label', /Moiré, Sunset/);
 
   const { name, buf } = await exportPng(page);
-  expect(name).toBe('portrait-lab-moire-sunset.png');
+  expect(name).toBe('depth-atlas-moire-sunset.png');
   expect(buf.subarray(0, 8)).toEqual(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
   const png = decodePng(buf);
   expect([png.width, png.height]).toEqual([1024, 1024]);
@@ -85,7 +85,7 @@ test('start screen: upload a photo, crop screen appears, back to start', async (
 }) => {
   const bad = watchHosts(context, baseURL!);
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Portrait Lab' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Depth Atlas' })).toBeVisible();
   await expect(page.getByText('your photo never leaves your device')).toBeVisible();
   const examples = page.getByRole('list', { name: 'Examples' }).getByRole('img');
   await expect(examples).toHaveCount(3);
@@ -97,6 +97,6 @@ test('start screen: upload a photo, crop screen appears, back to start', async (
   await page.getByLabel('Choose a photo').setInputFiles(PORTRAIT);
   await expect(page.getByRole('button', { name: 'Continue' })).toBeVisible({ timeout: 20_000 });
   await page.getByRole('button', { name: 'New photo' }).click();
-  await expect(page.getByRole('heading', { name: 'Portrait Lab' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Depth Atlas' })).toBeVisible();
   expect(bad).toEqual([]);
 });

@@ -96,8 +96,8 @@ export function parseHex(input: string): string | undefined {
   return /^#[0-9a-f]{6}$/.test(s) ? s : undefined;
 }
 
-/** Download name (ui.md §3): portrait-lab-<effect>-<preset>.png, "custom" once a param was edited. */
-export const fileName = (effect: EffectId, presetId: string) => `portrait-lab-${effect}-${presetId}.png`;
+/** Download name (ui.md §3): depth-atlas-<effect>-<preset>.png, "custom" once a param was edited. */
+export const fileName = (effect: EffectId, presetId: string) => `depth-atlas-${effect}-${presetId}.png`;
 
 /** "Sunset", or "Custom (from Sunset)" once edited. */
 export function lookLabel(info: EffectInfo | undefined, presetId: string, basePreset: string): string {

@@ -52,9 +52,9 @@ export class ErrorBoundary extends Component<BoundaryProps, { error: unknown }> 
     if (this.state.error === undefined) return this.props.children;
     return (
       <main className="mx-auto flex w-full max-w-xl flex-col gap-6 px-4 py-6 sm:py-10">
-        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Portrait Lab</h1>
+        <h1 className="text-2xl font-semibold tracking-tight sm:text-3xl">Depth Atlas</h1>
         <ReloadNotice
-          title="Something went wrong and Portrait Lab stopped."
+          title="Something went wrong and Depth Atlas stopped."
           detail={errorText(this.state.error)}
           onReload={this.props.onReload}
         >
