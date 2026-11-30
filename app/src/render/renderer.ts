@@ -7,6 +7,7 @@ import {
   WebGL2Unavailable,
   type CreateRenderer,
   type EffectId,
+  type FieldGroup,
   type Params,
   type Renderer,
 } from '@/core/renderer';
@@ -227,10 +228,12 @@ class GLRenderer implements Renderer {
     });
   }
 
-  async setSignals(raw: RawSignals): Promise<void> {
+  async setSignals(raw: RawSignals): Promise<{ subjectFound: boolean }> {
     if (raw.size !== N) throw new Error(`RawSignals.size must be ${N}`);
     const res = await this.deriver.derive(raw);
-    if (this.disposed) return;
+    // derive's subject fallback (mask under 1% of the frame) is exactly "no subject found"
+    const found = { subjectFound: !res.subjectFallback };
+    if (this.disposed) return found;
     this.stats.deriveMs = res.ms;
     this.stats.subjectFallback = res.subjectFallback;
     this.stats.backgroundFallback = res.backgroundFallback;
@@ -241,6 +244,16 @@ class GLRenderer implements Renderer {
     // lost: webglcontextrestored uploads the cached fields
     if (!this.lost && !this.gl.isContextLost()) this.upload(this.packed);
     this.stats.uploadMs = performance.now() - t;
+    return found;
+  }
+
+  // M5 contract stubs (engine.md §4.3): no look reads a field group until unit U4a builds them.
+  async addFields(group: FieldGroup): Promise<void> {
+    throw new Error(`field group ${group}: not built yet (M5 U4a)`);
+  }
+
+  hasFields(): boolean {
+    return false;
   }
 
   render(effect: EffectId, params: Params): void {

@@ -40,7 +40,9 @@ function fakeRenderer(cannotDraw: (effect: EffectId, params: Params) => boolean 
   const renders: { effect: EffectId; params: Params }[] = [];
   const r = {
     renders,
-    setSignals: vi.fn(async () => {}),
+    setSignals: vi.fn(async () => ({ subjectFound: true })),
+    addFields: vi.fn(async () => {}),
+    hasFields: vi.fn(() => false),
     render: vi.fn((effect: EffectId, params: Params) => {
       if (cannotDraw(effect, params)) {
         const e = new Error(`effect "${effect}" is not implemented yet`);
@@ -71,6 +73,12 @@ function setup(
         throw new Error('not in this test');
       }),
       compute: vi.fn(async () => RAW),
+      crop: vi.fn(async () => {
+        throw new Error('not in this test');
+      }),
+      run: vi.fn(async () => {
+        throw new Error('not in this test');
+      }),
     },
     createRenderer: () => {
       if (opts.noWebGL) {

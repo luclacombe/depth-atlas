@@ -1,6 +1,8 @@
 // Browser tests (docs/spec/foundation.md §2): Chromium only, WebGL2 through SwiftShader so local runs and CI
 // render with the same rasteriser.
 // - project "dev": `vite --mode test` serves app/fixtures/ (dev server only): smoke, parity, e2e.
+// - projects "engine" and "cli" (M5): the same dev server, for the ?dev=looks engine tests (unit U5) and the
+//   ?cli=1 page the local CLI drives (unit P2); both read fixture signals.
 // - project "prod": the production build under /depth-atlas/ with its CSP (as on GitHub Pages), Hugging Face
 //   stubbed: checks the CSP and the host allowlist on the real model path without downloading models.
 import { defineConfig, devices } from '@playwright/test';
@@ -34,6 +36,16 @@ export default defineConfig({
     {
       name: 'dev',
       testMatch: ['smoke/**/*.spec.ts', 'parity/**/*.spec.ts', 'e2e/**/*.spec.ts'],
+      use: { ...chromium, baseURL: `http://localhost:${DEV_PORT}` },
+    },
+    {
+      name: 'engine',
+      testMatch: ['engine/**/*.spec.ts'],
+      use: { ...chromium, baseURL: `http://localhost:${DEV_PORT}` },
+    },
+    {
+      name: 'cli',
+      testMatch: ['cli/**/*.spec.ts'],
       use: { ...chromium, baseURL: `http://localhost:${DEV_PORT}` },
     },
     {

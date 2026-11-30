@@ -271,6 +271,14 @@ export function createSignalsApi(opts: SignalsOptions = {}): SignalsController {
       return { ...res.raw, meta: { ...res.raw.meta, ms: performance.now() - t0 } };
     },
 
+    // M5 contract stubs (engine.md §3.5): unit U3 builds them.
+    crop: async () => {
+      throw new Error('crop(): not built yet (M5 U3)');
+    },
+    run: async (task) => {
+      throw new Error(`run(${task}): not built yet (M5 U3)`);
+    },
+
     backend,
     lastTimings: () => timings,
     fallbacks: () => [...fallbacks],

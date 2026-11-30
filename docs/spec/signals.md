@@ -58,7 +58,7 @@ Do not add any model with a non-commercial licence (DA-V2 Base/Large, RMBG-2.0, 
 - [ ] WebGPU failure recreates the worker in WASM mode (tested by forcing an error), flagged in `meta.backend`.
 - [ ] Works on one iPhone (Safari) and one Android phone (Chrome) on the deployed site (the spike page could not test phones: WebGPU needs HTTPS). Desktop Safari and Firefox checked by hand.
 - [x] EXIF orientation verified with a rotated test photo. M3: `tests/e2e/exif.spec.ts` (Chromium) builds a quadrant JPEG in the page with an EXIF orientation tag (none, 6, 8; and 6 at 3000 x 1600, which also resizes) and checks that `decode()` returns upright pixels at the displayed width / height (6 at 3000 x 1600: 1092 x 2048). It passed with no change to `decode()`. Safari and Firefox: by hand.
-- [ ] Progress events for every download and stage; cancellation works.
+- [x] Progress events for every download and stage; cancellation works. `app/src/signals/worker.ts` sends them, `app/src/ui/state.test.ts` covers how the processing screen takes them, and `app/tests/prod/csp.spec.ts` ("Cancel during the model download") cancels mid-download.
 - [ ] Dev page numbers meet the expectations above on both fixtures.
-- [ ] No network requests except to `self` and the Hugging Face hosts.
+- [x] No network requests except to `self` and the Hugging Face hosts. `app/src/signals/allowlist.test.ts` (the worker's fetch allowlist) and `app/tests/prod/csp.spec.ts` (CSP and every request of a real model run), plus `app/tests/e2e/app.spec.ts` (no foreign hosts).
 - [ ] `signals/README.md`: how it works, budgets measured, known limits.
