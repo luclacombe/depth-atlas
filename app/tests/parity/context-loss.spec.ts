@@ -27,3 +27,30 @@ test('render survives a lost and restored WebGL context', async ({ page }) => {
   const again = decodePng(Buffer.from(await invoke(page, 'render', 'a', 'moire', 'sunset'), 'base64'));
   expect(Buffer.compare(Buffer.from(again.data), Buffer.from(moire.data))).toBe(0);
 });
+
+test('export right after a loss, before the webglcontextlost event, rejects instead of a blank PNG', async ({
+  page,
+}) => {
+  await openParity(page);
+  await invoke(page, 'draw', 'b', 'moire', 'sunset'); // rendered, not read back yet
+  const res = await page.evaluate(async () => {
+    const canvas = document.querySelector('canvas')!;
+    let evented = false;
+    const lostEvent = new Promise((r) =>
+      canvas.addEventListener('webglcontextlost', () => r((evented = true)), { once: true }),
+    );
+    canvas.getContext('webgl2')!.getExtension('WEBGL_lose_context')!.loseContext();
+    const eventedBefore = evented;
+    const api = window.__parity as unknown as { exportPNG(): Promise<string> };
+    const outcome = await api.exportPNG().then(
+      () => 'resolved',
+      (e: Error) => e.message,
+    );
+    await lostEvent;
+    return { eventedBefore, outcome };
+  });
+  expect(res.eventedBefore, 'the event must still be pending, or this tests nothing').toBe(false);
+  expect(res.outcome).toMatch(/context lost/);
+  await invoke(page, 'restoreContext');
+  expect(decodePng(Buffer.from(await invoke(page, 'exportPNG'), 'base64')).width).toBe(1024);
+});

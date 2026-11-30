@@ -152,10 +152,17 @@ class GLRenderer implements Renderer {
   };
 
   private onRestored = () => {
+    if (this.disposed) return;
     this.lost = false;
-    this.initGL();
-    if (this.packed) this.upload(this.packed);
-    if (this.last) this.render(this.last.effect, this.last.params);
+    // An event handler: nothing up the stack can catch a throw here (a failed compile of the replayed look, a
+    // second loss mid-restore). Log it; the next render() call tries again and reports its own error.
+    try {
+      this.initGL();
+      if (this.packed) this.upload(this.packed);
+      if (this.last) this.render(this.last.effect, this.last.params);
+    } catch (err) {
+      console.error('WebGL context restore failed', err);
+    }
   };
 
   private initGL() {
@@ -231,7 +238,8 @@ class GLRenderer implements Renderer {
     this.packed = { size: res.size, t0: res.t0, t1: res.t1, t2: res.t2 };
     this.rendered = false;
     this.pixels = undefined;
-    if (!this.lost) this.upload(this.packed);
+    // lost: webglcontextrestored uploads the cached fields
+    if (!this.lost && !this.gl.isContextLost()) this.upload(this.packed);
     this.stats.uploadMs = performance.now() - t;
   }
 
@@ -294,10 +302,12 @@ class GLRenderer implements Renderer {
 
   /** RGBA8 of the last render, rows top-down (image order). */
   private readPixels(): Uint8ClampedArray {
-    if (this.pixels) return this.pixels;
+    if (this.disposed) throw new Error('renderer disposed');
+    if (this.pixels) return this.pixels; // read back from the current look, before any loss
     if (!this.rendered) throw new Error('nothing rendered yet');
-    if (this.lost) throw new Error('WebGL context lost');
     const gl = this.gl;
+    // isContextLost: the webglcontextlost event comes later; until then readPixels would silently read nothing
+    if (this.lost || gl.isContextLost()) throw new Error('WebGL context lost');
     const buf = new Uint8Array(N * N * 4);
     gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo);
     gl.readPixels(0, 0, N, N, gl.RGBA, gl.UNSIGNED_BYTE, buf);
