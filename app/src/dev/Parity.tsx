@@ -8,6 +8,7 @@ import { resolveParams } from '@/core/params';
 import type { CreateRenderer, EffectId, Renderer } from '@/core/renderer';
 import type { EffectInfo } from '@/core/effects';
 import { REF_SIZE, type RawSignals } from '@/core/signals';
+import { rendererStats, type RenderStats } from '@/render/renderer';
 
 /** One timed look: render() plus a 1-pixel readPixels, which waits for the GPU (effects.md §6). */
 export interface PerfResult {
@@ -45,6 +46,8 @@ export interface ParityApi {
   perf(fixture: string, looks: { effect: EffectId; preset: string }[], iters: number): Promise<PerfResult[]>;
   /** The GL renderer string (unmasked where the browser allows it). */
   gpu(): string;
+  /** Derive (worker) and texture upload times of the last setSignals. */
+  stats(): RenderStats;
 }
 
 declare global {
@@ -198,6 +201,7 @@ export default function Parity({
         const dbg = gl.getExtension('WEBGL_debug_renderer_info');
         return String(gl.getParameter(dbg ? dbg.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
       },
+      stats: () => ({ ...rendererStats(r) }),
     };
     return () => {
       delete window.__parity;

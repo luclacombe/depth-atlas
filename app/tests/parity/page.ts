@@ -27,6 +27,7 @@ export interface ParityApi {
   restoreContext(): Promise<void>;
   perf(fixture: string, looks: { effect: string; preset: string }[], iters: number): Promise<PerfResult[]>;
   gpu(): string;
+  stats(): { deriveMs?: number; uploadMs?: number; subjectFallback?: boolean; backgroundFallback?: boolean };
 }
 
 export async function openParity(page: Page) {
