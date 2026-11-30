@@ -53,12 +53,10 @@ test('switches through every effect and preset', async ({ page }) => {
         await expect(problem(page)).toHaveCount(0);
         await expect(page.getByRole('button', { name: 'Export', exact: true })).toBeEnabled();
       } else {
-        // notYet: after the effects PR every look draws; replace with `expect(problem(page)).toHaveCount(0)`.
-        await expect(async () => {
-          const shown = await problem(page).count();
-          const exportOn = await page.getByRole('button', { name: 'Export', exact: true }).isEnabled();
-          expect(shown === 1 ? !exportOn : exportOn).toBe(true); // a message disables export
-        }).toPass();
+        // notYet: today every other look throws EffectNotImplemented. After the effects PR every look draws:
+        // replace these two lines with the two assertions of the branch above.
+        await expect(problem(page)).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Export', exact: true })).toBeDisabled();
       }
     }
   }
@@ -212,8 +210,9 @@ test('the avatar rail shows the look at 296, 96 and 40 px on dark and light page
           }),
         )
         .toBeGreaterThan(5);
+      // true size on a desktop viewport (1280 px wide); only phones scale the 296 circle down
       const box = (await c.boundingBox())!;
-      expect(Math.round(box.width)).toBeLessThanOrEqual(size);
+      expect(Math.round(box.width)).toBe(size);
     }
   }
 });

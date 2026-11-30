@@ -7,6 +7,7 @@ export async function openEditor(page: Page, hash = '', fixture = 'a') {
   await page.goto(`/?fixture=${fixture}${hash}`);
   const preview = page.getByTestId('preview');
   await expect(preview).toBeVisible({ timeout: 30_000 });
+  await expect(preview).toHaveAttribute('data-rendered', 'true'); // drawn at least once: export has pixels
   return preview;
 }
 
