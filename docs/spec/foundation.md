@@ -71,6 +71,8 @@ Unit tests for `params.ts` (round trip, clamping, unknown keys) and `color.ts`.
 
 Fixtures are `RawSignals` saved to disk, made by the Python lab from public-domain portraits, so effects and UI work can run and be tested without the models.
 
+After v0 (2026-11-30, [engine.md](engine.md) section 11, unit U3a): fixtures `a`, `b` and a new fixture `c` (the CC0 cat from `tools/scenes/`) gain `edges.u8` (TEED, stretched, x255) and `features.f16` (DINOv2, 37 x 37 x 384 float16, row-major); `c` also has `mask-object.u8` (BiRefNet_lite). `core/fixtures.ts` gains `loadFixtureOutputs(name)` for them; new looks list their goldens per family in `golden/index-<family>.json`, with an optional `subject`.
+
 ```
 app/fixtures/<name>/
   image.png        1024x1024 RGB, the crop

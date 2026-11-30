@@ -2,6 +2,8 @@
 
 Owns `app/src/effects/`, `app/src/render/` and `tests/parity/`. Implements `Renderer` and owns `EFFECTS: EffectInfo[]` as pure data in `effects/meta.ts` (see [README.md](README.md#3-contracts-the-only-shared-code)). M1 builds the derive step, the renderer and moiré classic; the M2 effects session adds the rest.
 
+After v0 (2026-11-30): the base texture `T3`, lazy field groups (`relief`, `fourier`, `edges`, `dino`) and renderer additions are in [engine.md](engine.md) sections 4 and 6; the 23 new looks, shared shader helpers and their parity rules in [looks.md](looks.md). This file stays the v0 reference: v0's four looks do not change.
+
 The Python lab is the reference: every formula below comes from `explore/` (`round3.py`, `moire4.py`, `bands_variants.py`, `gh_bands.py`, `bands_muted.py`, `topo_variants.py`), with the browser recipe changes marked **[browser]**.
 
 Notation:

@@ -9,7 +9,9 @@ Status: draft, 2026-11-28. Source of truth for the v0 build; the four linked spe
 | [signals.md](signals.md) | Photo in, crop, depth + mask in the browser | main session (M0 spike, M1) |
 | [effects.md](effects.md) | Derived fields, WebGL2 renderer, the 4 effect families, parity tests | M1, then effects session |
 | [ui.md](ui.md) | Screens, interactions, avatar preview, export | M1 (bare), then UI session |
-| [local.md](local.md) | Proposal: model library, local package, CLI (after v0) | owner, UX session |
+| [engine.md](engine.md) | After v0: subject modes, new signals, field groups, engine, look metadata contract, model library, M5 to M8 plan | owner, M5 to M8 units |
+| [looks.md](looks.md) | After v0: the look catalogue (families, recipes, params, presets, parity) | M6 look units |
+| [local.md](local.md) | Local package and CLI (phase 2, buildable with the owner's answers); model library design reasoning | owner, UX session, M7 units |
 
 ## 1. Product
 
@@ -175,6 +177,8 @@ Ownership during M2: a session edits only its own folders (plus its own tests). 
 - No personal photos or derived images anywhere in git history.
 
 ## 7. After v0 (not now)
+
+Specified (2026-11-30): [engine.md](engine.md) (subject modes Person, Whole scene and Object; TEED edges, DINOv2 features, Fourier and relief fields; the engine; the look metadata contract; the model library; milestones M5 to M8), [looks.md](looks.md) (23 lab looks and the two ink looks), [local.md](local.md) (local package and CLI). The list below is the original v0 backlog; Bayer dither, Fourier phase, DINO colour and BiRefNet are now in those specs, the CLAHE looks are an owner question there.
 
 The CLAHE-based looks (moiré fringes and engraved, topo engraving), a deliberate "glitch" style (M0 found that quantised or half-precision depth shatters contours in a way that looks good on its own; reproduce it on purpose with structured noise rather than by shipping bad weights), face-detected crop suggestion, light theme, more effects from the lab (Bayer dither, Fourier phase, DINO colour, reaction-diffusion), animated moiré (phase drift) exported as GIF/MP4, BiRefNet-lite "HQ mask", optional fal features with the visitor's own key (PATINA normals, 3D), a gallery of example outputs, an embeddable "shuffle my avatar" card.
 

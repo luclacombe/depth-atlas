@@ -2,6 +2,8 @@
 
 Owns `app/src/signals/` and its tests. Implements `SignalsApi` from [README.md](README.md#3-contracts-the-only-shared-code). Built by the main session's M1 walking skeleton (reusing `spikes/browser-models/`, see its `REPORT.md` "Code M1 should reuse"), hardened during M2. M0 settled the model choices below; evidence in `research/M0.md` and `spikes/browser-models/REPORT.md`. Does not touch rendering or UI; exposes progress so the UI can show it.
 
+After v0 (2026-11-30): [engine.md](engine.md) section 3 replaces transformers.js with ONNX Runtime directly, adds the tasks `mask-object` (BiRefNet_lite), `edges` (TEED) and `features` (DINOv2-small), and loads every model from the ModelStore (section 7). `compute()` and the v0 preprocessing below stay as they are.
+
 ## 1. Pipeline
 
 1. **Decode**: read the size from an `<img>` (`naturalWidth/Height`, already EXIF-oriented), then `createImageBitmap(file, { imageOrientation: 'from-image', resizeWidth, resizeHeight, resizeQuality: 'high' })` so the long side is at most 2048 px. Decoding at the target size matters: a 48 MP phone photo decoded in full is about 190 MB. Accept whatever the browser can decode (Safari decodes HEIC natively); only if decoding fails, throw `UnsupportedFormat` with the list of types that work everywhere (JPEG, PNG, WebP). Check orientation once per browser with a rotated test photo.
