@@ -1,0 +1,44 @@
+{
+ "case": "scene",
+ "arrays": [
+  {
+   "name": "lum",
+   "length": 4096
+  },
+  {
+   "name": "eq",
+   "length": 4096
+  },
+  {
+   "name": "mask",
+   "length": 4096
+  },
+  {
+   "name": "feats",
+   "length": 1296
+  },
+  {
+   "name": "uD0",
+   "length": 16384
+  },
+  {
+   "name": "uD1",
+   "length": 16384
+  },
+  {
+   "name": "uBlocks",
+   "length": 9216
+  },
+  {
+   "name": "axes",
+   "length": 96
+  },
+  {
+   "name": "variances",
+   "length": 6
+  }
+ ],
+ "n": 64,
+ "grid": 9,
+ "dims": 16
+}

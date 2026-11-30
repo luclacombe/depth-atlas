@@ -1,0 +1,33 @@
+{
+ "case": "box",
+ "arrays": [
+  {
+   "name": "a",
+   "length": 1320
+  },
+  {
+   "name": "boxA",
+   "length": 1320
+  },
+  {
+   "name": "tiny",
+   "length": 60
+  },
+  {
+   "name": "boxTiny",
+   "length": 60
+  },
+  {
+   "name": "I",
+   "length": 4096
+  },
+  {
+   "name": "p",
+   "length": 4096
+  },
+  {
+   "name": "guided",
+   "length": 4096
+  }
+ ]
+}

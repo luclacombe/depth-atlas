@@ -1,0 +1,37 @@
+{
+ "case": "resize",
+ "arrays": [
+  {
+   "name": "small",
+   "length": 35
+  },
+  {
+   "name": "cubicSmall",
+   "length": 437
+  },
+  {
+   "name": "patches",
+   "length": 1369
+  },
+  {
+   "name": "cubicPatches",
+   "length": 65536
+  },
+  {
+   "name": "mid",
+   "length": 9797
+  },
+  {
+   "name": "areaMid",
+   "length": 1776
+  },
+  {
+   "name": "area37",
+   "length": 1369
+  },
+  {
+   "name": "area48",
+   "length": 2304
+  }
+ ]
+}
