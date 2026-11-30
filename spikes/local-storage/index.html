@@ -1,0 +1,118 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Storage spike</title>
+    <style>
+      body { font: 14px system-ui; margin: 16px; }
+      pre { background: #eee; padding: 8px; white-space: pre-wrap; }
+    </style>
+  </head>
+  <body>
+    <h1>Model storage spike</h1>
+    <p>
+      Writes fake model files (zero-filled bytes) to the Cache API or OPFS, then reports quota and usage.
+      Throwaway; results in docs/spec/local.md.
+    </p>
+    <p>
+      <label>MiB <input id="mb" type="number" value="100" /></label>
+      <button onclick="run(() => S.writeCache('fake/model-' + mb.value, +mb.value))">Cache API write</button>
+      <button onclick="run(() => S.writeOpfs('model-' + mb.value + '.onnx', +mb.value))">OPFS write</button>
+      <button onclick="run(S.estimate)">Estimate</button>
+      <button onclick="run(S.persist)">persist()</button>
+      <button onclick="run(S.list)">List</button>
+      <button onclick="run(S.clearAll)">Clear all</button>
+    </p>
+    <pre id="out"></pre>
+    <script>
+      const CACHE = 'spike-models';
+      const CHUNK = 8 * 1024 * 1024;
+      const MiB = 1024 * 1024;
+
+      /** A stream of `mb` MiB of zeros in 8 MiB chunks, like a large model download. */
+      function zeros(mb) {
+        let left = mb * MiB;
+        return new ReadableStream({
+          pull(c) {
+            if (left <= 0) return c.close();
+            const n = Math.min(CHUNK, left);
+            c.enqueue(new Uint8Array(n));
+            left -= n;
+          },
+        });
+      }
+
+      const S = {
+        async estimate() {
+          const e = await navigator.storage.estimate();
+          return {
+            quotaGiB: +(e.quota / 2 ** 30).toFixed(2),
+            usageMiB: +(e.usage / MiB).toFixed(1),
+            details: e.usageDetails
+              ? Object.fromEntries(Object.entries(e.usageDetails).map(([k, v]) => [k, +(v / MiB).toFixed(1)]))
+              : undefined,
+            persisted: await navigator.storage.persisted(),
+          };
+        },
+        async persist() {
+          return { persistGranted: await navigator.storage.persist(), persisted: await navigator.storage.persisted() };
+        },
+        /** Cache API, the way transformers.js stores models: one Response per URL. */
+        async writeCache(key, mb) {
+          const t0 = performance.now();
+          const c = await caches.open(CACHE);
+          const url = new URL('/' + key, location.origin).href;
+          const headers = { 'content-type': 'application/octet-stream', 'content-length': String(mb * MiB) };
+          await c.put(url, new Response(zeros(mb), { headers }));
+          return { ok: true, store: 'cache', mb, seconds: +((performance.now() - t0) / 1000).toFixed(2) };
+        },
+        /** OPFS: one file per model, written as a stream from the page (createWritable). */
+        async writeOpfs(name, mb) {
+          const t0 = performance.now();
+          const root = await navigator.storage.getDirectory();
+          const fh = await root.getFileHandle(name, { create: true });
+          if (!fh.createWritable) return { ok: false, store: 'opfs', error: 'no createWritable on this browser' };
+          const w = await fh.createWritable();
+          await zeros(mb).pipeTo(w);
+          return { ok: true, store: 'opfs', mb, seconds: +((performance.now() - t0) / 1000).toFixed(2) };
+        },
+        /** Size of each stored entry. The Cache API has no size field: read the header or the body. */
+        async list() {
+          const out = { cache: [], opfs: [] };
+          const c = await caches.open(CACHE);
+          for (const req of await c.keys()) {
+            const res = await c.match(req);
+            out.cache.push({ url: req.url, header: res.headers.get('content-length') });
+          }
+          const root = await navigator.storage.getDirectory();
+          for await (const [name, h] of root.entries())
+            if (h.kind === 'file') out.opfs.push({ name, bytes: (await h.getFile()).size });
+          return out;
+        },
+        async deleteCache(key) {
+          const c = await caches.open(CACHE);
+          return { deleted: await c.delete(new URL('/' + key, location.origin).href) };
+        },
+        async deleteOpfs(name) {
+          const root = await navigator.storage.getDirectory();
+          await root.removeEntry(name);
+          return { deleted: true };
+        },
+        async clearAll() {
+          await caches.delete(CACHE);
+          const root = await navigator.storage.getDirectory();
+          for await (const [name] of root.entries()) await root.removeEntry(name, { recursive: true });
+          return { cleared: true };
+        },
+      };
+      window.S = S;
+      async function run(f) {
+        try {
+          out.textContent = JSON.stringify(await f(), null, 2);
+        } catch (e) {
+          out.textContent = 'ERROR ' + e.name + ': ' + e.message;
+        }
+      }
+    </script>
+  </body>
+</html>

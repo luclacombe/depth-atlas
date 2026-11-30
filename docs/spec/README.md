@@ -9,6 +9,7 @@ Status: draft, 2026-11-28. Source of truth for the v0 build; the four linked spe
 | [signals.md](signals.md) | Photo in, crop, depth + mask in the browser | main session (M0 spike, M1) |
 | [effects.md](effects.md) | Derived fields, WebGL2 renderer, the 4 effect families, parity tests | M1, then effects session |
 | [ui.md](ui.md) | Screens, interactions, avatar preview, export | M1 (bare), then UI session |
+| [local.md](local.md) | Proposal: model library, local package, CLI (after v0) | owner, UX session |
 
 ## 1. Product
 
