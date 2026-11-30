@@ -3,8 +3,9 @@
 // channel MAE <= 3/255 and p99 <= 20/255. Every golden in fixtures/<name>/golden/index.json runs.
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { areaDown2, compare, decodePng, encodePng, heatmap, type Rgba } from '../lib/png';
+import { openParity } from './page';
 
 const FIXTURES = resolve(import.meta.dirname, '../../fixtures');
 const MAE_MAX = 3;
@@ -34,11 +35,6 @@ interface Golden {
 
 const goldens = (name: string): Golden[] =>
   JSON.parse(readFileSync(`${FIXTURES}/${name}/golden/index.json`, 'utf8')) as Golden[];
-
-async function openParity(page: Page) {
-  await page.goto('/?parity=1');
-  await page.waitForFunction(() => !!window.__parity);
-}
 
 async function attach(name: string, img: Rgba) {
   await test.info().attach(name, { body: encodePng(img), contentType: 'image/png' });

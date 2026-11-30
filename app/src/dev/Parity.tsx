@@ -1,6 +1,7 @@
 // ?parity=1 (dev/test only): a page that Playwright drives to render fixtures for the parity tests.
 // window.__parity.render(fixture, effect, preset, overrides) -> base64 PNG of exportPNG(1024). Tests wait for
-// window.__parity to exist (set once the renderer is up).
+// window.__parity to exist (set once the renderer is up). Also: context loss (WEBGL_lose_context) and render
+// timing with a GPU sync, for tests/parity/context-loss.spec.ts and tests/parity/perf.gpu.ts.
 import { useEffect, useRef, useState } from 'react';
 import { loadFixture } from '@/core/fixtures';
 import { resolveParams } from '@/core/params';
@@ -8,22 +9,47 @@ import type { CreateRenderer, EffectId, Renderer } from '@/core/renderer';
 import type { EffectInfo } from '@/core/effects';
 import { REF_SIZE, type RawSignals } from '@/core/signals';
 
+/** One timed look: render() plus a 1-pixel readPixels, which waits for the GPU (effects.md §6). */
+export interface PerfResult {
+  effect: EffectId;
+  preset: string;
+  /** first render: program compile + link + draw */
+  firstMs: number;
+  medianMs: number;
+  p95Ms: number;
+  maxMs: number;
+  iters: number;
+}
+
+export interface ParityApi {
+  render(
+    fixture: string,
+    effect: EffectId,
+    preset: string,
+    overrides?: Record<string, unknown>,
+  ): Promise<string>;
+  /** render() only, no export (e.g. while the context is lost). */
+  draw(fixture: string, effect: EffectId, preset: string, overrides?: Record<string, unknown>): Promise<void>;
+  /** exportPNG(1024) of the last render as base64; rejects if there is none (e.g. context lost). */
+  exportPNG(): Promise<string>;
+  /** Coordinate test (effects.md §5): synthetic signals, moiré classic with tilt 0, angle 0, lambda 4, solid
+   * white ink on black, no dimming, Ks = kd = 0 (below the UI range: params bypass validation).
+   * 'y': Kb = 0, so F = 0 and only the rows matter. 'x': depth is a step (0 left of column 512, 1 from it) and
+   * Kb = 0.25, so F is a known bilinear ramp across columns 511-512 (texel lookup at X - 0.25). */
+  coordinate(axis: 'x' | 'y'): Promise<string>;
+  renderMs(): number | undefined;
+  /** WEBGL_lose_context on the renderer's canvas; resolves once the event has been handled. */
+  loseContext(): Promise<void>;
+  restoreContext(): Promise<void>;
+  /** Times each look `iters` times after a warm-up (see PerfResult). */
+  perf(fixture: string, looks: { effect: EffectId; preset: string }[], iters: number): Promise<PerfResult[]>;
+  /** The GL renderer string (unmasked where the browser allows it). */
+  gpu(): string;
+}
+
 declare global {
   interface Window {
-    __parity?: {
-      render(
-        fixture: string,
-        effect: EffectId,
-        preset: string,
-        overrides?: Record<string, unknown>,
-      ): Promise<string>;
-      /** Coordinate test (effects.md §5): synthetic signals, moiré classic with tilt 0, angle 0, lambda 4, solid
-       * white ink on black, no dimming, Ks = kd = 0 (below the UI range: params bypass validation).
-       * 'y': Kb = 0, so F = 0 and only the rows matter. 'x': depth is a step (0 left of column 512, 1 from it) and
-       * Kb = 0.25, so F is a known bilinear ramp across columns 511-512 (texel lookup at X - 0.25). */
-      coordinate(axis: 'x' | 'y'): Promise<string>;
-      renderMs(): number | undefined;
-    };
+    __parity?: ParityApi;
   }
 }
 
@@ -32,6 +58,18 @@ async function toBase64(blob: Blob): Promise<string> {
   let s = '';
   for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
   return btoa(s);
+}
+
+const quantile = (sorted: number[], q: number) =>
+  sorted[Math.min(sorted.length - 1, Math.floor(q * sorted.length))];
+
+/** Waits for the next `type` event on the canvas, after `trigger` ran. */
+function nextEvent(canvas: HTMLCanvasElement, type: string, trigger: () => void): Promise<void> {
+  return new Promise((resolve) => {
+    // registered after the renderer's own listener, so it runs once the renderer has handled the event
+    canvas.addEventListener(type, () => setTimeout(resolve, 0), { once: true });
+    trigger();
+  });
 }
 
 export default function Parity({
@@ -44,25 +82,42 @@ export default function Parity({
   const canvas = useRef<HTMLCanvasElement>(null);
   const [status, setStatus] = useState('idle');
   useEffect(() => {
-    const r: Renderer = createRenderer(canvas.current!);
+    const cv = canvas.current!;
+    const r: Renderer = createRenderer(cv);
+    const gl = cv.getContext('webgl2')!; // the renderer's own context (one per canvas)
+    const lose = gl.getExtension('WEBGL_lose_context');
     const cache = new Map<string, Promise<RawSignals>>();
     let current = '';
     let lastMs: number | undefined;
+
+    const info = (effect: EffectId) => {
+      const e = effects.find((x) => x.id === effect);
+      if (!e) throw new Error(`unknown effect ${effect}`);
+      return e;
+    };
+    async function load(fixture: string) {
+      if (!cache.has(fixture)) cache.set(fixture, loadFixture(fixture));
+      if (current !== fixture) {
+        await r.setSignals(await cache.get(fixture)!);
+        current = fixture;
+      }
+    }
+    async function draw(fixture: string, effect: EffectId, preset: string, overrides = {}) {
+      await load(fixture);
+      const t = performance.now();
+      r.render(effect, resolveParams(info(effect), preset, overrides));
+      lastMs = performance.now() - t;
+      setStatus(`${fixture} ${effect}/${preset}`);
+    }
+    const sync = () => gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4));
+
     window.__parity = {
       async render(fixture, effect, preset, overrides = {}) {
-        const info = effects.find((e) => e.id === effect);
-        if (!info) throw new Error(`unknown effect ${effect}`);
-        if (!cache.has(fixture)) cache.set(fixture, loadFixture(fixture));
-        if (current !== fixture) {
-          await r.setSignals(await cache.get(fixture)!);
-          current = fixture;
-        }
-        const t = performance.now();
-        r.render(effect, resolveParams(info, preset, overrides));
-        lastMs = performance.now() - t;
-        setStatus(`${fixture} ${effect}/${preset}`);
+        await draw(fixture, effect, preset, overrides);
         return toBase64(await r.exportPNG(1024));
       },
+      draw,
+      exportPNG: async () => toBase64(await r.exportPNG(1024)),
       async coordinate(axis) {
         const n = REF_SIZE;
         const depth = new Float32Array(n * n);
@@ -78,9 +133,8 @@ export default function Parity({
         };
         await r.setSignals(raw);
         current = '';
-        const moire = effects.find((e) => e.id === 'moire')!;
         r.render('moire', {
-          ...resolveParams(moire, 'sunset'),
+          ...resolveParams(info('moire'), 'sunset'),
           ...{
             Kb: axis === 'x' ? 0.25 : 0,
             Ks: 0,
@@ -98,6 +152,52 @@ export default function Parity({
         return toBase64(await r.exportPNG(1024));
       },
       renderMs: () => lastMs,
+      loseContext() {
+        if (!lose) return Promise.reject(new Error('WEBGL_lose_context unavailable'));
+        return nextEvent(cv, 'webglcontextlost', () => lose.loseContext());
+      },
+      restoreContext() {
+        if (!lose) return Promise.reject(new Error('WEBGL_lose_context unavailable'));
+        return nextEvent(cv, 'webglcontextrestored', () => lose.restoreContext());
+      },
+      async perf(fixture, looks, iters) {
+        await load(fixture);
+        const out: PerfResult[] = [];
+        for (const { effect, preset } of looks) {
+          const params = resolveParams(info(effect), preset);
+          let t = performance.now();
+          r.render(effect, params);
+          sync();
+          const firstMs = performance.now() - t;
+          for (let i = 0; i < 3; i++) {
+            r.render(effect, params);
+            sync();
+          }
+          const ms: number[] = [];
+          for (let i = 0; i < iters; i++) {
+            t = performance.now();
+            r.render(effect, params);
+            sync();
+            ms.push(performance.now() - t);
+          }
+          ms.sort((a, b) => a - b);
+          out.push({
+            effect,
+            preset,
+            firstMs,
+            medianMs: quantile(ms, 0.5),
+            p95Ms: quantile(ms, 0.95),
+            maxMs: ms[ms.length - 1],
+            iters,
+          });
+          setStatus(`perf ${effect}/${preset}`);
+        }
+        return out;
+      },
+      gpu() {
+        const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+        return String(gl.getParameter(dbg ? dbg.UNMASKED_RENDERER_WEBGL : gl.RENDERER));
+      },
     };
     return () => {
       delete window.__parity;
