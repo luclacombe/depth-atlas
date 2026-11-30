@@ -1,15 +1,19 @@
 // One-off smoke run against the deployed site (not part of any suite): node tests/real/live.mjs [url]
-// THROTTLE_MBIT=50 limits the download speed (DevTools network emulation, 20 ms latency) for the cold-start check.
-import { chromium } from '@playwright/test';
+// THROTTLE_MBIT=50 limits the download speed (DevTools network emulation, 20 ms latency) for the cold-start check (Chrome only).
+// BROWSER=webkit or BROWSER=firefox runs Playwright's own engine builds instead of installed Chrome
+// (npx playwright install webkit firefox).
+import { chromium, firefox, webkit } from '@playwright/test';
 import { resolve } from 'node:path';
 
 const URL_ = process.argv[2] ?? 'https://luclacombe.github.io/portrait-lab/';
 const portrait = resolve(import.meta.dirname, '../../../tools/portraits/outdoor-fishmonger.jpg');
-const browser = await chromium.launch({
-  channel: 'chrome',
-  headless: true,
-  args: ['--enable-unsafe-webgpu'],
-});
+const engine = process.env.BROWSER ?? 'chrome';
+const browser =
+  engine === 'webkit'
+    ? await webkit.launch()
+    : engine === 'firefox'
+      ? await firefox.launch()
+      : await chromium.launch({ channel: 'chrome', headless: true, args: ['--enable-unsafe-webgpu'] });
 const context = await browser.newContext({ acceptDownloads: true });
 const page = await context.newPage();
 const hosts = new Set();
@@ -29,7 +33,7 @@ await page.addInitScript(() =>
 );
 
 const mbit = Number(process.env.THROTTLE_MBIT ?? 0);
-if (mbit > 0) {
+if (mbit > 0 && engine === 'chrome') {
   const cdp = await context.newCDPSession(page);
   await cdp.send('Network.enable');
   await cdp.send('Network.emulateNetworkConditions', {
@@ -70,11 +74,13 @@ const [dl] = await Promise.all([
     .click(),
 ]);
 const path = await dl.path();
+if (process.env.SAVE_PNG) await dl.saveAs(process.env.SAVE_PNG); // to compare engines by eye
 const backend = await page.locator('main').getAttribute('data-backend');
 console.log(
   JSON.stringify(
     {
       url: URL_,
+      engine: `${engine} ${browser.version()}`,
       backend,
       coldMs: tReady - t0,
       throttleMbit: mbit || null,
