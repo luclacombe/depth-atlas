@@ -99,7 +99,7 @@ Deploy: `deploy.yml` runs after CI passes for a push to `main` (or by hand), bui
 
 Lighthouse 12.8 (2026-11-30): the live start screen scores 98 performance and 100 for accessibility, best practices and SEO; the editor (on the fixture route, mobile and desktop) scores 100 for accessibility. Cold start with empty caches at 50 Mbit/s, from opening the site to the first rendered look: 25 s on WebGPU (about 120 MB downloaded); about 10 s on a fast connection, about 2 s once the models are cached.
 
-Browsers checked on the live site (upload, every effect, export), all with no errors: Chrome 158 and WebKit 27.2 (the engine behind Safari, run headless through Playwright) on WebGPU; Firefox 161 on WebGPU with a window and on WASM headless (headless Firefox has no GPU adapter, so the app falls back as designed). Their exports of the same look match Chrome's apart from scattered pixels on stripe edges (GPU rounding). Edge shares Chrome's engine. Phones are not checked yet.
+Browsers checked on the live site (upload, every effect, export), all with no errors: Chrome 158 and WebKit 27.2 (the engine behind Safari, run headless through Playwright) on WebGPU; Firefox 161 on WebGPU with a window and on WASM headless (headless Firefox has no GPU adapter, so the app falls back as designed). Their exports of the same look match Chrome's apart from scattered pixels on stripe edges (GPU rounding). Edge shares Chrome's engine. On a phone: Brave on an iPhone (every iOS browser runs on Apple's WebKit) worked end to end. Android is not checked yet.
 
 ## Run it locally
 
