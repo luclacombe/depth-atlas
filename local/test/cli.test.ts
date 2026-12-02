@@ -93,6 +93,12 @@ describe('help', () => {
       expect(r.stdout).toContain('Exit codes:');
     },
   );
+
+  it('--help with --json is one document too', async () => {
+    const r = await cli('looks', '--help', '--json');
+    expect(r.code).toBe(EXIT.ok);
+    expect(doc(r.stdout)).toEqual({ schemaVersion: 1, help: expect.stringContaining('Exit codes:') });
+  });
 });
 
 describe('looks', () => {

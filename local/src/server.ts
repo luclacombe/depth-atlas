@@ -76,8 +76,12 @@ function send(res: ServerResponse, status: number, body = '', type = 'text/plain
   res.end(body);
 }
 
-const sameToken = (given: string, token: string) =>
-  given.length === token.length && timingSafeEqual(Buffer.from(given), Buffer.from(token));
+/** Constant-time comparison (of bytes: a header can hold characters that take two). */
+function sameToken(given: string, token: string): boolean {
+  const a = Buffer.from(given);
+  const b = Buffer.from(token);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
 
 export async function startServer(opts: ServerOptions): Promise<LocalServer> {
   const { store } = opts;
@@ -177,7 +181,7 @@ export async function startServer(opts: ServerOptions): Promise<LocalServer> {
         event({
           type: 'failed',
           reason: e instanceof DownloadFailed ? e.reason : 'network',
-          message: String(e),
+          message: e instanceof DownloadFailed ? e.message : 'download failed',
         });
       log(`download ${label}: ${e instanceof Cancelled ? 'cancelled' : String(e)}`);
     }
@@ -228,11 +232,15 @@ export async function startServer(opts: ServerOptions): Promise<LocalServer> {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('X-Frame-Options', 'DENY'); // no other page may frame the UI (clickjacking a delete)
     res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
+    res.setHeader('Cross-Origin-Opener-Policy', 'same-origin');
     const host = req.headers.host ?? '';
     if (host !== `${HOST}:${port}` && host !== `localhost:${port}`) throw new HttpError(403, 'wrong Host');
+    // only a path ('/x'): '//x' and 'http://x/' would be read as another host's URL
+    const target = req.url ?? '';
+    if (!target.startsWith('/') || target.startsWith('//')) throw new HttpError(400, 'bad request target');
     let url: URL;
     try {
-      url = new URL(req.url ?? '/', `http://${host}`);
+      url = new URL(`http://${host}${target}`);
     } catch {
       throw new HttpError(400, 'bad URL');
     }

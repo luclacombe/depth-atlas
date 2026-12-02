@@ -7,7 +7,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { Cancelled } from '@/core/signals-api';
 import { fileUrl } from '@/models/catalogue';
 import { createDiskStore, homeDir, modelsDir, type DiskStore } from '../src/store';
-import { A, BODY_A, BODY_B, CATALOGUE, CATALOGUE_URLS, stubHuggingFace, tempDir } from './helpers';
+import { A, B, BODY_A, BODY_B, CATALOGUE, CATALOGUE_URLS, stubHuggingFace, tempDir } from './helpers';
 
 const sha = (b: Uint8Array) => createHash('sha256').update(b).digest('hex');
 const alphaA = { model: 'alpha', variant: 0 };
@@ -136,6 +136,62 @@ describe('disk store', () => {
     expect(await store.state(alphaA)).toEqual({ kind: 'ready' });
   });
 
+  it('follows redirects only to Hugging Face hosts', async () => {
+    hf.redirectTo(`https://us.cdn.hf.co${new URL(fileUrl(B)).pathname}`); // its CDN
+    await store.download(alphaB, noop);
+    expect(await store.state(alphaB)).toEqual({ kind: 'ready' });
+    hf.redirectTo('https://evil.example/x.onnx');
+    await expect(store.download(alphaA, noop)).rejects.toThrow(
+      /refusing to download from https:\/\/evil\.example/,
+    );
+    hf.redirectTo('http://us.cdn.hf.co/x.onnx'); // not https
+    await expect(store.download(alphaA, noop)).rejects.toThrow(/refusing/);
+    expect(hf.fetched.filter((u) => !u.includes('.hf.co/'))).toEqual([fileUrl(B), fileUrl(A), fileUrl(A)]);
+  });
+
+  it('a .part that the server will not continue is dropped, so the next try starts from zero', async () => {
+    await mkdir(dirname(pathA()), { recursive: true });
+    await writeFile(`${pathA()}.part`, BODY_A.subarray(0, 1_000));
+    hf.fail(416);
+    await expect(store.download(alphaA, noop)).rejects.toMatchObject({ reason: 'network' });
+    hf.fail(undefined);
+    expect(await readdir(dirname(pathA()))).toEqual([]);
+    await store.download(alphaA, noop);
+    expect(hf.requests.at(-1)?.range).toBeUndefined();
+    expect(await store.state(alphaA)).toEqual({ kind: 'ready' });
+  });
+
+  it('checks the sha256 of the file on disk: a complete .part with wrong bytes is deleted', async () => {
+    await mkdir(dirname(pathA()), { recursive: true });
+    await writeFile(
+      `${pathA()}.part`,
+      BODY_A.map((b) => b ^ 1),
+    );
+    await expect(store.download(alphaA, noop)).rejects.toMatchObject({ reason: 'integrity' });
+    expect(await readdir(dirname(pathA()))).toEqual([]);
+  });
+
+  it('one process at a time per file: another store (another process) is refused while the lock is held', async () => {
+    const other = createDiskStore({ root: tmp.dir, fetch: hf.fetch, catalogue: CATALOGUE });
+    hf.stallAfter(1_000);
+    let started!: () => void;
+    const begun = new Promise<void>((r) => (started = r));
+    const first = store.download(alphaA, ({ loaded }) => loaded > 0 && started());
+    await begun;
+    await expect(other.download(alphaA, noop)).rejects.toThrow(/another depth-atlas process/);
+    store.cancel(alphaA);
+    await expect(first).rejects.toBeInstanceOf(Cancelled);
+    await other.download(alphaA, noop); // the lock is gone with the download
+    expect(await other.state(alphaA)).toEqual({ kind: 'ready' });
+  });
+
+  it('takes over a lock left by a process that is gone', async () => {
+    await mkdir(dirname(pathA()), { recursive: true });
+    await writeFile(`${pathA()}.lock`, '999999'); // no such process
+    await store.download(alphaA, noop);
+    expect(await readdir(dirname(pathA()))).toEqual(['a.onnx']);
+  });
+
   it('reports downloading with progress while a download runs', async () => {
     let during: unknown;
     await store.download(alphaB, () => void store.state(alphaB).then((s) => (during ??= s)));
@@ -169,6 +225,19 @@ describe('disk store', () => {
   it('a model with some files is partial', async () => {
     await store.download(alphaB, noop);
     expect((await store.list()).models[0].state).toBe('partial');
+  });
+
+  it('a download asked for during a removal waits for it, then runs', async () => {
+    hf.stallAfter(1_000);
+    let later: Promise<void> | undefined;
+    const first = store.download(alphaA, ({ loaded }) => {
+      if (loaded === 0 || later) return;
+      void store.remove(CATALOGUE[0]);
+      later = store.download(alphaA, noop); // while the removal runs
+    });
+    await expect(first).rejects.toBeInstanceOf(Cancelled);
+    await later;
+    expect(await store.state(alphaA)).toEqual({ kind: 'ready' });
   });
 
   it('remove stops a running download first', async () => {

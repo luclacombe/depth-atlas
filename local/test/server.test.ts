@@ -138,6 +138,10 @@ describe('state-changing calls', () => {
     );
   });
 
+  it('a token of the right length in other characters gets 403, not an error', async () => {
+    expect((await change(path, 'POST', { [TOKEN_HEADER]: '\u00e9'.repeat(TOKEN.length) })).status).toBe(403);
+  });
+
   it('pass with both', async () => {
     expect((await change(path)).status).toBe(204);
   });
@@ -193,6 +197,12 @@ describe('files', () => {
     const r = await call(path);
     expect(r.status).toBe(404);
     expect(r.body).not.toContain('outside dist');
+  });
+
+  it('a request target that is not a path gets 400', async () => {
+    expect((await call('//index.html')).status).toBe(400);
+    expect((await call('//evil.example/api/models')).status).toBe(400);
+    expect((await call('http://evil.example/api/models')).status).toBe(400);
   });
 
   it('other methods get 405', async () => {

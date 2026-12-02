@@ -253,6 +253,8 @@ export async function run(argv: string[], io: Io): Promise<number> {
     log: (event) =>
       io.stderr(json ? `${JSON.stringify(event)}\n` : `${event.message ?? JSON.stringify(event)}\n`),
   };
+  // with --json, help is one document too
+  const printHelp = (text: string) => (json ? ctx.out({ schemaVersion: 1, help: text }) : io.stdout(text));
   try {
     let parsed;
     try {
@@ -269,13 +271,13 @@ export async function run(argv: string[], io: Io): Promise<number> {
     const [first, second] = positionals;
     const name = first === 'models' ? (second ? `models ${second}` : undefined) : first;
     if (!first || (first === 'models' && !second && values.help)) {
-      io.stdout(help());
+      printHelp(help());
       return EXIT.ok;
     }
     const command = name ? COMMANDS[name] : undefined;
     if (!command) throw new CliError(EXIT.args, `unknown command: ${positionals.slice(0, 2).join(' ')}`);
     if (values.help) {
-      io.stdout(help(name));
+      printHelp(help(name));
       return EXIT.ok;
     }
     const given = (Object.keys(values) as (keyof Values)[]).filter((k) => k !== 'json');

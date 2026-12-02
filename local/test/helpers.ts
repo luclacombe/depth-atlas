@@ -52,11 +52,17 @@ export async function stubHuggingFace() {
   const fetched: string[] = [];
   let dropAfter: number | undefined;
   let stallAfter: number | undefined;
+  let redirect: string | undefined;
   let status: number | undefined;
   let corrupt = false;
 
   const server: Server = createServer((req, res) => {
     requests.push({ path: req.url ?? '', range: req.headers.range });
+    if (redirect) {
+      const location = redirect;
+      redirect = undefined;
+      return void res.writeHead(302, { Location: location }).end();
+    }
     const body = bodies.get(req.url ?? '');
     if (status || !body) return void res.writeHead(status ?? 404).end();
     const start = Number(/^bytes=(\d+)-$/.exec(req.headers.range ?? '')?.[1] ?? 0);
@@ -86,7 +92,7 @@ export async function stubHuggingFace() {
     const url = String(input instanceof Request ? input.url : input);
     fetched.push(url);
     const u = new URL(url);
-    if (u.origin !== 'https://huggingface.co')
+    if (u.protocol !== 'https:' || !(u.hostname === 'huggingface.co' || u.hostname.endsWith('.hf.co')))
       throw new TypeError(`fetch failed: ${url} is not Hugging Face`);
     return fetch(`http://127.0.0.1:${port}${u.pathname}`, init);
   };
@@ -97,6 +103,8 @@ export async function stubHuggingFace() {
     requests,
     /** The next response sends `n` bytes, then drops the connection. */
     dropAfter: (n: number) => void (dropAfter = n),
+    /** The next response redirects there. */
+    redirectTo: (location: string) => void (redirect = location),
     /** The next response sends `n` bytes, then stalls. */
     stallAfter: (n: number) => void (stallAfter = n),
     /** Every response gets this status (undefined: serve the files). */

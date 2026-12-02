@@ -3,9 +3,9 @@
 // read from the disk (the file exists with the catalogue's size), so `models rm` in a shell and the app agree.
 // Downloads go to `<file>.part`, are checked against the catalogue's sha256, then renamed; an interrupted download
 // (a dropped connection, a killed process) resumes from the .part with an HTTP range request.
-import { createHash, type Hash } from 'node:crypto';
+import { createHash } from 'node:crypto';
 import { createReadStream } from 'node:fs';
-import { mkdir, open, rename, rm, stat } from 'node:fs/promises';
+import { link, mkdir, open, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, join, resolve, sep } from 'node:path';
 import type { ModelState, VariantRef } from '@/core/models';
@@ -89,12 +89,67 @@ function rangeStart(res: Response): number | undefined {
   return m ? Number(m[1]) : undefined;
 }
 
+const isHuggingFace = (u: URL) =>
+  u.protocol === 'https:' && (u.hostname === 'huggingface.co' || u.hostname.endsWith('.hf.co'));
+
+/** Any error as a DownloadFailed: a full disk is `quota`, the rest `network` (a retry may work). */
+function asFailure(e: unknown): DownloadFailed {
+  if (e instanceof DownloadFailed) return e;
+  const code = (e as NodeJS.ErrnoException).code;
+  const reason = code === 'ENOSPC' || code === 'EDQUOT' ? 'quota' : 'network';
+  return new DownloadFailed(reason, e instanceof Error ? e.message : String(e), { cause: e });
+}
+
+function isRunning(pid: number): boolean {
+  try {
+    process.kill(pid, 0); // signal 0 only asks whether the process exists
+    return true;
+  } catch (e) {
+    return (e as NodeJS.ErrnoException).code === 'EPERM'; // it exists, owned by another user
+  }
+}
+
+/**
+ * Runs `fn` holding `<path>.lock`, which names this process: serve and the CLI share the models folder, and two
+ * processes appending to one .part would mix their bytes. A lock whose process is gone (killed) is taken over.
+ */
+async function withFileLock<T>(path: string, fn: () => Promise<T>): Promise<T> {
+  await mkdir(dirname(path), { recursive: true });
+  const lock = `${path}.lock`;
+  // written aside, then linked into place: link fails if the lock exists, and a lock is never seen half written
+  const mine = `${lock}.${process.pid}`;
+  await writeFile(mine, String(process.pid));
+  try {
+    try {
+      await link(mine, lock);
+    } catch (e) {
+      if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e;
+      const pid = Number(await readFile(lock, 'utf8').catch(() => ''));
+      if (pid && isRunning(pid))
+        throw new DownloadFailed(
+          'network',
+          `another depth-atlas process (pid ${pid}) is downloading this file`,
+        );
+      await rm(lock, { force: true });
+      await link(mine, lock);
+    }
+  } finally {
+    await rm(mine, { force: true });
+  }
+  try {
+    return await fn();
+  } finally {
+    await rm(lock, { force: true });
+  }
+}
+
 export function createDiskStore(opts: DiskStoreOptions) {
   const root = resolve(opts.root);
   const catalogue = opts.catalogue ?? CATALOGUE;
   const doFetch = opts.fetch ?? fetch;
   const jobs = new Map<string, Job>(); // by disk path
   const failed = new Map<string, FailReason>(); // last failure per disk path, for this process only
+  const removing = new Map<string, Promise<boolean>>(); // by model id
 
   function entry(id: string): ModelEntry | undefined {
     return catalogue.find((m) => m.id === id);
@@ -131,6 +186,20 @@ export function createDiskStore(opts: DiskStoreOptions) {
     return reason ? { kind: 'failed', reason } : { kind: 'absent' }; // a .part alone counts as absent
   }
 
+  /** GET from Hugging Face, following redirects only to Hugging Face hosts (it sends files on to its CDN, *.hf.co). */
+  async function fetchHf(url: string, init: RequestInit): Promise<Response> {
+    for (let hops = 0; hops <= 5; hops++) {
+      const u = new URL(url);
+      if (!isHuggingFace(u)) throw new DownloadFailed('network', `refusing to download from ${u.origin}`);
+      const res = await doFetch(u.href, { ...init, redirect: 'manual' });
+      const next = res.status >= 300 && res.status < 400 ? res.headers.get('location') : null;
+      if (!next) return res;
+      void res.body?.cancel();
+      url = new URL(next, u).href;
+    }
+    throw new DownloadFailed('network', 'too many redirects');
+  }
+
   /** Downloads into `<path>.part`, resuming what is there, then checks size and sha256 and renames. */
   async function fetchFile(
     file: ModelFile,
@@ -138,28 +207,20 @@ export function createDiskStore(opts: DiskStoreOptions) {
     signal: AbortSignal,
     onLoaded: (n: number) => void,
   ) {
-    await mkdir(dirname(path), { recursive: true });
     const part = `${path}.part`;
     let have = Math.max(0, await size(part));
     if (have > file.bytes) have = 0; // not ours: start over
-    let hash: Hash = createHash('sha256');
-    if (have > 0) for await (const chunk of createReadStream(part, { end: have - 1 })) hash.update(chunk);
 
     if (have < file.bytes) {
-      let res: Response;
-      try {
-        res = await doFetch(fileUrl(file), { signal, headers: have ? { Range: `bytes=${have}-` } : {} });
-      } catch (e) {
-        throw signal.aborted ? e : new DownloadFailed('network', String(e), { cause: e });
-      }
+      const res = await fetchHf(fileUrl(file), { signal, headers: have ? { Range: `bytes=${have}-` } : {} });
       if (have > 0 && !(res.status === 206 && rangeStart(res) === have)) {
-        // the server ignored the range (200) or answered another one: take a full response from the start
         if (res.status !== 200) {
+          // an answer that does not continue the .part (416, another range): the next try starts from zero
           void res.body?.cancel();
-          throw new DownloadFailed('network', `HTTP ${res.status} for a range request`);
+          await rm(part, { force: true });
+          throw new DownloadFailed('network', `HTTP ${res.status} to a range request`);
         }
-        have = 0;
-        hash = createHash('sha256');
+        have = 0; // the server ignored the range: take the full response
       }
       if (!res.ok || !res.body) {
         void res.body?.cancel();
@@ -176,24 +237,23 @@ export function createDiskStore(opts: DiskStoreOptions) {
           if (done) break;
           if (have + value.length > file.bytes)
             throw new DownloadFailed('integrity', `more than the catalogue's ${file.bytes} bytes`);
-          hash.update(value);
           await out.write(value);
           have += value.length;
           onLoaded(have);
         }
       } catch (e) {
         void reader.cancel().catch(() => {});
-        if (signal.aborted || e instanceof DownloadFailed) throw e;
-        const code = (e as NodeJS.ErrnoException).code;
-        if (code === 'ENOSPC' || code === 'EDQUOT')
-          throw new DownloadFailed('quota', String(e), { cause: e });
-        throw new DownloadFailed('network', String(e), { cause: e }); // the .part stays: the next try resumes
+        throw e; // a network error keeps the .part: the next try resumes
       } finally {
         await out.close();
       }
       if (have < file.bytes) throw new DownloadFailed('network', `the connection ended at ${have} bytes`);
     }
 
+    // Hashed from the disk, not from the bytes as they came: that is the file the app will read.
+    if ((await size(part)) !== file.bytes) throw new DownloadFailed('integrity', 'wrong size on disk');
+    const hash = createHash('sha256');
+    for await (const chunk of createReadStream(part)) hash.update(chunk as Buffer);
     if (hash.digest('hex') !== file.sha256) throw new DownloadFailed('integrity', 'sha256 mismatch');
     await rename(part, path);
   }
@@ -206,23 +266,33 @@ export function createDiskStore(opts: DiskStoreOptions) {
       done: Promise.resolve(),
     };
     const current = () => jobs.get(path) === job;
-    job.done = fetchFile(file, path, job.abort.signal, (loaded) => {
-      job.loaded = loaded;
-      notify(job.listeners, { loaded, total: file.bytes });
+    const part = `${path}.part`;
+    job.done = withFileLock(path, async () => {
+      try {
+        await fetchFile(file, path, job.abort.signal, (loaded) => {
+          job.loaded = loaded;
+          notify(job.listeners, { loaded, total: file.bytes });
+        });
+      } catch (e) {
+        // cleaned up while this process still holds the lock: a cancel keeps nothing, and resuming corrupt bytes
+        // would fail the same way again
+        if (job.abort.signal.aborted) {
+          await rm(part, { force: true });
+          throw new Cancelled();
+        }
+        const failure = asFailure(e);
+        if (failure.reason === 'integrity') await rm(part, { force: true });
+        throw failure;
+      }
     })
       .then(
         () => {
           failed.delete(path);
         },
-        async (e: unknown) => {
-          if (job.abort.signal.aborted) {
-            await rm(`${path}.part`, { force: true }); // cancelled: keep nothing
-            throw new Cancelled();
-          }
-          const reason = e instanceof DownloadFailed ? e.reason : 'network';
-          if (reason === 'integrity') await rm(`${path}.part`, { force: true }); // resuming would keep bad bytes
-          failed.set(path, reason);
-          throw e;
+        (e: unknown) => {
+          const failure = e instanceof Cancelled ? e : asFailure(e);
+          if (failure instanceof DownloadFailed) failed.set(path, failure.reason);
+          throw failure;
         },
       )
       .finally(() => {
@@ -238,13 +308,21 @@ export function createDiskStore(opts: DiskStoreOptions) {
   async function download(ref: VariantRef, onProgress: Progress, signal?: AbortSignal): Promise<void> {
     const { file, path } = lookup(ref);
     if (signal?.aborted) throw new Cancelled();
-    // a cancelled download settles (and deletes its .part) before a new one may write that .part
-    const cancelled = jobs.get(path);
-    if (cancelled?.abort.signal.aborted) await cancelled.done.catch(() => {});
-    let job = jobs.get(path);
-    if (!job) {
-      if (await isReady(file, path)) return;
-      job = jobs.get(path) ?? startJob(file, path); // another caller may have started it meanwhile
+    let job: Job;
+    for (;;) {
+      // a removal of the model, or a cancelled download of this file (deleting its .part), settles first
+      const removal = removing.get(ref.model);
+      if (removal) await removal.catch(() => {});
+      const running = jobs.get(path);
+      const stopping = running?.abort.signal.aborted;
+      if (stopping) await running!.done.catch(() => {});
+      if (removal || stopping) continue;
+      if (running) job = running;
+      else if (await isReady(file, path)) return;
+      else if (removing.has(ref.model) || jobs.has(path))
+        continue; // changed while checking: look again
+      else job = startJob(file, path);
+      break;
     }
     job.listeners.add(onProgress);
     try {
@@ -283,16 +361,25 @@ export function createDiskStore(opts: DiskStoreOptions) {
       }
     },
 
-    /** Stops the model's downloads and deletes its folder. False if there was nothing on disk. */
+    /** Stops the model's downloads and deletes its folder. False if there was nothing on disk. Downloads of the
+     * model asked for meanwhile wait for it. */
     async remove(model: ModelEntry): Promise<boolean> {
-      const dir = join(root, model.id);
-      const busy = filesOf(model).flatMap(({ path }) => jobs.get(path) ?? []);
-      for (const job of busy) job.abort.abort();
-      await Promise.all(busy.map((job) => job.done.catch(() => {})));
-      for (const { path } of filesOf(model)) failed.delete(path);
-      const existed = (await stat(dir).catch(() => undefined))?.isDirectory() ?? false;
-      await rm(dir, { recursive: true, force: true });
-      return existed;
+      const removal = (async () => {
+        const busy = filesOf(model).flatMap(({ path }) => jobs.get(path) ?? []);
+        for (const job of busy) job.abort.abort();
+        await Promise.all(busy.map((job) => job.done.catch(() => {})));
+        for (const { path } of filesOf(model)) failed.delete(path);
+        const dir = join(root, model.id);
+        const existed = (await stat(dir).catch(() => undefined))?.isDirectory() ?? false;
+        await rm(dir, { recursive: true, force: true });
+        return existed;
+      })();
+      removing.set(model.id, removal);
+      try {
+        return await removal;
+      } finally {
+        if (removing.get(model.id) === removal) removing.delete(model.id);
+      }
     },
 
     /** Every catalogue model with each variant's state: GET /api/models and `models list` (one source). */
