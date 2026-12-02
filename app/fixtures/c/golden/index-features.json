@@ -1,0 +1,10 @@
+[
+  {
+    "file": "dino__object.png",
+    "effect": "dino",
+    "preset": "default",
+    "overrides": {},
+    "size": 512,
+    "subject": "object"
+  }
+]
