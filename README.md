@@ -103,6 +103,93 @@ Lighthouse 12.8 (2026-11-30): the live start screen scores 98 performance and 10
 
 Browsers checked on the live site (upload, every effect, export), all with no errors: Chrome 158 and WebKit 27.2 (the engine behind Safari, run headless through Playwright) on WebGPU; Firefox 161 on WebGPU with a window and on WASM headless (headless Firefox has no GPU adapter, so the app falls back as designed). Their exports of the same look match Chrome's apart from scattered pixels on stripe edges (GPU rounding). Edge shares Chrome's engine. On a phone: Brave on an iPhone (every iOS browser runs on Apple's WebKit) worked end to end. Android is not checked yet.
 
+## Using it from an agent
+
+The `depth-atlas` package puts the app and a command line on your machine, so a script or an AI agent can draw photos the same way you do in the browser. It needs Node 22 or later and an installed Chrome or Edge (the command starts it headless; it never downloads a browser). The models are downloaded once, by you, never by `render`:
+
+```bash
+npx depth-atlas models pull da-v2-small   # depth, 149 MB (both backends' files)
+npx depth-atlas models pull modnet        # person mask, 39 MB
+npx depth-atlas looks --json              # every look, param (range, step, options, default) and preset
+npx depth-atlas render --help             # every command's --help is generated from the same data
+```
+
+Every command takes `--json`: stdout is then one JSON document with a `schemaVersion` (errors too) and logs go to stderr as JSON lines. Exit codes: 0 ok, 2 bad arguments, 3 a model is not installed, 4 download failed, 5 image not readable, 6 no browser, 7 out of memory, 1 anything else. The image is the web app's export: same engine, same shaders, same models.
+
+**1. Draw a look.** The output holds the recipe as drawn, every param resolved, which `--recipe` and the app's Paste both accept. `crop` and `image` are in pixels of the photo as the app decodes it (long side at most 2048); without `--crop` you get the app's top-centred square.
+
+```bash
+npx depth-atlas render photo.jpg -o moire.png --look moire --preset sunset --json
+```
+
+```json
+{
+  "schemaVersion": 1,
+  "png": "/home/you/work/moire.png",
+  "recipe": {
+    "v": 1,
+    "subject": "person",
+    "a": {
+      "look": "moire",
+      "preset": "sunset",
+      "params": {
+        "style": "classic",
+        "lambda": 5,
+        "Ks": 11,
+        "kd": 0.12,
+        "Kb": 6,
+        "tilt": 0.015,
+        "angle": 0,
+        "bgDim": 0.35,
+        "inkMode": "ramp",
+        "ink0": "#c2366e",
+        "ink1": "#ff8a3d",
+        "ink2": "#ffe6c2",
+        "inkMid": 0.5,
+        "bg": "#0d1117"
+      }
+    }
+  },
+  "subjectFound": true,
+  "size": 1024,
+  "crop": [322, 0, 1404],
+  "image": [2048, 1404],
+  "models": ["da-v2-small", "modnet"],
+  "backend": "webgpu",
+  "ms": 2673
+}
+```
+
+**2. Parameters are checked strictly.** The web app clamps a bad value; the command refuses it and says what is allowed, so an agent learns the real bounds (`--set key=value` can repeat, `--params-json '{...}'` takes several at once):
+
+```bash
+npx depth-atlas render photo.jpg -o tuned.png --look moire --set lambda=2 --json   # exit code 2
+```
+
+```json
+{
+  "schemaVersion": 1,
+  "error": {
+    "code": 2,
+    "message": "invalid params for moire:\n- lambda: 2 is out of range 3..10 step 0.1; nearest valid value 3"
+  }
+}
+```
+
+**3. Compose two looks from a recipe.** `--recipe` takes a JSON file, an app link or the code from the app's recipe panel, and replaces `--look`, `--preset`, `--set`, `--params-json` and `--subject`. Here A is moiré, B is topo, blended by chroma where the subject is (`jq -c` only trims the output to fit this page):
+
+```bash
+npx depth-atlas render photo.jpg -o both.png --size 512 --crop 322,0,1404 --json \
+  --recipe '{"v":1,"subject":"person","a":{"look":"moire","preset":"sunset"},"b":{"look":"topo","preset":"mono"},"mix":0.6}' \
+  | jq -c '{png, recipe: (.recipe | {a: (.a | {look, preset}), b: (.b | {look, preset}), mode, where, mix}), size, crop, image, models, backend, ms}'
+```
+
+```json
+{"png":"/home/you/work/both.png","recipe":{"a":{"look":"moire","preset":"sunset"},"b":{"look":"topo","preset":"mono"},"mode":"chroma","where":"subject","mix":0.6},"size":512,"crop":[322,0,1404],"image":[2048,1404],"models":["da-v2-small","modnet"],"backend":"webgpu","ms":2981}
+```
+
+These were run on an Apple M3 with Chrome on WebGPU, on the CC0 portrait in `tools/portraits/` (paths shortened). `ms` is the time in the page, from decoding the photo to the PNG. Without a GPU the models run on WASM and the shaders on SwiftShader: slower (about 2.5 times here) and not bit for bit the same picture, because the WASM depth model is the fp16 file. A missing model exits 3 and names the command that installs it (`depth-atlas models pull <id>`). `DEPTH_ATLAS_HOME` moves the model folder; `DEPTH_ATLAS_BROWSER_ARGS` adds flags to the browser (for example `--no-sandbox` as root in a container).
+
 ## Run it locally
 
 The app needs Node 24 (`.nvmrc`):

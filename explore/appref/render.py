@@ -1,8 +1,8 @@
 """Renderers (effects.md sections 2-4): Fields + params -> RGB float 0..1 at N x N.
 
 Mirrors the shader structure: one function per effect, styles dispatched inside, params = defaults + preset +
-overrides. Implemented: moire classic, radial, rgb, dots, woven; bands (any k); topo two-tone and ramp; scene lines;
-depth. (The CLAHE-based moire fringes / engraved and topo engraving are deferred, effects.md 4.5.)
+overrides. Implemented: moire classic, radial, rgb, dots, woven, fringes; bands (any k); topo two-tone and ramp; scene
+lines; depth. (The CLAHE-based moire engraved and topo engraving are looks_clahe.py.)
 
 Conventions (effects.md 2): y-down, sub-samples at X = i + {0, 1/2}, fields upsampled 2x with cv2.resize
 (INTER_LINEAR for the browser recipe; INTER_CUBIC = the lab, for the port regression), area-downsampled back.
@@ -102,6 +102,9 @@ MOIRE_PRESETS = {
     "rgb": dict(style="rgb"),
     "dots": dict(style="dots", inkMode="solid", ink0="#f0883e", lam=7.0),
     "woven": dict(style="woven", ink0="#f6d77a", ink1="#58a6ff", lam=6.0),
+    # looks.md 3.7: the lab's moire4.fringes (its ramp and its 0.3 + 0.7 m dim), and the accent ramp
+    "fringes": dict(style="fringes", ink0="#b5452f", ink1="#f6d77a", ink2="#fff5e1", inkMid=0.6, bgDim=0.3),
+    "fringes-accent": dict(style="fringes", ink0="#58a6ff", ink1="#bc8cff", ink2="#f778ba", inkMid=0.55),
 }
 
 BANDS_DEFAULTS = dict(n=60, k=3, c1="#d6be88", c2="#9a4e3c", c3="#0d1117", c4="#0d1117", form=0.12,
@@ -120,6 +123,9 @@ TOPO_DEFAULTS = dict(n=60, width=1.4, minorWidth=1.2, majorEvery=5, minor=0.6, s
 TOPO_PRESETS = {
     "mono": {},
     "accent": dict(inkMode="ramp", minor=0.6, gain=1.05, bgAlpha=0.45),
+    # looks.md 3.2: an approximation of the lab's topo_hd (no golden, no lab regression)
+    "sunset": dict(inkMode="ramp", n=70, width=1.1, minor=0.6, gain=1.15, ink0="#6e1e5a", ink1="#e65a3c",
+                   ink2="#fff0d2", inkMid=0.55, bg="#0e0c22", bgAlpha=0.0),
 }
 
 DEPTH_DEFAULTS = dict(style="subject", palette="sunset", invert=False)
@@ -257,8 +263,27 @@ def _moire_woven(f: Fields, p, up, test="fract"):
     return out * (0.35 + 0.65 * f.m15)[..., None]
 
 
+def _moire_fringes(f: Fields, p, up, test="fract"):
+    """Mostly the beat between two gratings, a hint of the carrier (looks.md 3.7; lab moire4.fringes). With the
+    classic u, v and a = u / lam, b = v / lam * tilt + F:
+    p = (0.5 + 0.5 sin(2 pi a)) (0.5 + 0.5 sin(2 pi (a + b))), beat = clamp(2.6 (0.25 + 0.125 cos(2 pi b))),
+    out = comp(bg, ink, (0.75 beat + 0.25 p) * dim). The lab blurs p by 0.7 lam instead, which keeps only the
+    difference term of p, the cos above; the two differ where F changes within a few pixels (silhouettes).
+    sin and cos take the fractional part of their argument first, as the shader does."""
+    F = up(moire_phase(f, p))
+    X, Y = subgrid(f.size)
+    c, s = cos_sin(np.deg2rad(p["angle"]) if p["angle"] else 0.0, test)
+    lam = p["lam"]
+    a = (Y * c + X * s) / lam
+    b = (X * c - Y * s) / lam * p["tilt"] + F
+    cyc = lambda x: 2 * np.pi * np.mod(x, 1.0)
+    carrier = (0.5 + 0.5 * np.sin(cyc(a))) * (0.5 + 0.5 * np.sin(cyc(a + b)))
+    beat = np.clip(2.6 * (0.25 + 0.125 * np.cos(cyc(b))), 0, 1)
+    return _dimmed(f, p, down((0.75 * beat + 0.25 * carrier).astype(np.float32)))
+
+
 MOIRE_STYLES = {"classic": _moire_classic, "radial": _moire_radial, "rgb": _moire_rgb, "dots": _moire_dots,
-                "woven": _moire_woven}
+                "woven": _moire_woven, "fringes": _moire_fringes}
 
 
 def moire(f: Fields, p, interp="linear", grating="fract"):

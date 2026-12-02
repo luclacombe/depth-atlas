@@ -28,7 +28,7 @@ Status: spec, 2026-11-30. The 23 lab looks that are not in the app yet, the two 
 | Print | `ink` | Ink | `new_ink` (M4) | `edges` | L2 |
 | Print | `ink-topo` | Ink topo | `new_ink_topo` (M4) | `edges` | L2 |
 | Features | `dino` | Features | `dino_hd` | `dino` | L4 |
-| Features | `dino-texture` | Feature texture | `dino_texture` | `dino` | L4 |
+| Features | `dino-patches` | Feature patches | new (replaces `dino_texture`, owner 2026-12-02) | `dino` | L4 |
 | Features | `dino-blocks` | Feature blocks | `dino_blocks` | `dino` | L4 |
 | Features | `dino-clay` | Feature clay | `clay_dino` | `dino` | L4 |
 | Features | `dino-moire` | Feature moiré | `dino_moire` | `dino` | L4 |
@@ -37,7 +37,7 @@ Status: spec, 2026-11-30. The 23 lab looks that are not in the app yet, the two 
 | Fourier | `fourier-swap` | Swap | `fourier_swap` | `fourier` | L3 |
 | Fourier | `fourier-band` | Band-pass | `fourier_bandpass` | `fourier` | L3 |
 
-29 looks: v0's 4 and 25 new, plus a `fringes` style of v0's moiré. All 23 lab looks not in v0 are covered (`topo_hd` as a preset of v0's topo, `bayer_hd` and `clay_dither` as one `dither` look); none is dropped. The three looks v0 deferred ([effects.md](effects.md) section 4.5) are added on the owner's decision of 2026-11-30 (section 3.7). `FAMILIES` order = the table's order. Families and labels were settled in the UX session (engine.md UX decision 11). Ids are stable; changing labels or grouping is data.
+29 looks: v0's 4 and 25 new (`dino-patches` is new rather than a lab look, by the owner's choice), plus a `fringes` style of v0's moiré. All 23 lab looks not in v0 are covered (`topo_hd` as a preset of v0's topo, `bayer_hd` and `clay_dither` as one `dither` look) except `dino_texture`, replaced by `dino-patches` (near-identical to `dino`). The three looks v0 deferred ([effects.md](effects.md) section 4.5) are added on the owner's decision of 2026-11-30 (section 3.7). `FAMILIES` order = the table's order. Families and labels were settled in the UX session (engine.md UX decision 11). Ids are stable; changing labels or grouping is data.
 
 Why this grouping: a family is what the user would compare side by side. Shading looks are all "a lit material on the subject", Lines all draw lines from depth, Features all colour by what DINO sees, Print imitates a printing process. A user who likes one look in a family will try its neighbours.
 
@@ -176,7 +176,7 @@ Presets: `default`; `mono` (palette mono).
 
 **dino**: `onBg(recolour(g), bg)`. Params: **hue** 0; **saturation** 1; bg `#000000`. Presets: `default`; `shifted` (hue 120).
 
-**dino-texture**: `onBg(recolour(r), bg)` (unguided: blockier, follows features not edges). Params: **hue**; **saturation**; bg `#000000`. Presets: `default`; `muted` (saturation 0.5, bg `#0d1117`).
+**dino-patches** (owner, 2026-12-02: replaces the lab's `dino_texture`, which rendered within 0.5/255 of `dino` because bicubic upscaling already smooths the patch grid): the model's own view, one flat tile per DINO patch. `G` = the patch grid size of the features tensor (37 for the 518 input); tile `(i, j) = (floor(X · G / 1024), floor(Y · G / 1024))`; its colour is `r` read at the tile's centre pixel `(floor((i + 0.5) · 1024 / G), floor((j + 0.5) · 1024 / G))`, where the bicubic upscale passes through the patch value; `onBg(recolour(r_tile), bg)` with the pixel mask. No lab counterpart, so no lab regression; parity against the twin as usual. Params: **hue**; **saturation**; bg `#000000`. Presets: `default`; `muted` (saturation 0.5, bg `#0d1117`).
 
 **dino-blocks**: block `(floor(X · 3 / 64), floor(Y · 3 / 64))` of `uBlocks` (48 x 48, exact for 1024 / 48 nearest-neighbour indexing as cv2 `INTER_NEAREST` does it); `blockMask > 0.5 ? recolour(b) : bg`. Params: **hue**; **saturation**; bg `#000000`. Presets: `default`; `shifted` (hue 200).
 

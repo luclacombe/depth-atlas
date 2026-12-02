@@ -5,5 +5,21 @@
     "preset": "default",
     "overrides": {},
     "size": 512
+  },
+  {
+    "file": "relief__default.png",
+    "effect": "relief",
+    "preset": "default",
+    "overrides": {},
+    "size": 512
+  },
+  {
+    "file": "relief__invert.png",
+    "effect": "relief",
+    "preset": "default",
+    "overrides": {
+      "invert": true
+    },
+    "size": 512
   }
 ]

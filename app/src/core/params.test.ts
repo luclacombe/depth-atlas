@@ -264,7 +264,9 @@ describe('checkParams', () => {
     });
     expect(by('Ks')).toMatchObject({ message: expect.stringContaining('off the step grid'), nearest: 10 });
     expect(by('kd').message).toBe('kd: expected a number in 0..0.4 step 0.01, got "0.1"');
-    expect(by('style').message).toBe('style: expected one of classic, radial, rgb, dots, woven, got "wavy"');
+    expect(by('style').message).toBe(
+      'style: expected one of classic, radial, rgb, dots, woven, fringes, got "wavy"',
+    );
     expect(by('bg').message).toBe('bg: expected a colour #rrggbb, got "red"');
     expect(by('bogus').message).toMatch(/^bogus: unknown param of moire \(known: style, lambda, /);
   });

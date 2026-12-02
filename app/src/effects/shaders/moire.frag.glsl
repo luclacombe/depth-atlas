@@ -1,5 +1,5 @@
-// Moiré (docs/spec/effects.md §4.2): one program per style, STYLE_CLASSIC / _RADIAL / _RGB / _DOTS / _WOVEN
-// (exactly one is 1). Phase F = Kb * depth + m15 * (Ks * eq + kd * detail), composed per texel and interpolated
+// Moiré (docs/spec/effects.md §4.2): one program per style, STYLE_CLASSIC / _RADIAL / _RGB / _DOTS / _WOVEN /
+// _FRINGES (exactly one is 1). Phase F = Kb * depth + m15 * (Ks * eq + kd * detail), composed per texel and interpolated
 // (m15 * eq is not linear, so F is interpolated, not its inputs). Pattern coverage P at the 2 x 2 sub-samples,
 // averaged; dimming, ink and colour once per pixel. Gratings test [0 < fract(x) < 0.5] instead of sin(2 pi x) > 0
 // (identical in exact arithmetic; see halfOn / halfOnPeriod).
@@ -7,15 +7,15 @@ uniform float uLambda;
 uniform float uKs;
 uniform float uKd;
 uniform float uKb;
-uniform float uTilt; // classic, rgb, woven
-uniform float uCosA; // classic
-uniform float uSinA; // classic
-uniform float uBgDim; // classic, radial
-uniform bool uInkSolid; // classic, radial
-uniform vec3 uInk0; // classic, radial, dots, woven
-uniform vec3 uInk1; // classic and radial with ramp ink, woven
-uniform vec3 uInk2; // classic, radial (ramp ink)
-uniform float uInkMid; // classic, radial (ramp ink)
+uniform float uTilt; // classic, rgb, woven, fringes
+uniform float uCosA; // classic, fringes
+uniform float uSinA; // classic, fringes
+uniform float uBgDim; // classic, radial, fringes
+uniform bool uInkSolid; // classic, radial, fringes
+uniform vec3 uInk0; // classic, radial, dots, woven, fringes
+uniform vec3 uInk1; // classic, radial and fringes with ramp ink, woven
+uniform vec3 uInk2; // classic, radial, fringes (ramp ink)
+uniform float uInkMid; // classic, radial, fringes (ramp ink)
 uniform vec3 uBg;
 
 // F at a texel, split as F = A + B with A = Kb * depth and B = m15 * (Ks * eq + kd * detail): rgb bends B per
@@ -46,6 +46,26 @@ float radial(vec2 XY, float F) {
   float b = floor(r / h + 0.5) * h; // nearest boundary
   bool onBoundary = b * b == r2;
   return (!onBoundary && halfOnPeriod(r, uLambda) && halfOn(r / uLambda + F)) ? 1.0 : 0.0;
+}
+#endif
+
+#if STYLE_FRINGES
+// Mostly the beat between two gratings, a hint of the carrier (looks.md §3.7, lab moire4.fringes). With u, v as in
+// grating(): p = (0.5 + 0.5 sin(2 pi a)) (0.5 + 0.5 sin(2 pi (a + b))), a = u / lambda, b = v / lambda * tilt + F.
+// The lab blurs p by 0.7 lambda, which leaves only its difference term, 0.25 + 0.125 cos(2 pi b), so the beat is
+// that term, with no blur. sin takes fract of its argument first (the arguments reach ~1400 rad).
+const float TWO_PI = 6.283185307179586;
+float sinCycles(float x) {
+  return sin(TWO_PI * fract(x));
+}
+float fringes(vec2 XY, float F) {
+  float u = XY.y * uCosA + XY.x * uSinA;
+  float v = XY.x * uCosA - XY.y * uSinA;
+  float a = u / uLambda;
+  float b = v / uLambda * uTilt + F;
+  float p = (0.5 + 0.5 * sinCycles(a)) * (0.5 + 0.5 * sinCycles(a + b));
+  float beat = clamp(2.6 * (0.25 + 0.125 * cos(TWO_PI * fract(b))), 0.0, 1.0);
+  return 0.75 * beat + 0.25 * p;
 }
 #endif
 
@@ -97,13 +117,16 @@ void main() {
   for (int k = 0; k < 9; k++) fF[k] = fa[k] + fb[k];
   vec4 F = subsamples(fF);
 
-#if STYLE_CLASSIC || STYLE_RADIAL
+#if STYLE_CLASSIC || STYLE_RADIAL || STYLE_FRINGES
 #if STYLE_CLASSIC
   float P = 0.25 * (grating(base + SUB0, F.x, uCosA, uSinA, uTilt) + grating(base + SUB1, F.y, uCosA, uSinA, uTilt) +
                     grating(base + SUB2, F.z, uCosA, uSinA, uTilt) + grating(base + SUB3, F.w, uCosA, uSinA, uTilt));
-#else
+#elif STYLE_RADIAL
   float P = 0.25 * (radial(base + SUB0, F.x) + radial(base + SUB1, F.y) + radial(base + SUB2, F.z) +
                     radial(base + SUB3, F.w));
+#else
+  float P = 0.25 * (fringes(base + SUB0, F.x) + fringes(base + SUB1, F.y) + fringes(base + SUB2, F.z) +
+                    fringes(base + SUB3, F.w));
 #endif
   // out = comp(bg, ink, P * dim), dim = bgDim + (1 - bgDim) * m15, ink = ramp3(eq, ink0..2, inkMid) or solid ink0
   float dim = uBgDim + (1.0 - uBgDim) * m15;

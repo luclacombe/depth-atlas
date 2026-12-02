@@ -1,51 +1,18 @@
 // The CLI's commands (docs/spec/local.md §9). Agent friendly: with --json, stdout holds exactly one JSON document
 // with a schemaVersion (an error included) and everything else goes to stderr as JSON lines; exit codes are stable
-// and listed in --help; no prompts. `render` (unit P2) adds a command here and lives in render.ts.
+// and listed in --help; no prompts. `render` lives in render.ts.
 import { spawn } from 'node:child_process';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import type { ModelEntry } from '@/models/catalogue';
 import pkg from '../package.json' with { type: 'json' };
+import { CliError, EXIT, type Ctx, type Io } from './context';
 import { looksDoc, looksReference, looksTable } from './looks';
-import { startServer, type LocalServer } from './server';
+import { RENDER_OPTIONS, RENDER_SUMMARY, RENDER_USAGE, render } from './render';
+import { startServer } from './server';
 import { DownloadFailed, createDiskStore, homeDir, modelsDir } from './store';
 
-export const EXIT = {
-  ok: 0,
-  other: 1,
-  args: 2,
-  notInstalled: 3,
-  download: 4,
-  image: 5, // render (P2)
-  browser: 6, // render (P2)
-  memory: 7, // render (P2)
-} as const;
-type ExitCode = (typeof EXIT)[keyof typeof EXIT];
-
-export class CliError extends Error {
-  constructor(
-    readonly code: ExitCode,
-    message: string,
-  ) {
-    super(message);
-  }
-}
-
-export interface Io {
-  stdout: (s: string) => void;
-  stderr: (s: string) => void;
-  /** stderr is a terminal: progress redraws one line. */
-  tty?: boolean;
-  env: Record<string, string | undefined>;
-  /** The VITE_LOCAL app build that `serve` serves. */
-  dist: string;
-  /** Tests stub Hugging Face. */
-  fetch?: typeof fetch;
-  /** Tests pass a catalogue of small files. */
-  catalogue?: readonly ModelEntry[];
-  /** Tests get the running server, to talk to it and close it. */
-  onServe?: (server: LocalServer) => void;
-}
+export { CliError, EXIT, type Io };
 
 const OPTIONS = {
   help: { type: 'boolean', short: 'h' },
@@ -53,9 +20,14 @@ const OPTIONS = {
   json: { type: 'boolean' },
   port: { type: 'string' },
   open: { type: 'boolean' },
+  ...RENDER_OPTIONS,
 } as const;
 type Values = {
-  [K in keyof typeof OPTIONS]?: (typeof OPTIONS)[K]['type'] extends 'string' ? string : boolean;
+  [K in keyof typeof OPTIONS]?: (typeof OPTIONS)[K] extends { multiple: true }
+    ? string[]
+    : (typeof OPTIONS)[K]['type'] extends 'string'
+      ? string
+      : boolean;
 };
 
 interface Command {
@@ -67,25 +39,18 @@ interface Command {
   run: (ctx: Ctx, args: string[], values: Values) => Promise<void>;
 }
 
-interface Ctx {
-  io: Io;
-  json: boolean;
-  out: (doc: object) => void;
-  /** A log line on stderr: JSON with --json, text otherwise. */
-  log: (event: Record<string, unknown> & { message?: string }) => void;
-}
-
 const EXIT_HELP = `Exit codes:
   0  ok
   1  anything else
-  2  bad arguments (unknown command, option, look or model)
+  2  bad arguments (unknown command, option, look, preset, param or value, or a bad recipe)
   3  model not installed
   4  download failed
   5  image not readable (render)
   6  no browser found (render)
   7  out of memory (render)`;
 
-const ENV_HELP = `Models live in ~/.depth-atlas/models/<id>/<revision>/<file>; DEPTH_ATLAS_HOME moves everything.`;
+const ENV_HELP = `Models live in ~/.depth-atlas/models/<id>/<revision>/<file>; DEPTH_ATLAS_HOME moves everything.
+DEPTH_ATLAS_BROWSER_ARGS adds flags to the browser render starts (for example --no-sandbox in a container).`;
 
 const mb = (bytes: number) => `${(bytes / 1e6).toFixed(1)} MB`;
 
@@ -189,6 +154,14 @@ const COMMANDS: Record<string, Command> = {
       if (ctx.json) return ctx.out({ schemaVersion: 1, model: model.id, removed: dir });
       ctx.io.stdout(`${model.id}: removed ${dir}\n`);
     },
+  },
+
+  render: {
+    usage: RENDER_USAGE,
+    summary: RENDER_SUMMARY,
+    options: Object.keys(RENDER_OPTIONS) as (keyof typeof RENDER_OPTIONS)[],
+    args: ['image'],
+    run: (ctx, [image], values) => render(ctx, image, values, store(ctx)),
   },
 
   serve: {

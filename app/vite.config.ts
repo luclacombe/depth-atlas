@@ -55,7 +55,9 @@ const NOTICES_FILE = 'licences.txt'; // main.tsx links to it
 const MODEL_NOTICES = [
   'Depth Atlas is MIT licensed: https://github.com/luclacombe/depth-atlas',
   '',
-  'Models (downloaded from Hugging Face by your browser when a look needs them, not part of this site)',
+  process.env.VITE_LOCAL === '1'
+    ? 'Models (downloaded from Hugging Face by the local server, `depth-atlas models pull` or the app, not part of this package)'
+    : 'Models (downloaded from Hugging Face by your browser when a look needs them, not part of this site)',
   ...CATALOGUE.flatMap((m) => [
     `- ${m.label}: ${m.licence.spdx}`,
     `  ${m.licence.attribution}`,

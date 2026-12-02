@@ -1,0 +1,46 @@
+[
+  {
+    "file": "dither__default.png",
+    "effect": "dither",
+    "preset": "default",
+    "overrides": {},
+    "size": 512
+  },
+  {
+    "file": "dither__clay.png",
+    "effect": "dither",
+    "preset": "clay",
+    "overrides": {},
+    "size": 512
+  },
+  {
+    "file": "dither__cell1.png",
+    "effect": "dither",
+    "preset": "default",
+    "overrides": {
+      "cell": "1"
+    },
+    "size": 512
+  },
+  {
+    "file": "dither__gameboy.png",
+    "effect": "dither",
+    "preset": "gameboy",
+    "overrides": {},
+    "size": 512
+  },
+  {
+    "file": "ink__default.png",
+    "effect": "ink",
+    "preset": "default",
+    "overrides": {},
+    "size": 512
+  },
+  {
+    "file": "ink-topo__default.png",
+    "effect": "ink-topo",
+    "preset": "default",
+    "overrides": {},
+    "size": 512
+  }
+]
