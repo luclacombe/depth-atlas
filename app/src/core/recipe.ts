@@ -9,7 +9,7 @@
 import { LOOKS } from '@/effects/meta';
 import type { LookId, LookInfo } from './effects';
 import { SUBJECT_MODES, type SubjectMode } from './engine';
-import { checkParams, resolveParams, validateParams } from './params';
+import { checkParams, fromBase64Url, resolveParams, toBase64Url, validateParams } from './params';
 import {
   BLEND_MODES,
   BLEND_WHERE,
@@ -57,18 +57,6 @@ const DEFAULT_WHERE: BlendWhere = 'subject';
 const JSON_KEYS = ['v', 'subject', 'a', 'b', 'mode', 'where', 'mix'];
 const LAYER_KEYS = ['look', 'preset', 'params'];
 const HASH_KEYS = ['e', 'p', 's', 'pr', 'e2', 'p2', 'pr2', 'mix', 'mm', 'mw'];
-
-// base64url as in core/params.ts (v0's `p`), which keeps its helpers private
-function toBase64Url(s: string): string {
-  let bin = '';
-  for (const b of new TextEncoder().encode(s)) bin += String.fromCharCode(b);
-  return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
-}
-
-function fromBase64Url(s: string): string {
-  const bin = atob(s.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (s.length % 4)) % 4));
-  return new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)));
-}
 
 const isRecord = (v: unknown): v is Record<string, unknown> =>
   typeof v === 'object' && v !== null && !Array.isArray(v);

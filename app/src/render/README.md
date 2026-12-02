@@ -61,11 +61,13 @@ T3's `lumN` uses `percentile()` from `core/numeric.ts` (selection, not a full so
 
 ## Adding an effect (or a style)
 
+Looks after v0 follow [`effects/README.md`](../effects/README.md) ("How to add a look": `lookProgram`, the uniform rule, the family files). The steps below are for v0's four looks and their `#define` styles.
+
 1. **Reference first.** Add the look to `explore/appref/render.py` (a style function for an existing effect, or a new effect in `EFFECTS` with defaults and presets), with a port-regression test against the lab code in `explore/tests/test_render.py` (bit-exact, or within 1/255 with a reason).
 2. **Golden.** Add one entry per new shader path to the golden registry (`tools/export_fixtures.py` docstring): `V0_GOLDENS` there for v0's four looks, or the `GOLDENS` of the family's `explore/appref/looks_<family>.py` for a new look (optionally with a subject mode). Re-render: `uv run --project explore python tools/export_fixtures.py --goldens a` (and `b`, `c` where the look has goldens). Existing goldens must come out byte-identical; commit the new PNGs and the `golden/index*.json`.
 3. **Metadata.** Add params, presets, `when` and `unit` to `effects/meta.ts` (`Param.default` is the default look; `presets[0]` has `params: {}`; defaults and preset values sit on the `step` grid), and the spec table in `docs/spec/effects.md`.
 4. **Shader.** New `effects/shaders/<effect>.frag.glsl` (or a new `#if STYLE_<NAME>` branch). Use the `common.glsl` helpers; declare one uniform per param it reads.
-5. **Program.** Add an `EffectProgram` to `effects/programs.ts`: `variant()` returns the cache key and the one-hot defines, `uniforms()` maps params to uniforms by id. `programs.test.ts` fails if a declared uniform is not set (or the reverse), if a hidden param leaks into the uniforms, or if an active param is not wired.
+5. **Program.** Add an `EffectProgram` to the family's `effects/families/<family>.gl.ts` (`effects/programs.ts` is only the index): `variant()` returns the cache key and the one-hot defines, `uniforms()` maps params to uniforms by id. `programs.test.ts` fails if a declared uniform is not set (or the reverse), if a hidden param leaks into the uniforms, or if an active param is not wired.
 6. **Parity.** `src/effects/goldens.test.ts` fails until fixture `a` has a golden for every program variant and every select / boolean value the shader sees (so step 2 cannot be skipped); add the preset to `ALL_PRESETS` in `tests/parity/page.ts` if it is new. Run the parity tests and look at the contact sheet (below).
 
 ## Tests and measurements

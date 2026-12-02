@@ -1,6 +1,7 @@
 // The real engine on ?dev=looks, fed by fixture signals (docs/spec/engine.md §5 Tests): every look renders and
 // differs from its neighbours, presets re-render, the subject modes switch, and the route opens on its own.
 import { expect, test } from '@playwright/test';
+import type { Rgba } from '../lib/png';
 import { diff, drawn, shot } from './page';
 
 test.beforeEach(({ page }) => {
