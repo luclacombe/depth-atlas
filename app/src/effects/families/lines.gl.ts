@@ -2,9 +2,20 @@
 // their hand-written uniforms and style defines; looks after v0 use lookProgram (effects/program-kit.ts).
 import bandsSrc from '../shaders/bands.frag.glsl?raw';
 import moireSrc from '../shaders/moire.frag.glsl?raw';
+import terrainSrc from '../shaders/terrain.frag.glsl?raw';
 import topoSrc from '../shaders/topo.frag.glsl?raw';
-import { col, cosSin, EffectNotImplemented, int, num, oneHot, str, type EffectProgram } from '../program-kit';
-import { BANDS, MOIRE, TOPO } from './lines';
+import {
+  col,
+  cosSin,
+  EffectNotImplemented,
+  int,
+  lookProgram,
+  num,
+  oneHot,
+  str,
+  type EffectProgram,
+} from '../program-kit';
+import { BANDS, MOIRE, TERRAIN, TOPO } from './lines';
 
 const MOIRE_STYLES = ['classic', 'radial', 'rgb', 'dots', 'woven'] as const;
 
@@ -92,4 +103,4 @@ const topo: EffectProgram = {
   },
 };
 
-export const LINES_PROGRAMS: EffectProgram[] = [moire, bands, topo];
+export const LINES_PROGRAMS: EffectProgram[] = [moire, bands, topo, lookProgram(TERRAIN, terrainSrc)];

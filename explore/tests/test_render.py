@@ -261,7 +261,7 @@ def test_presets_resolve_and_unported_styles_raise():
     f = derive(np.zeros((32, 32, 3), np.float32), np.random.default_rng(0).random((32, 32)), np.ones((32, 32)))
     with pytest.raises(NotImplementedError):
         R.render("moire", f, overrides=dict(style="fringes"))  # deferred (effects.md 4.5)
-    assert sum(len(presets) for _, _, presets in R.EFFECTS.values()) == 16
+    assert sum(len(presets) for _, _, presets in R.EFFECTS.values()) == 17  # v0's 16 and topo's sunset (L2)
     for eff, (_, _, presets) in R.EFFECTS.items():
         for pre in presets:
             out = R.render(eff, f, pre)

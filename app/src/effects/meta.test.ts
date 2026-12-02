@@ -55,7 +55,7 @@ describe('LOOKS index', () => {
       ['sunset', 'subject', 'raw'],
       ['sunset', 'mono', 'accent', 'radial', 'rgb', 'dots', 'woven'],
       ['muted', 'butter_brick', 'sunset_cycle', 'coral'],
-      ['mono', 'accent'],
+      ['mono', 'accent', 'sunset'],
     ]);
   });
 

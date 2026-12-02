@@ -1,0 +1,9 @@
+[
+  {
+    "file": "terrain__default.png",
+    "effect": "terrain",
+    "preset": "default",
+    "overrides": {},
+    "size": 512
+  }
+]
