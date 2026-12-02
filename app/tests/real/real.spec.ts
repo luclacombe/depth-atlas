@@ -159,7 +159,11 @@ async function lookSwitches(page: Page) {
     () =>
       new Promise<number>((done) => {
         const t0 = performance.now();
-        document.querySelector<HTMLButtonElement>('[role=radio][aria-checked=false]')!.click();
+        document
+          .querySelector<HTMLButtonElement>(
+            '[role=radiogroup][aria-label="B gives"] [role=radio][aria-checked=false]',
+          )!
+          .click();
         requestAnimationFrame(() => requestAnimationFrame(() => done(Math.round(performance.now() - t0))));
       }),
   );
