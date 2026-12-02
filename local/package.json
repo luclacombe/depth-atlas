@@ -1,0 +1,38 @@
+{
+  "name": "depth-atlas",
+  "version": "0.1.0",
+  "description": "Depth Atlas on your own machine: the app served locally with models on disk, and a CLI.",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/luclacombe/depth-atlas.git",
+    "directory": "local"
+  },
+  "bin": {
+    "depth-atlas": "dist/cli.js"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "build:app": "node scripts/build.mjs --app",
+    "typecheck": "tsc",
+    "lint": "eslint . --max-warnings 0 && prettier --check .",
+    "format": "prettier --write .",
+    "test": "vitest run",
+    "check": "npm run typecheck && npm run lint && npm run build && npm run test"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@types/node": "^22.20.7",
+    "esbuild": "^0.28.2",
+    "eslint": "^10.16.0",
+    "prettier": "^3.10.1",
+    "typescript": "6.0.3",
+    "typescript-eslint": "^8.74.0",
+    "vitest": "^5.1.2"
+  }
+}

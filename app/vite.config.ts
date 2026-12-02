@@ -10,13 +10,16 @@ const FIXTURES = resolve(import.meta.dirname, 'fixtures');
 
 // Production CSP (docs/spec/foundation.md §6). Injected at build time only: it breaks dev HMR.
 // connect-src: the page's model store downloads from Hugging Face (M5); *.hf.co: huggingface.co redirects model
-// files to a region-specific CDN host (us.aws.cdn.hf.co seen in M0).
+// files to a region-specific CDN host (us.aws.cdn.hf.co seen in M0). The local package's build (VITE_LOCAL=1,
+// docs/spec/local.md §8) talks only to its own server, which downloads the models.
 export const CSP = [
   "default-src 'self'",
   "base-uri 'self'", // not covered by default-src
   "script-src 'self' 'wasm-unsafe-eval'",
   "worker-src 'self' blob:",
-  "connect-src 'self' https://huggingface.co https://*.hf.co",
+  process.env.VITE_LOCAL === '1'
+    ? "connect-src 'self'"
+    : "connect-src 'self' https://huggingface.co https://*.hf.co",
   "img-src 'self' blob: data:",
   "style-src 'self' 'unsafe-inline'",
 ].join('; ');
