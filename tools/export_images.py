@@ -8,6 +8,9 @@ Rendered by the Python reference (explore/appref), not the browser, from the com
 - models/<id>.webp (256 px): what the model sees, as the editor's field tabs draw it (engine.md 4.4): grey depth
   (T0.r), the person mask (T2.a), the edges, the DINO PCA colours (uD0.rgb), all on fixture b; BiRefNet's object mask
   on fixture c, the cat.
+- pipeline/<stage>.webp (256 px): the home page's pipeline cards on fixture b, person mode: the cropped photo, the
+  rank-equalised depth, the normals (n/2 + 1/2) and the FFT view (log |F| of the luminance, zero frequency in the
+  centre), drawn as the field tabs draw them. Depth, mask and the look come from models/ and looks/.
 
 Fixtures b and c are renders of CC0 photos (app/fixtures/README.md), so the images need no licence line. Nothing else
 may be rendered here: no personal photos.
@@ -28,9 +31,11 @@ import contact_sheet  # noqa: E402
 import export_fixtures as ef  # noqa: E402  (puts explore/ on the path)
 
 from appref.dino import dino_group  # noqa: E402
+from appref.fourier import spectrum, spectrum_view  # noqa: E402
 
 LOOKS_DIR = ef.APP / "public" / "looks"
 MODELS_DIR = ef.APP / "public" / "models"
+PIPELINE_DIR = ef.APP / "public" / "pipeline"
 THUMB, HERO = 256, 768
 WEBP_QUALITY = 82  # thin moire and contour lines stay crisp; much below this the chroma of coloured lines smears
 
@@ -78,6 +83,21 @@ def export_models():
         save_webp(MODELS_DIR / f"{model}.webp", ef.area_down(ef.R.to8_round(view(fx, subject)), THUMB))
 
 
+def export_pipeline():
+    fx = ef.Fixture("b")
+    f = fx.fields("person")
+    views = {
+        "image": fx.image,
+        "eq": ef.R.to8_round(grey(f.eq)),
+        "normals": ef.R.to8_round(0.5 * f.normal + 0.5),
+        "fft": ef.R.to8_round(grey(spectrum_view(spectrum(f.lum)))),
+    }
+    PIPELINE_DIR.mkdir(parents=True, exist_ok=True)
+    for stage, img8 in views.items():
+        save_webp(PIPELINE_DIR / f"{stage}.webp", ef.area_down(img8, THUMB))
+
+
 if __name__ == "__main__":
     export_looks()
     export_models()
+    export_pipeline()
