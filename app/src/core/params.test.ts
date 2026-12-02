@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BANDS, EFFECTS, MOIRE, TOPO } from '@/effects/meta';
+import { BANDS, DEPTH, MOIRE, TOPO } from '@/effects/meta';
 import type { LookInfo } from './effects';
 import {
   checkParams,
@@ -12,6 +12,9 @@ import {
   validateParams,
   validateValue,
 } from './params';
+
+/** The four looks v0 shipped: their links must keep decoding. */
+const V0 = [DEPTH, MOIRE, BANDS, TOPO];
 
 describe('resolveParams', () => {
   it('defaults <- preset <- overrides', () => {
@@ -167,18 +170,18 @@ describe('validateValue', () => {
   });
   it('a hand-edited URL cannot give topo a fractional majorEvery', () => {
     const hash = encodeParams('topo', { ...resolveParams(TOPO), majorEvery: 4.5, n: 60.4 });
-    expect(decodeParams(hash, EFFECTS)?.params).toMatchObject({ majorEvery: 5, n: 60 });
+    expect(decodeParams(hash, V0)?.params).toMatchObject({ majorEvery: 5, n: 60 });
   });
 });
 
 describe('URL hash', () => {
   it('round-trips every preset of every effect', () => {
-    for (const info of EFFECTS) {
+    for (const info of V0) {
       for (const preset of info.presets) {
         const params = resolveParams(info, preset.id);
         const hash = encodeParams(info.id, params);
         expect(hash).toMatch(/^e=[a-z]+&p=[A-Za-z0-9_-]+$/);
-        expect(decodeParams('#' + hash, EFFECTS)).toEqual({ effect: info.id, params, subject: 'person' });
+        expect(decodeParams('#' + hash, V0)).toEqual({ effect: info.id, params, subject: 'person' });
       }
     }
   });
@@ -188,17 +191,17 @@ describe('URL hash', () => {
     for (const subject of ['scene', 'object'] as const) {
       const hash = encodeParams('topo', params, subject);
       expect(hash).toMatch(new RegExp(`&s=${subject}$`));
-      expect(decodeParams(hash, EFFECTS)).toEqual({ effect: 'topo', params, subject });
+      expect(decodeParams(hash, V0)).toEqual({ effect: 'topo', params, subject });
     }
-    expect(decodeParams(encodeParams('topo', params) + '&s=martian', EFFECTS)?.subject).toBe('person');
+    expect(decodeParams(encodeParams('topo', params) + '&s=martian', V0)?.subject).toBe('person');
   });
   it('round-trips non-ASCII-safe values and edits', () => {
     const params = { ...resolveParams(MOIRE), lambda: 3.3, angle: -45, bg: '#ffffff' };
-    expect(decodeParams(encodeParams('moire', params), EFFECTS)?.params).toEqual(params);
+    expect(decodeParams(encodeParams('moire', params), V0)?.params).toEqual(params);
   });
   it('validates what it decodes', () => {
     const evil = encodeParams('moire', { lambda: 1e9, bogus: 'x', ink0: 'javascript:' });
-    expect(decodeParams(evil, EFFECTS)).toEqual({
+    expect(decodeParams(evil, V0)).toEqual({
       effect: 'moire',
       params: { ...defaultParams(MOIRE), lambda: 10 },
       subject: 'person',
@@ -206,10 +209,10 @@ describe('URL hash', () => {
   });
   it('rejects unknown effects and survives garbage', () => {
     const topo = { effect: 'topo', params: defaultParams(TOPO), subject: 'person' };
-    expect(decodeParams('e=nope&p=e30', EFFECTS)).toBeNull();
-    expect(decodeParams('', EFFECTS)).toBeNull();
-    expect(decodeParams('e=topo&p=%%%', EFFECTS)).toEqual(topo);
-    expect(decodeParams('e=topo', EFFECTS)).toEqual(topo);
+    expect(decodeParams('e=nope&p=e30', V0)).toBeNull();
+    expect(decodeParams('', V0)).toBeNull();
+    expect(decodeParams('e=topo&p=%%%', V0)).toEqual(topo);
+    expect(decodeParams('e=topo', V0)).toEqual(topo);
   });
 });
 
@@ -271,7 +274,7 @@ describe('checkParams', () => {
     expect(by('bogus').message).toMatch(/^bogus: unknown param of moire \(known: style, lambda, /);
   });
   it('checks booleans and non-finite numbers strictly', () => {
-    const depth = EFFECTS[0];
+    const depth = V0[0];
     expect(checkParams(depth, { invert: 'true' })[0].message).toBe(
       'invert: expected true or false, got "true"',
     );
@@ -281,7 +284,7 @@ describe('checkParams', () => {
   });
   it('agrees with validateValue: no problem exactly when the app keeps the value as given', () => {
     const values: unknown[] = [0, 0.5, 1, 3, 5.05, 10, 99, -1, '#0d1117', 'classic', 'ramp', true, '3', null];
-    for (const info of EFFECTS)
+    for (const info of V0)
       for (const p of info.params)
         for (const v of values) {
           const kept = validateParams(info, { [p.id]: v })[p.id] === v;

@@ -12,9 +12,7 @@ import {
   FieldsMissing,
   WebGL2Unavailable,
   type Blend,
-  type CreateEngineRenderer,
   type CreateRenderer,
-  type EngineRenderer,
   type FieldGroup,
   type FieldInputs,
   type FieldView,
@@ -266,7 +264,7 @@ function makeTarget(gl: WebGL2RenderingContext, levels: number): Target {
   return { tex, fbo };
 }
 
-class GLRenderer implements EngineRenderer {
+class GLRenderer implements Renderer {
   private readonly gl: WebGL2RenderingContext;
   private readonly deriver = new DeriveClient();
   private programs = new Map<string, Program>();
@@ -667,8 +665,7 @@ class GLRenderer implements EngineRenderer {
   }
 }
 
-export const createRenderer: CreateEngineRenderer = (canvas) => new GLRenderer(canvas);
-createRenderer satisfies CreateRenderer; // the v0 UI takes it as a plain Renderer
+export const createRenderer: CreateRenderer = (canvas) => new GLRenderer(canvas);
 
 /** Dev/test hook: the renderer's internal stats (derive and upload times, fallbacks). */
 export function rendererStats(r: Renderer): RenderStats | undefined {

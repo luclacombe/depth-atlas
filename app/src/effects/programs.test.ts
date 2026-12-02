@@ -3,7 +3,7 @@ import type { Param, ParamValue } from '@/core/effects';
 import { isActive, resolveParams } from '@/core/params';
 import type { Params } from '@/core/renderer';
 import commonSrc from './shaders/common.glsl?raw';
-import { EFFECTS, LOOKS } from './meta';
+import { BANDS, DEPTH, LOOKS, MOIRE, TOPO } from './meta';
 import { LOOK_LIB, SAMPLERS } from './program-kit';
 import {
   cosSin,
@@ -15,7 +15,9 @@ import {
 } from './programs';
 import patternSrc from './shaders/lib/pattern.glsl?raw';
 
-const V0 = new Set(EFFECTS.map((e) => e.id));
+/** The four looks v0 shipped. */
+const V0_LOOKS = [DEPTH, MOIRE, BANDS, TOPO];
+const V0 = new Set(V0_LOOKS.map((e) => e.id));
 
 /** Uniform names declared in GLSL: `uniform [precision] type name[n], name2;` at the start of a line. */
 const declared = (src: string) =>
@@ -114,7 +116,7 @@ describe('shader inputs', () => {
         expect(src.startsWith('#version 300 es\n')).toBe(true);
         expect(src).toContain('#define N 1024');
       }
-    const moire = EFFECTS.find((e) => e.id === 'moire')!;
+    const moire = V0_LOOKS.find((e) => e.id === 'moire')!;
     const dots = shaderInputs('moire', resolveParams(moire, 'dots')).variant;
     expect(dots.key).toBe('moire:dots');
     expect(dots.defines).toEqual({
@@ -125,7 +127,7 @@ describe('shader inputs', () => {
       STYLE_WOVEN: 0,
       STYLE_FRINGES: 0,
     });
-    const topo = EFFECTS.find((e) => e.id === 'topo')!;
+    const topo = V0_LOOKS.find((e) => e.id === 'topo')!;
     expect(shaderInputs('topo', resolveParams(topo, 'mono')).variant.defines).toEqual({
       INK_TWO_TONE: 1,
       INK_RAMP: 0,
@@ -133,8 +135,8 @@ describe('shader inputs', () => {
   });
 
   it('unknown styles and colour counts are not implemented', () => {
-    const moire = EFFECTS.find((e) => e.id === 'moire')!;
-    const bands = EFFECTS.find((e) => e.id === 'bands')!;
+    const moire = V0_LOOKS.find((e) => e.id === 'moire')!;
+    const bands = V0_LOOKS.find((e) => e.id === 'bands')!;
     const bad = { ...resolveParams(moire), style: 'nope' };
     expect(() => shaderInputs('moire', bad)).toThrow(EffectNotImplemented);
     expect(isImplemented('moire', bad)).toBe(false);
@@ -146,7 +148,7 @@ describe('shader inputs', () => {
   });
 
   it('missing params fall back to their defaults', () => {
-    const moire = EFFECTS.find((e) => e.id === 'moire')!;
+    const moire = V0_LOOKS.find((e) => e.id === 'moire')!;
     expect(JSON.stringify(shaderInputs('moire', {}))).toBe(
       JSON.stringify(shaderInputs('moire', resolveParams(moire))),
     );
@@ -161,7 +163,7 @@ describe('shader inputs', () => {
     expect(cosSin(30)).toEqual([Math.cos(Math.PI / 6), 0.5]);
     expect(cosSin(-60)).toEqual([0.5, -Math.sin(Math.PI / 3)]);
     expect(cosSin(45)).toEqual([Math.cos(Math.PI / 4), Math.sin(Math.PI / 4)]);
-    const moire = EFFECTS.find((e) => e.id === 'moire')!;
+    const moire = V0_LOOKS.find((e) => e.id === 'moire')!;
     const u = shaderInputs('moire', { ...resolveParams(moire), angle: 90 }).uniforms;
     expect([u.uCosA, u.uSinA]).toEqual([0, 1]);
   });

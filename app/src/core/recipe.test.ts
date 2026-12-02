@@ -1,7 +1,7 @@
 // The recipe codec (docs/spec/engine.md §6.5): round trips between its forms, v0 links, and RecipeInvalid naming
 // every bad value. Node environment, like the CLI that bundles it.
 import { describe, expect, it } from 'vitest';
-import { EFFECTS, MOIRE, TOPO } from '@/effects/meta';
+import { BANDS, DEPTH, MOIRE, TOPO } from '@/effects/meta';
 import { decodeParams, encodeParams, resolveParams } from './params';
 import {
   encodeCode,
@@ -12,6 +12,9 @@ import {
   resolveRecipe,
   type Recipe,
 } from './recipe';
+
+/** The four looks v0 shipped: their links must keep decoding. */
+const V0 = [DEPTH, MOIRE, BANDS, TOPO];
 
 const RECIPES: Record<string, Recipe> = {
   'one look, default preset': { v: 1, subject: 'person', a: { look: 'moire', params: {} } },
@@ -125,13 +128,13 @@ describe('v0 links decode as before', () => {
   };
 
   it('every preset of every v0 look, and the subject mode', () => {
-    for (const info of EFFECTS)
+    for (const info of V0)
       for (const preset of info.presets) {
         const params = resolveParams(info, preset.id);
         for (const subject of ['person', 'scene', 'object'] as const) {
           const link = encodeParams(info.id, params, subject);
-          expect(asV0(link), link).toEqual(decodeParams(link, EFFECTS));
-          expect(asV0(`#${link}`)).toEqual(decodeParams(`#${link}`, EFFECTS));
+          expect(asV0(link), link).toEqual(decodeParams(link, V0));
+          expect(asV0(`#${link}`)).toEqual(decodeParams(`#${link}`, V0));
           // a one-look recipe with full params is written exactly as v0 wrote the link
           expect(encodeHash({ v: 1, subject, a: { look: info.id, params } })).toBe(link);
         }
@@ -140,7 +143,7 @@ describe('v0 links decode as before', () => {
 
   it('edited and non-ASCII-safe values', () => {
     const link = encodeParams('moire', { ...resolveParams(MOIRE), lambda: 3.3, ink0: '#abcdef' });
-    expect(asV0(link)).toEqual(decodeParams(link, EFFECTS));
+    expect(asV0(link)).toEqual(decodeParams(link, V0));
   });
 
   it('hand-edited, hostile and broken links: RecipeInvalid, and its repaired recipe is what v0 decoded', () => {
@@ -152,13 +155,13 @@ describe('v0 links decode as before', () => {
     ];
     for (const link of links) {
       expect(() => parseRecipe(link), link).toThrow(RecipeInvalid);
-      expect(asV0(link), link).toEqual(decodeParams(link, EFFECTS));
+      expect(asV0(link), link).toEqual(decodeParams(link, V0));
     }
     // no p, or an empty one: the defaults, no problem
-    for (const link of ['e=topo', 'e=topo&p=']) expect(asV0(link)).toEqual(decodeParams(link, EFFECTS));
+    for (const link of ['e=topo', 'e=topo&p=']) expect(asV0(link)).toEqual(decodeParams(link, V0));
     // an unknown look has nothing to repair, as v0 returned null
     expect(asV0('e=nope&p=e30')).toBeNull();
-    expect(decodeParams('e=nope&p=e30', EFFECTS)).toBeNull();
+    expect(decodeParams('e=nope&p=e30', V0)).toBeNull();
   });
 });
 

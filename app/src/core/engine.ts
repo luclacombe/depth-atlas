@@ -2,7 +2,7 @@
 // two workers. It owns one photo's state and the subject mode, and knows what each look needs.
 import type { LookId } from './effects';
 import type { ModelStore, VariantRef } from './models';
-import type { Blend, CreateEngineRenderer, FieldGroup, FieldView, Layer, Params } from './renderer';
+import type { Blend, CreateRenderer, FieldGroup, FieldView, Layer, Params } from './renderer';
 import type { CropBox } from './signals';
 import type { Progress, SignalsApi } from './signals-api';
 
@@ -59,6 +59,6 @@ export interface Engine {
 export interface EngineDeps {
   signals: SignalsApi;
   store: ModelStore;
-  createRenderer: CreateEngineRenderer;
+  createRenderer: CreateRenderer;
 }
 export type CreateEngine = (canvas: HTMLCanvasElement, deps: EngineDeps) => Engine;

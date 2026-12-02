@@ -2,7 +2,7 @@
 // Internal to effects/ + render/ (not a core contract). docs/spec/effects.md §2-4, looks.md §2.5.
 // An index, like meta.ts: each family's programs live in effects/families/<family>.gl.ts, built with the kit in
 // effects/program-kit.ts.
-import type { EffectInfo, LookId } from '@/core/effects';
+import type { LookId, LookInfo } from '@/core/effects';
 import { effectiveParams } from '@/core/params';
 import type { Params } from '@/core/renderer';
 import { DEPTH_PROGRAMS } from './families/depth.gl';
@@ -46,7 +46,7 @@ export function programFor(look: LookId): EffectProgram {
  * its default, so it can never change the picture, whatever the URL or the UI holds. Missing params get their
  * defaults too. This is core's `effectiveParams`: the UI hides exactly what the shader ignores.
  */
-export function shaderParams(info: EffectInfo, params: Params): Params {
+export function shaderParams(info: LookInfo, params: Params): Params {
   return effectiveParams(info, params);
 }
 

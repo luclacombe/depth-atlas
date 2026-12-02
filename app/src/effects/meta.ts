@@ -34,6 +34,3 @@ export const LOOKS: LookInfo[] = [
 
 /** For ids from outside (URL, CLI): LookId is a plain string. */
 export const isLookId = (id: unknown): id is LookId => LOOKS.some((l) => l.id === id);
-
-/** @deprecated M5 transition only: the v0 four in v0 tab order, which the v0 UI lists. Removed in M8. */
-export const EFFECTS: LookInfo[] = [DEPTH, MOIRE, BANDS, TOPO];

@@ -10,7 +10,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { fixtureUrl, loadFixtureMeta, loadFixtureOutputs } from '@/core/fixtures';
 import { resolveParams } from '@/core/params';
 import type { CreateRenderer, Renderer } from '@/core/renderer';
-import type { EffectInfo } from '@/core/effects';
+import type { LookInfo } from '@/core/effects';
 import { REF_SIZE, type CropBox, type RawSignals } from '@/core/signals';
 import type { Progress, Task, TaskOutputs } from '@/core/signals-api';
 import { defaultStore } from '@/models';
@@ -124,7 +124,7 @@ function compare(task: Task, out: TaskOutputs[Task], ref: Partial<TaskOutputs>):
 export default function SignalsDev(props: {
   signals: SignalsController;
   createRenderer: CreateRenderer;
-  effects: EffectInfo[];
+  effects: LookInfo[];
   fixtures: string[];
   autoFixture: string | null;
 }) {

@@ -8,15 +8,15 @@ import { useEffect, useRef, useState } from 'react';
 import type { SubjectMode } from '@/core/engine';
 import { loadFixture, loadFixtureOutputs } from '@/core/fixtures';
 import { resolveParams } from '@/core/params';
-import type { CreateRenderer, EffectId, FieldGroup, FieldInputs, Renderer } from '@/core/renderer';
+import type { CreateRenderer, FieldGroup, FieldInputs, Renderer } from '@/core/renderer';
 import type { TaskOutputs } from '@/core/signals-api';
-import type { EffectInfo } from '@/core/effects';
+import type { LookId, LookInfo } from '@/core/effects';
 import { REF_SIZE, type RawSignals } from '@/core/signals';
 import { rendererStats, type RenderStats } from '@/render/renderer';
 
 /** One timed look: render() plus a 1-pixel readPixels, which waits for the GPU (effects.md §6). */
 export interface PerfResult {
-  effect: EffectId;
+  effect: LookId;
   preset: string;
   /** first render: program compile + link + draw */
   firstMs: number;
@@ -29,7 +29,7 @@ export interface PerfResult {
 export interface ParityApi {
   render(
     fixture: string,
-    effect: EffectId,
+    effect: LookId,
     preset: string,
     overrides?: Record<string, unknown>,
     subject?: SubjectMode,
@@ -37,7 +37,7 @@ export interface ParityApi {
   /** render() only: no export (e.g. while the context is lost) and no field groups added. */
   draw(
     fixture: string,
-    effect: EffectId,
+    effect: LookId,
     preset: string,
     overrides?: Record<string, unknown>,
     subject?: SubjectMode,
@@ -54,7 +54,7 @@ export interface ParityApi {
   loseContext(): Promise<void>;
   restoreContext(): Promise<void>;
   /** Times each look `iters` times after a warm-up (see PerfResult). */
-  perf(fixture: string, looks: { effect: EffectId; preset: string }[], iters: number): Promise<PerfResult[]>;
+  perf(fixture: string, looks: { effect: LookId; preset: string }[], iters: number): Promise<PerfResult[]>;
   /** The GL renderer string (unmasked where the browser allows it). */
   gpu(): string;
   /** Derive (worker) and texture upload times of the last setSignals, worker time per field group. */
@@ -65,7 +65,7 @@ export interface ParityApi {
   hasFields(group: FieldGroup): boolean;
   /** Test hook: `effect` declares `groups` (its LookInfo.fields) until the page reloads, so the FieldsMissing path
    * runs before any look reads a group. The renderer reads the same LookInfo object. */
-  requireFields(effect: EffectId, groups: FieldGroup[]): void;
+  requireFields(effect: LookId, groups: FieldGroup[]): void;
   /** gl.getError() after the last call: an upload with a wrong format or size shows up here. */
   glError(): number;
 }
@@ -113,7 +113,7 @@ export default function Parity({
   effects,
 }: {
   createRenderer: CreateRenderer;
-  effects: EffectInfo[];
+  effects: LookInfo[];
 }) {
   const canvas = useRef<HTMLCanvasElement>(null);
   const [status, setStatus] = useState('idle');
@@ -133,13 +133,13 @@ export default function Parity({
     let current = ''; // `${fixture}/${subject}` of the signals the renderer holds
     let lastMs: number | undefined;
 
-    const info = (effect: EffectId) => {
+    const info = (effect: LookId) => {
       const e = effects.find((x) => x.id === effect);
       if (!e) throw new Error(`unknown effect ${effect}`);
       return e;
     };
     /** resolveParams, but an unknown preset id is an error (resolveParams would quietly use presets[0]). */
-    const paramsFor = (effect: EffectId, preset: string, overrides: Record<string, unknown> = {}) => {
+    const paramsFor = (effect: LookId, preset: string, overrides: Record<string, unknown> = {}) => {
       const e = info(effect);
       if (!e.presets.some((p) => p.id === preset)) throw new Error(`unknown preset ${effect}/${preset}`);
       return resolveParams(e, preset, overrides);
@@ -166,7 +166,7 @@ export default function Parity({
     }
     async function draw(
       fixture: string,
-      effect: EffectId,
+      effect: LookId,
       preset: string,
       overrides = {},
       subject: SubjectMode = 'person',

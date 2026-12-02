@@ -9,7 +9,7 @@ import type { LookInfo } from '@/core/effects';
 import { SUBJECT_MODES } from '@/core/engine';
 import { defaultParams, isActive, resolveParams, snapToStep } from '@/core/params';
 import type { FieldGroup, Params } from '@/core/renderer';
-import { EFFECTS, FAMILIES, LOOKS, isLookId } from './meta';
+import { BANDS, DEPTH, FAMILIES, LOOKS, MOIRE, TOPO, isLookId } from './meta';
 
 const V0 = ['depth', 'moire', 'bands', 'topo'];
 const GROUPS = Object.keys({ relief: 1, tone: 1, fourier: 1, edges: 1, dino: 1 } satisfies Record<
@@ -48,10 +48,11 @@ describe('LOOKS index', () => {
     expect(order).toEqual([...order].sort((a, b) => a - b));
   });
 
-  it('EFFECTS (deprecated) is the v0 four, in v0 tab order, with their v0 presets', () => {
-    expect(EFFECTS.map((e) => e.id)).toEqual(['depth', 'moire', 'bands', 'topo']);
-    for (const e of EFFECTS) expect(LOOKS).toContain(e);
-    expect(EFFECTS.map((e) => e.presets.map((p) => p.id))).toEqual([
+  it('the four looks v0 shipped keep their v0 presets (old links name them)', () => {
+    const V0 = [DEPTH, MOIRE, BANDS, TOPO];
+    expect(V0.map((e) => e.id)).toEqual(['depth', 'moire', 'bands', 'topo']);
+    for (const e of V0) expect(LOOKS).toContain(e);
+    expect(V0.map((e) => e.presets.map((p) => p.id))).toEqual([
       ['sunset', 'subject', 'raw'],
       ['sunset', 'mono', 'accent', 'radial', 'rgb', 'dots', 'woven', 'fringes', 'fringes-accent'],
       ['muted', 'butter_brick', 'sunset_cycle', 'coral'],
