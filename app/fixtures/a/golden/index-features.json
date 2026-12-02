@@ -1,0 +1,58 @@
+[
+  {
+    "file": "dino__default.png",
+    "effect": "dino",
+    "preset": "default",
+    "overrides": {},
+    "size": 512
+  },
+  {
+    "file": "dino-patches__default.png",
+    "effect": "dino-patches",
+    "preset": "default",
+    "overrides": {},
+    "size": 512
+  },
+  {
+    "file": "dino-blocks__default.png",
+    "effect": "dino-blocks",
+    "preset": "default",
+    "overrides": {},
+    "size": 512
+  },
+  {
+    "file": "dino-clay__default.png",
+    "effect": "dino-clay",
+    "preset": "default",
+    "overrides": {},
+    "size": 512
+  },
+  {
+    "file": "dino-moire__default.png",
+    "effect": "dino-moire",
+    "preset": "default",
+    "overrides": {},
+    "size": 512
+  },
+  {
+    "file": "dino-topo__default.png",
+    "effect": "dino-topo",
+    "preset": "default",
+    "overrides": {},
+    "size": 512
+  },
+  {
+    "file": "dino__shifted.png",
+    "effect": "dino",
+    "preset": "shifted",
+    "overrides": {},
+    "size": 512
+  },
+  {
+    "file": "dino-patches__muted.png",
+    "effect": "dino-patches",
+    "preset": "muted",
+    "overrides": {},
+    "size": 512
+  }
+]
