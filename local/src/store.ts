@@ -3,11 +3,11 @@
 // read from the disk (the file exists with the catalogue's size), so `models rm` in a shell and the app agree.
 // Downloads go to `<file>.part`, are checked against the catalogue's sha256, then renamed; an interrupted download
 // (a dropped connection, a killed process) resumes from the .part with an HTTP range request.
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { createReadStream } from 'node:fs';
-import { link, mkdir, open, readFile, rename, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, open, readFile, rename, rm, stat, utimes, writeFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
-import { dirname, join, resolve, sep } from 'node:path';
+import { basename, dirname, join, resolve, sep } from 'node:path';
 import type { ModelState, VariantRef } from '@/core/models';
 import { Cancelled } from '@/core/signals-api';
 import { CATALOGUE, fileUrl, type ModelEntry, type ModelFile } from '@/models/catalogue';
@@ -89,57 +89,91 @@ function rangeStart(res: Response): number | undefined {
   return m ? Number(m[1]) : undefined;
 }
 
+/** Hugging Face and its CDN hosts: the only places a download may go, redirects included. */
 const isHuggingFace = (u: URL) =>
-  u.protocol === 'https:' && (u.hostname === 'huggingface.co' || u.hostname.endsWith('.hf.co'));
+  u.protocol === 'https:' &&
+  (u.hostname === 'huggingface.co' ||
+    u.hostname.endsWith('.huggingface.co') ||
+    u.hostname.endsWith('.hf.co'));
 
-/** Any error as a DownloadFailed: a full disk is `quota`, the rest `network` (a retry may work). */
+/** Any error as a DownloadFailed: a full disk is `quota`, the rest `network` (a retry may work). A disk error's
+ * message would name the user's home folder, and it reaches the page: only its code is kept. */
 function asFailure(e: unknown): DownloadFailed {
   if (e instanceof DownloadFailed) return e;
   const code = (e as NodeJS.ErrnoException).code;
   const reason = code === 'ENOSPC' || code === 'EDQUOT' ? 'quota' : 'network';
-  return new DownloadFailed(reason, e instanceof Error ? e.message : String(e), { cause: e });
+  const message = code ? `disk error ${code}` : e instanceof Error ? e.message : String(e);
+  return new DownloadFailed(reason, message, { cause: e });
 }
 
-function isRunning(pid: number): boolean {
+/** Another process holds the lock of a file of this model. */
+export class Busy extends Error {
+  override name = 'Busy';
+}
+
+/** A holder touches its lock every 10 s; one untouched for 30 s was left by a process that is gone (killed). */
+const LOCK_TOUCH_MS = 10_000;
+const LOCK_STALE_MS = 30_000;
+
+async function isLockHeld(lock: string): Promise<boolean> {
+  const s = await stat(lock).catch(() => undefined);
+  return !!s && Date.now() - s.mtimeMs < LOCK_STALE_MS;
+}
+
+/** Creates the lock if there is none (`wx`: atomic on every file system). */
+async function tryLock(lock: string, id: string): Promise<boolean> {
   try {
-    process.kill(pid, 0); // signal 0 only asks whether the process exists
+    await writeFile(lock, id, { flag: 'wx' });
     return true;
   } catch (e) {
-    return (e as NodeJS.ErrnoException).code === 'EPERM'; // it exists, owned by another user
+    if ((e as NodeJS.ErrnoException).code === 'EEXIST') return false;
+    throw e;
   }
 }
 
 /**
- * Runs `fn` holding `<path>.lock`, which names this process: serve and the CLI share the models folder, and two
- * processes appending to one .part would mix their bytes. A lock whose process is gone (killed) is taken over.
+ * Runs `fn` holding `<path>.lock`: serve and the CLI share the models folder, and two processes appending to one
+ * .part would mix their bytes. A stale lock is taken over; the lock is released only if it is still this one.
  */
 async function withFileLock<T>(path: string, fn: () => Promise<T>): Promise<T> {
   await mkdir(dirname(path), { recursive: true });
   const lock = `${path}.lock`;
-  // written aside, then linked into place: link fails if the lock exists, and a lock is never seen half written
-  const mine = `${lock}.${process.pid}`;
-  await writeFile(mine, String(process.pid));
-  try {
-    try {
-      await link(mine, lock);
-    } catch (e) {
-      if ((e as NodeJS.ErrnoException).code !== 'EEXIST') throw e;
-      const pid = Number(await readFile(lock, 'utf8').catch(() => ''));
-      if (pid && isRunning(pid))
-        throw new DownloadFailed(
-          'network',
-          `another depth-atlas process (pid ${pid}) is downloading this file`,
-        );
-      await rm(lock, { force: true });
-      await link(mine, lock);
+  const id = `${process.pid} ${randomUUID()}`;
+  // no folder in the message: it reaches the page
+  const busy = () =>
+    new Busy(
+      `another depth-atlas process is downloading ${basename(path)} (its .lock is ignored after 30 s)`,
+    );
+  if (!(await tryLock(lock, id))) {
+    const stale = await readFile(lock, 'utf8').catch(() => undefined);
+    if (await isLockHeld(lock)) throw busy();
+    // Move it aside, then make sure what moved is the stale lock: another process taking over at the same time
+    // may already have put its own in place, which goes back.
+    const aside = `${lock}.${randomUUID()}`;
+    if (
+      !(await rename(lock, aside).then(
+        () => true,
+        () => false,
+      ))
+    )
+      throw busy();
+    if ((await readFile(aside, 'utf8').catch(() => undefined)) !== stale) {
+      await rename(aside, lock).catch(() => {});
+      throw busy();
     }
-  } finally {
-    await rm(mine, { force: true });
+    await rm(aside, { force: true });
+    if (!(await tryLock(lock, id))) throw busy();
   }
+  const touch = setInterval(() => {
+    const now = new Date();
+    void utimes(lock, now, now).catch(() => {});
+  }, LOCK_TOUCH_MS);
+  touch.unref();
   try {
     return await fn();
   } finally {
-    await rm(lock, { force: true });
+    clearInterval(touch);
+    if ((await readFile(lock, 'utf8').catch(() => undefined)) === id) await rm(lock, { force: true });
   }
 }
 
@@ -368,6 +402,12 @@ export function createDiskStore(opts: DiskStoreOptions) {
         const busy = filesOf(model).flatMap(({ path }) => jobs.get(path) ?? []);
         for (const job of busy) job.abort.abort();
         await Promise.all(busy.map((job) => job.done.catch(() => {})));
+        // a download in another process (serve, or the CLI) would write into the folder after it is gone
+        for (const { path } of filesOf(model))
+          if (await isLockHeld(`${path}.lock`))
+            throw new Busy(
+              `${model.id} is being downloaded by another depth-atlas process; try again after it`,
+            );
         for (const { path } of filesOf(model)) failed.delete(path);
         const dir = join(root, model.id);
         const existed = (await stat(dir).catch(() => undefined))?.isDirectory() ?? false;

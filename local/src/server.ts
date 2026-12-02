@@ -16,7 +16,7 @@ import { extname, join, sep } from 'node:path';
 import { Cancelled } from '@/core/signals-api';
 import type { ModelEntry, ModelFile } from '@/models/catalogue';
 import { TOKEN_HEADER, TOKEN_META, modelFilePath, type DownloadEvent } from '@/models/local-store';
-import { DownloadFailed, type DiskStore } from './store';
+import { Busy, DownloadFailed, type DiskStore } from './store';
 
 export const HOST = '127.0.0.1';
 
@@ -149,7 +149,9 @@ export async function startServer(opts: ServerOptions): Promise<LocalServer> {
 
     if (!verb) {
       if (req.method !== 'DELETE') throw new HttpError(405, 'DELETE only');
-      await store.remove(model);
+      await store.remove(model).catch((e: unknown) => {
+        throw e instanceof Busy ? new HttpError(409, e.message) : e;
+      });
       log(`removed ${model.id}`);
       return send(res, 204);
     }

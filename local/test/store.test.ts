@@ -1,12 +1,12 @@
 import { createHash } from 'node:crypto';
 import { existsSync } from 'node:fs';
-import { readFile, readdir, stat, writeFile, mkdir } from 'node:fs/promises';
+import { readFile, readdir, stat, utimes, writeFile, mkdir } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { Cancelled } from '@/core/signals-api';
 import { fileUrl } from '@/models/catalogue';
-import { createDiskStore, homeDir, modelsDir, type DiskStore } from '../src/store';
+import { Busy, createDiskStore, homeDir, modelsDir, type DiskStore } from '../src/store';
 import { A, B, BODY_A, BODY_B, CATALOGUE, CATALOGUE_URLS, stubHuggingFace, tempDir } from './helpers';
 
 const sha = (b: Uint8Array) => createHash('sha256').update(b).digest('hex');
@@ -178,16 +178,21 @@ describe('disk store', () => {
     const begun = new Promise<void>((r) => (started = r));
     const first = store.download(alphaA, ({ loaded }) => loaded > 0 && started());
     await begun;
-    await expect(other.download(alphaA, noop)).rejects.toThrow(/another depth-atlas process/);
+    await expect(other.download(alphaA, noop)).rejects.toThrow(
+      /another depth-atlas process is downloading a\.onnx/,
+    );
+    await expect(other.remove(CATALOGUE[0])).rejects.toBeInstanceOf(Busy); // nor delete it from under the download
     store.cancel(alphaA);
     await expect(first).rejects.toBeInstanceOf(Cancelled);
     await other.download(alphaA, noop); // the lock is gone with the download
     expect(await other.state(alphaA)).toEqual({ kind: 'ready' });
   });
 
-  it('takes over a lock left by a process that is gone', async () => {
+  it('takes over a lock nobody has touched for 30 s (its process is gone)', async () => {
     await mkdir(dirname(pathA()), { recursive: true });
-    await writeFile(`${pathA()}.lock`, '999999'); // no such process
+    await writeFile(`${pathA()}.lock`, '999999 left-behind');
+    const old = new Date(Date.now() - 60_000); // not touched for a minute
+    await utimes(`${pathA()}.lock`, old, old);
     await store.download(alphaA, noop);
     expect(await readdir(dirname(pathA()))).toEqual(['a.onnx']);
   });
