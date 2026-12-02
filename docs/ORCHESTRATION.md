@@ -118,3 +118,7 @@ Model per unit follows its risk, not the calendar: Opus high for the units whose
 **Wave 2**, as wave 1 merges: L1, L2 and L4 on Sonnet high once L0 is in (3 at a time), then L3; P2 on Sonnet high once P1 and U6 are in. **Wave 3**: L5 (Sonnet, after L2), U7 (Sonnet, after M6). **Wave 4**: M8 UI (Opus high), release 0.2.0.
 
 Owner, not urgent: npm account before P2 publishes (engine.md Owner action 2); Hugging Face org `depth-atlas` with the mirror repo before M8 (object mode leaves the dev flag only then; TEED and BiRefNet load from the pinned community repos until then); taste review of each look unit's contact sheet; Android check.
+
+## Wave log from 2026-12-02 (orchestrator session after the hand-over)
+
+- 2026-12-02: **Wave 1 started**: four background sub-agents in worktrees, each opening a PR. L0 look kit (Opus high, 6571/6572; also writes `effects/README.md` "How to add a look" for L1 to L4, and the contact-sheet script they copy), U6 views + compose + recipe + the U5 follow-up (Opus high, 6581/6582), P1 local server + store + CLI basics (Opus high, 6591/6592; granted a CI step for `local/`'s own check), M5 cleanup (Sonnet medium, 6601/6602; may put the Cache-API error class in `core/models.ts`). Reviewers in-agent: Sonnet high for L0 and U6, Opus high for P1, none for the cleanup. Briefs kept in the side-session notes folder (`briefs/`), outside the repo.
