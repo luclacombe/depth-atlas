@@ -75,5 +75,5 @@ export const ALL_PRESETS: { effect: string; preset: string }[] = [
     preset,
   })),
   ...['muted', 'butter_brick', 'sunset_cycle', 'coral'].map((preset) => ({ effect: 'bands', preset })),
-  ...['mono', 'accent'].map((preset) => ({ effect: 'topo', preset })),
+  ...['mono', 'accent', 'sunset'].map((preset) => ({ effect: 'topo', preset })),
 ];
