@@ -1,0 +1,18 @@
+[
+  {
+    "file": "clay__object.png",
+    "effect": "clay",
+    "preset": "default",
+    "overrides": {},
+    "size": 512,
+    "subject": "object"
+  },
+  {
+    "file": "clay__scene.png",
+    "effect": "clay",
+    "preset": "default",
+    "overrides": {},
+    "size": 512,
+    "subject": "scene"
+  }
+]

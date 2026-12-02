@@ -1,0 +1,58 @@
+[
+  {
+    "file": "clay__default.png",
+    "effect": "clay",
+    "preset": "default",
+    "overrides": {},
+    "size": 512
+  },
+  {
+    "file": "studio__default.png",
+    "effect": "studio",
+    "preset": "default",
+    "overrides": {},
+    "size": 512
+  },
+  {
+    "file": "chrome__default.png",
+    "effect": "chrome",
+    "preset": "default",
+    "overrides": {},
+    "size": 512
+  },
+  {
+    "file": "foil__default.png",
+    "effect": "foil",
+    "preset": "default",
+    "overrides": {},
+    "size": 512
+  },
+  {
+    "file": "scan__default.png",
+    "effect": "scan",
+    "preset": "default",
+    "overrides": {},
+    "size": 512
+  },
+  {
+    "file": "engraved__default.png",
+    "effect": "engraved",
+    "preset": "default",
+    "overrides": {},
+    "size": 512
+  },
+  {
+    "file": "xray__default.png",
+    "effect": "xray",
+    "preset": "default",
+    "overrides": {},
+    "size": 512
+  },
+  {
+    "file": "glow__default.png",
+    "effect": "glow",
+    "preset": "default",
+    "overrides": {},
+    "size": 512
+  }
+]
