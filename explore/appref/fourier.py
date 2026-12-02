@@ -86,9 +86,16 @@ def bandpass(F, f0, f1):
     return np.clip(0.5 + safe_div(r, 2 * np.percentile(np.abs(r), 99.5)), 0, 1)
 
 
+def spectrum_view(F):
+    """The field view of the spectrum (engine.md 4.2, 4.4): log1p |F|, zero frequency at the centre, over its max.
+    F is spectrum()'s, DC already 0, so the centre pixel is 0 and the max is the strongest real frequency."""
+    s = np.fft.fftshift(np.log1p(np.abs(F)))
+    return safe_div(s, s.max())
+
+
 def fourier(lum, eq, nx):
-    """uF0 = (phase lum, phase eq, phase nx, swap), uF1 = (band low, mid, high, 0); each N x N x 4 float32."""
+    """uF0 = (phase lum, phase eq, phase nx, swap), uF1 = (band low, mid, high, spectrum); each N x N x 4 float32."""
     Fl, Fe, Fn = spectrum(lum), spectrum(eq), spectrum(nx)
     f0 = np.dstack([phase_only(Fl), phase_only(Fe), phase_only(Fn), swap(Fl, Fe)])
-    f1 = np.dstack([*(bandpass(Fl, a, b) for a, b in BANDS), np.zeros(lum.shape)])
+    f1 = np.dstack([*(bandpass(Fl, a, b) for a, b in BANDS), spectrum_view(Fl)])
     return f0.astype(np.float32), f1.astype(np.float32)
