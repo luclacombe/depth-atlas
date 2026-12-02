@@ -101,3 +101,20 @@ Every piece is checked in layers, cheapest first:
 - 2026-11-30: Cleanup: removed the merged U4c worktree (`agent-a90aafc7e1f5ffef0`) and U3's worktree; their local branches deleted.
 - 2026-11-30: Deployed with U3 (0dad184). Live smoke green: Chrome 158, webgpu, all four v0 looks, export `depth-atlas-moire-sunset.png`, cold start 25 s with 127 MB fetched in a fresh context, hosts github.io + huggingface.co + its CDN only, 0 errors.
 - 2026-11-30: **Owner: object mode is a desktop-only opt-in.** Specs updated (engine.md 3.3, 3.4, UX decision 4; ui.md 3.3): the object worker ends after each mask instead of when leaving object mode; the UI offers `object` only where `(pointer: fine)` matches and its confirm says it needs a desktop. The worker change goes in the M5 cleanup with the U3 and U5 follow-ups.
+
+## Build plan from 2026-12-02 (after the weekly reset)
+
+Model per unit follows its risk, not the calendar: Opus high for the units whose patterns or contracts everything else copies, Sonnet high for test-gated ports. Every unit: background sub-agent, own worktree, opens a PR, never merges, own Playwright ports (`CI=1 E2E_DEV_PORT=… E2E_PROD_PORT=…`). Main reviews every PR (scope against engine.md section 11, CI, gitleaks, numbers), squash-merges, removes the worktree, logs here. In-agent reviewer: Opus for P1 (security), Sonnet high for L0 and U6, none for Sonnet units (parity tests and main's review gate them).
+
+**Wave 1, now, in parallel** (no file overlaps):
+
+| Unit | Model | Ports | Brief beyond engine.md section 11 |
+|---|---|---|---|
+| L0 look kit | Opus high | 6571/6572 | also `formula`, `hint`, `symbol` for v0 depth and normals |
+| U6 views, compose, recipe | Opus high | 6581/6582 | also takes the U5 follow-up, since it owns `LooksDev.tsx` and `tests/engine/` anyway: real photos in `?dev=looks` (`createSignalsApi({ backend })`, `defaultStore()`, file input, `&backend=wasm`), download and delete controls, U2's 7.2 Playwright test, the skipped `FieldsMissing` test |
+| P1 local server, store, CLI basics | Opus high | 6591/6592 | as specced |
+| M5 cleanup | Sonnet medium | 6601/6602 | the object worker ends after each mask (`signals/index.ts`, with tests; engine.md 3.3); `main.tsx` fixture `c` and `object` for `&fail=`; `tests/lib/window.d.ts` `__signalsDev` type; `core/models.ts` doc that `read()` returns a fresh buffer; a typed error in `models/store.ts` when the Cache API is missing |
+
+**Wave 2**, as wave 1 merges: L1, L2 and L4 on Sonnet high once L0 is in (3 at a time), then L3; P2 on Sonnet high once P1 and U6 are in. **Wave 3**: L5 (Sonnet, after L2), U7 (Sonnet, after M6). **Wave 4**: M8 UI (Opus high), release 0.2.0.
+
+Owner, not urgent: npm account before P2 publishes (engine.md Owner action 2); Hugging Face org `depth-atlas` with the mirror repo before M8 (object mode leaves the dev flag only then; TEED and BiRefNet load from the pinned community repos until then); taste review of each look unit's contact sheet; Android check.
