@@ -60,7 +60,7 @@ def gap(twin, lab):
 # look id -> (lab function in round2.py, MAE and max tolerance in 1/255), at the lab's defaults. The tolerances are
 # the measured gaps with headroom; dino-topo's max is one pixel on a contour line, where a float32 rounding of the
 # blur moves the line by a few levels (looks.md allows 4).
-LAB = {"dino": ("dino_hd", 1e-3, 1e-2), "dino-texture": ("dino_texture", 1e-3, 1e-2),
+LAB = {"dino": ("dino_hd", 1e-3, 1e-2),
        "dino-clay": ("clay_dino", 1e-3, 1e-2), "dino-moire": ("dino_moire", 3e-3, 0.05),
        "dino-topo": ("dino_topo", 0.01, 4.0)}
 
@@ -85,6 +85,26 @@ def test_look_matches_the_lab(fixture, monkeypatch, look):
 def test_group_is_cached_per_fields_object(fixture):
     f = fixture.fields()
     assert F.group(f, fixture.outputs) is F.group(f, fixture.outputs)
+
+
+def test_patches_are_flat_tiles_of_the_fixture_grid_and_the_shader_holds_the_same_grid(fixture):
+    """dino-patches has no lab look: every tile of the features grid is one colour, and the shader's constant G
+    (it cannot see the tensor's shape) equals the fixtures' grid."""
+    import re
+
+    g = fixture.outputs["features"].shape[0]
+    shader = (ROOT / "app/src/effects/shaders/dino-patches.frag.glsl").read_text()
+    assert int(re.search(r"const int G = (\d+);", shader).group(1)) == g
+    f = fixture.fields()
+    img = F.render("dino-patches", "default", {}, f, fixture.outputs)
+    tile = np.arange(f.size) * g // f.size
+    for i in (0, 1, g // 2, g - 1):  # a few tiles: one value inside, whatever the mask
+        for j in (0, g // 2, g - 1):
+            block = img[np.ix_(tile == j, tile == i)]
+            m = f.mask[np.ix_(tile == j, tile == i)]
+            inside = block[m == 1]
+            if len(inside):
+                assert (inside == inside[0]).all(), (i, j)
 
 
 def test_blocks_hold_one_colour_per_21_pixel_cell():

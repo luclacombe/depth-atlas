@@ -10,7 +10,7 @@ const colour = () => [hueParam(), satParam()];
 
 export const DINO: LookInfo = {
   id: 'dino',
-  label: 'DINO',
+  label: 'Features',
   family: 'features',
   fields: ['dino'],
   main: ['hue', 'saturation', 'bg'],
@@ -22,13 +22,16 @@ export const DINO: LookInfo = {
   ],
 };
 
-export const DINO_TEXTURE: LookInfo = {
-  id: 'dino-texture',
-  label: 'DINO texture',
+export const DINO_PATCHES: LookInfo = {
+  id: 'dino-patches',
+  label: 'Feature patches',
   family: 'features',
   fields: ['dino'],
   main: ['hue', 'saturation', 'bg'],
-  formula: ['r = the same components, unguided (blockier)', 'colour = recolour(r) on the subject'],
+  formula: [
+    'r = the unguided components, read at each patch centre',
+    'colour = recolour(r) per patch tile on the subject',
+  ],
   params: [...colour(), bgParam('#000000')],
   presets: [
     { id: 'default', label: 'Default', params: {} },
@@ -38,7 +41,7 @@ export const DINO_TEXTURE: LookInfo = {
 
 export const DINO_BLOCKS: LookInfo = {
   id: 'dino-blocks',
-  label: 'DINO blocks',
+  label: 'Feature blocks',
   family: 'features',
   fields: ['dino'],
   main: ['hue', 'saturation', 'bg'],
@@ -55,7 +58,7 @@ export const DINO_BLOCKS: LookInfo = {
 
 export const DINO_CLAY: LookInfo = {
   id: 'dino-clay',
-  label: 'DINO clay',
+  label: 'Feature clay',
   family: 'features',
   fields: ['dino'],
   main: ['az', 'el', 'hue'],
@@ -72,7 +75,7 @@ export const DINO_CLAY: LookInfo = {
 
 export const DINO_MOIRE: LookInfo = {
   id: 'dino-moire',
-  label: 'DINO moiré',
+  label: 'Feature moiré',
   family: 'features',
   fields: ['dino'],
   main: ['lambda', 'K', 'hue'],
@@ -101,7 +104,7 @@ export const DINO_MOIRE: LookInfo = {
 
 export const DINO_TOPO: LookInfo = {
   id: 'dino-topo',
-  label: 'DINO topo',
+  label: 'Feature topo',
   family: 'features',
   fields: ['dino'],
   main: ['n', 'hue', 'saturation'],
@@ -127,4 +130,4 @@ export const DINO_TOPO: LookInfo = {
   ],
 };
 
-export const FEATURES_LOOKS: LookInfo[] = [DINO, DINO_TEXTURE, DINO_BLOCKS, DINO_CLAY, DINO_MOIRE, DINO_TOPO];
+export const FEATURES_LOOKS: LookInfo[] = [DINO, DINO_PATCHES, DINO_BLOCKS, DINO_CLAY, DINO_MOIRE, DINO_TOPO];

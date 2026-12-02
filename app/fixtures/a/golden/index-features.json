@@ -7,8 +7,8 @@
     "size": 512
   },
   {
-    "file": "dino-texture__default.png",
-    "effect": "dino-texture",
+    "file": "dino-patches__default.png",
+    "effect": "dino-patches",
     "preset": "default",
     "overrides": {},
     "size": 512
@@ -49,8 +49,8 @@
     "size": 512
   },
   {
-    "file": "dino-texture__muted.png",
-    "effect": "dino-texture",
+    "file": "dino-patches__muted.png",
+    "effect": "dino-patches",
     "preset": "muted",
     "overrides": {},
     "size": 512

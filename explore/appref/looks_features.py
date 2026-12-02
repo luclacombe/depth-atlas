@@ -29,9 +29,13 @@ def dino(f, p, outputs):
     return C.on_bg(C.recolour(g, p["hue"], p["saturation"]), p["bg"], f.mask)
 
 
-def dino_texture(f, p, outputs):
-    """onBg(recolour(r), bg): the unguided components, so blockier and following features, not edges."""
-    r = group(f, outputs)["uD1"][..., :3]
+def dino_patches(f, p, outputs):
+    """One flat tile per DINO patch: tile X = floor(X G / N), coloured by the unguided r at the tile's centre pixel
+    floor((tile + 0.5) N / G), where the bicubic upscale passes through the patch value. No lab counterpart."""
+    g = outputs["features"].shape[0]  # the patch grid (37); the shader holds it as a constant, tested
+    n = f.size
+    centre = (2 * (np.arange(n) * g // n) + 1) * n // (2 * g)
+    r = group(f, outputs)["uD1"][..., :3][centre][:, centre]
     return C.on_bg(C.recolour(r, p["hue"], p["saturation"]), p["bg"], f.mask)
 
 
@@ -74,7 +78,7 @@ def dino_topo(f, p, outputs):
 _COLOUR = dict(hue=0, saturation=1.0)
 LOOKS = {
     "dino": C.Look(dino, dict(**_COLOUR, bg="#000000"), {"default": {}, "shifted": dict(hue=120)}),
-    "dino-texture": C.Look(dino_texture, dict(**_COLOUR, bg="#000000"),
+    "dino-patches": C.Look(dino_patches, dict(**_COLOUR, bg="#000000"),
                            {"default": {}, "muted": dict(saturation=0.5, bg="#0d1117")}),
     "dino-blocks": C.Look(dino_blocks, dict(**_COLOUR, bg="#000000"), {"default": {}, "shifted": dict(hue=200)}),
     "dino-clay": C.Look(dino_clay, dict(az=-144, el=33, **_COLOUR, bump=1.0, bg="#08080c"),
@@ -89,7 +93,7 @@ LOOKS = {
 # code path; two presets also run recolour away from the identity), dino-topo on b, dino in object mode on c
 GOLDENS = {
     "a": [(f"{look}__default", look, "default", {}) for look in LOOKS]
-    + [("dino__shifted", "dino", "shifted", {}), ("dino-texture__muted", "dino-texture", "muted", {})],
+    + [("dino__shifted", "dino", "shifted", {}), ("dino-patches__muted", "dino-patches", "muted", {})],
     "b": [("dino-topo__default", "dino-topo", "default", {})],
     "c": [("dino__object", "dino", "default", {}, "object")],
 }
