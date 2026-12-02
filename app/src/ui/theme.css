@@ -1,7 +1,7 @@
-/* The M8 look (docs/spec/ui.md §4): dark only, IBM Plex Sans / Mono, STIX Two Text italic for formulas. Loaded after
- * index.css, so these tokens replace its v0 palette for every page (the dev pages included). Utilities read the
- * extra tokens as `text-(--text-2)`, `bg-(--panel)` and so on. Fonts are self-hosted (@fontsource): no third-party
- * request, which the privacy line and the CSP (`default-src 'self'`) both need. Each @font-face carries a
+/* The M8 look (docs/spec/ui.md §4): dark only, IBM Plex Sans / Mono, STIX Two Text italic for formulas. These tokens
+ * are the only palette, for every page (the dev pages included); index.css maps them to Tailwind's names. Utilities
+ * read the extra tokens as `text-(--text-2)`, `bg-(--panel)` and so on. Fonts are self-hosted (@fontsource): no
+ * third-party request, which the privacy line and the CSP (`default-src 'self'`) both need. Each @font-face carries a
  * unicode-range, so the browser fetches only the subsets a page uses. The @font-face rules are imported in main.tsx,
  * from JS, so the build's licence notices (vite.config.ts) see the font packages. */
 

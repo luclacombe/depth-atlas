@@ -3,29 +3,6 @@
 
 @custom-variant dark (&:is(.dark *));
 
-/* GitHub dark palette (core/color.ts GH). Dark theme only in v0. */
-:root {
-  --radius: 0.5rem;
-  --background: #0d1117;
-  --foreground: #e6edf3;
-  --card: #161b22;
-  --card-foreground: #e6edf3;
-  --popover: #161b22;
-  --popover-foreground: #e6edf3;
-  --primary: #e6edf3;
-  --primary-foreground: #0d1117;
-  --secondary: #21262d;
-  --secondary-foreground: #e6edf3;
-  --muted: #161b22;
-  --muted-foreground: #7d8590;
-  --accent: #21262d;
-  --accent-foreground: #e6edf3;
-  --destructive: #f85149;
-  --border: #30363d;
-  --input: #30363d;
-  --ring: #58a6ff;
-}
-
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
@@ -49,9 +26,7 @@
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
-  --color-gh-blue: #58a6ff;
-  --color-gh-purple: #bc8cff;
-  --color-gh-pink: #f778ba;
+  /* the dev pages' status colours (SignalsDev) */
   --color-gh-green: #3fb950;
   --color-gh-orange: #f0883e;
 }
