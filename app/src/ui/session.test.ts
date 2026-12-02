@@ -2,7 +2,8 @@ import { describe, expect, it, vi } from 'vitest';
 import type { LookInfo } from '@/core/effects';
 import type { Engine, Readiness, SubjectMode } from '@/core/engine';
 import type { ModelStore } from '@/core/models';
-import { Session, type Want } from './session';
+import { Cancelled } from '@/core/signals-api';
+import { Session, type Status, type Want } from './session';
 
 const LOOKS = [
   { id: 'plain', fields: [] },
@@ -84,7 +85,7 @@ describe('Session', () => {
     session.update(want(['feat']));
     await settled();
     session.confirm(false);
-    await vi.waitFor(() => expect(onDecline).toHaveBeenCalledWith(want(['feat'])));
+    await vi.waitFor(() => expect(onDecline).toHaveBeenCalledWith(want(['feat']), [DINO]));
     expect(store.download).not.toHaveBeenCalled();
     expect(session.readyFor(want(['plain']))).toBe(true);
   });
@@ -93,6 +94,50 @@ describe('Session', () => {
     const { session } = setup(new Set([DINO.model]));
     expect(await session.photo(bitmap, crop, want(['feat']))).toBe('confirm');
     expect(session.status.kind).toBe('confirm');
+  });
+
+  it('after the question a photo job reports busy for the preview, not the first-run screen', async () => {
+    const { session } = setup(new Set([DINO.model]));
+    expect(await session.photo(bitmap, crop, want(['feat']))).toBe('confirm');
+    const seen: Status[] = [];
+    session.subscribe(() => seen.push(session.status));
+    session.confirm(true);
+    await vi.waitFor(() => expect(session.status.kind).toBe('ready'));
+    const busy = seen.filter((x) => x.kind === 'busy');
+    expect(busy.length).toBeGreaterThan(0);
+    expect(busy.every((x) => !x.photo)).toBe(true);
+  });
+
+  it('a cancelled new photo: the next job sets the last good photo again', async () => {
+    const { engine, session } = setup();
+    const a = { id: 'a' } as unknown as ImageBitmap;
+    const b = { id: 'b' } as unknown as ImageBitmap;
+    await session.photo(a, crop, want(['plain']));
+    engine.setPhoto.mockImplementationOnce(() => new Promise(() => {})); // b never finishes
+    void session.photo(b, crop, want(['plain']));
+    await settled();
+    session.cancel();
+    session.update(want(['plain']));
+    await vi.waitFor(() => expect(session.readyFor(want(['plain']))).toBe(true));
+    expect(engine.setPhoto).toHaveBeenCalledTimes(3);
+    expect(engine.setPhoto.mock.calls[2][0]).toBe(a);
+  });
+
+  it('a superseded mode switch still reports whether a subject was found', async () => {
+    const { engine, session } = setup();
+    await session.photo(bitmap, crop, want(['plain']));
+    const real = engine.setSubject.getMockImplementation()!;
+    engine.setSubject.mockImplementationOnce(async (s: SubjectMode, ...rest: unknown[]) => {
+      await real(s);
+      await new Promise((r) => setTimeout(r, 10));
+      if ((rest[1] as AbortSignal | undefined)?.aborted) throw new Cancelled();
+      return { subjectFound: false };
+    });
+    session.update(want(['plain'], 'scene'));
+    await settled();
+    session.update(want(['feat'], 'scene')); // supersedes the switch while its mask runs
+    await vi.waitFor(() => expect(session.readyFor(want(['feat'], 'scene'))).toBe(true));
+    expect(session.subjectFound).toBe(false);
   });
 
   it('another mode remasks the same photo and reports whether a subject was found', async () => {

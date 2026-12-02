@@ -68,6 +68,11 @@ export function FirstRun({
   const ready = status.kind === 'ready';
   const queue = available(kept, ready);
   const next = queue[queue.indexOf(shown) + 1];
+  // The App passes new callbacks on each render: read them from a ref so a render does not restart the dwell.
+  const callbacks = useRef({ drawLook, onDone });
+  useEffect(() => {
+    callbacks.current = { drawLook, onDone };
+  });
 
   // The photo, from the crop the user chose.
   useEffect(() => {
@@ -88,14 +93,15 @@ export function FirstRun({
     const delay = reduce ? 0 : DWELL_MS;
     if (!next) {
       if (shown !== 'output') return;
-      const t = setTimeout(onDone, delay);
+      const t = setTimeout(() => callbacks.current.onDone(), delay);
       return () => clearTimeout(t);
     }
     const t = setTimeout(
       () => {
         const c = snap.current;
         const ctx = c?.getContext('2d');
-        const draw = (v: Shown) => (v === 'output' ? drawLook() : v !== 'photo' && engine.renderField(v));
+        const draw = (v: Shown) =>
+          v === 'output' ? callbacks.current.drawLook() : v !== 'photo' && engine.renderField(v);
         if (c && ctx && shownRef.current !== 'photo') {
           // The canvas keeps no frame (preserveDrawingBuffer is off): redraw the current one, copy it, then fade it.
           draw(shownRef.current);
@@ -117,7 +123,7 @@ export function FirstRun({
       shown === 'photo' ? 0 : delay,
     );
     return () => clearTimeout(t);
-  }, [next, shown, canvas, engine, drawLook, onDone]);
+  }, [next, shown, canvas, engine]);
 
   const failed = status.kind === 'error';
   return (

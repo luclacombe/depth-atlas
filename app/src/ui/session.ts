@@ -48,6 +48,10 @@ export class Session {
   private photoArgs: { bitmap: ImageBitmap; crop: CropBox } | undefined;
   /** The engine does not hold photoArgs yet (a new photo, or its setPhoto failed): every job starts with it. */
   private photoPending = false;
+  /** The last photo whose setPhoto resolved: what the editor goes back to when a new photo is cancelled. */
+  private good: { bitmap: ImageBitmap; crop: CropBox } | undefined;
+  /** The mode subjectFound was measured in (a superseded setSubject never reports). */
+  private foundFor: SubjectMode | undefined;
   private answer: ((yes: boolean) => void) | undefined;
   private readonly listeners = new Set<() => void>();
 
@@ -55,8 +59,8 @@ export class Session {
     private readonly engine: Engine,
     private readonly store: ModelStore,
     private readonly looks: LookInfo[],
-    /** The user said no to a download: the App goes back to what it drew before. */
-    private readonly onDecline: (want: Want) => void,
+    /** The user said no to these downloads: the App goes back to what it drew before. */
+    private readonly onDecline: (want: Want, declined: Download[]) => void,
   ) {}
 
   subscribe(listener: () => void): () => void {
@@ -84,13 +88,13 @@ export class Session {
     if (this.status.kind === 'error' && this.want && wantKey(this.want) === key) return;
     if (this.job && this.want && wantKey(this.want) === key) return; // on its way
     if (this.readyKey === key && this.status.kind === 'ready') return;
-    void this.start(want, false);
+    void this.start(want, this.photoPending);
   }
 
   /** render() threw FieldsMissing (a context loss dropped the field groups): prepare again. */
   invalidate(): void {
     this.readyKey = undefined;
-    if (this.want && this.photoArgs) void this.start(this.want, false);
+    if (this.want && this.photoArgs) void this.start(this.want, this.photoPending);
   }
 
   /** The user's answer to the download question. */
@@ -106,11 +110,18 @@ export class Session {
     return this.start(this.want, this.photoPending);
   }
 
-  /** Stop waiting (Cancel on the first-run screen). The engine finishes what it started, unseen. */
+  /**
+   * Stop waiting (Cancel on the first-run screen). The engine finishes what it started, unseen, so after a cancelled
+   * new photo it may hold that photo: the next job sets the last good one again (the App still holds its bitmap).
+   */
   cancel(): void {
     this.job?.abort();
     this.job = undefined;
     this.answer = undefined;
+    if (this.photoPending && this.good) {
+      this.photoArgs = this.good;
+      this.readyKey = undefined;
+    }
     this.set(this.readyKey ? { kind: 'ready' } : { kind: 'idle' });
   }
 
@@ -151,7 +162,9 @@ export class Session {
   ): Promise<PhotoResult> {
     const { engine } = this;
     let steps: Step[] = [];
-    const busy = () => this.set({ kind: 'busy', steps, photo });
+    // The first-run screen shows a photo's steps; once the editor opens at a question, the preview shows them.
+    let first = photo;
+    const busy = () => this.set({ kind: 'busy', steps, photo: first });
     const progress = (p: EngineProgress) => {
       if (signal.aborted) return;
       if (p.stage === 'backend') this.backend = p.backend;
@@ -174,7 +187,9 @@ export class Session {
         });
         busy();
         this.subjectFound = (await engine.setPhoto(bitmap, crop, subject, progress, signal)).subjectFound;
+        this.foundFor = subject;
         this.photoPending = false;
+        this.good = { bitmap, crop };
       }
 
       // What the looks still need in the wanted mode (its mask model included, when the mode changes).
@@ -188,15 +203,17 @@ export class Session {
       if (asked.length) {
         this.set({ kind: 'confirm', downloads: asked });
         if (photo) asking();
+        first = false;
         const yes = await new Promise<boolean>((resolve, reject) => {
           this.answer = resolve;
           signal.addEventListener('abort', () => reject(new Cancelled()), { once: true });
         });
         if (!yes) {
           this.job = undefined;
-          this.readyKey = before;
+          // a new photo is in the engine: what was ready was for the old one
+          this.readyKey = photo ? undefined : before;
           this.set({ kind: 'ready' });
-          this.onDecline(want);
+          this.onDecline(want, asked);
           return 'cancelled';
         }
       }
@@ -212,19 +229,23 @@ export class Session {
           ({ loaded, total }) => progress({ stage: 'download', model: d.label, loaded, total }),
           signal,
         );
-      if (remask) this.subjectFound = (await engine.setSubject(want.subject, progress, signal)).subjectFound;
+      // setSubject for the current mode reuses its mask: it reports subjectFound after a superseded switch
+      if (remask || this.foundFor !== want.subject) {
+        this.subjectFound = (await engine.setSubject(want.subject, progress, signal)).subjectFound;
+        this.foundFor = want.subject;
+      }
       for (const look of want.looks) await engine.prepare(look, progress, signal);
       if (signal.aborted) throw new Cancelled();
 
       this.job = undefined;
       this.readyKey = wantKey(want);
-      if (steps.length) this.set({ kind: 'busy', steps: finish(steps), photo });
+      if (steps.length) this.set({ kind: 'busy', steps: finish(steps), photo: first });
       this.set({ kind: 'ready' });
       return 'ready';
     } catch (error) {
       if (signal.aborted || error instanceof Cancelled) return 'cancelled';
       this.job = undefined;
-      this.set({ kind: 'error', error, steps: fail(steps), photo });
+      this.set({ kind: 'error', error, steps: fail(steps), photo: first });
       return 'failed';
     }
   }

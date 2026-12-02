@@ -14,7 +14,7 @@ const SPOKEN: Record<Step['state'], string> = {
 
 export function StepList({ steps, failure }: { steps: Step[]; failure?: ReactNode }) {
   return (
-    <ol className="flex flex-col font-mono text-xs" aria-label="Steps" data-testid="steps">
+    <ol className="flex flex-col font-mono text-xs" aria-label="Steps" aria-live="polite" data-testid="steps">
       {steps.map((s) => (
         <li
           key={s.id}

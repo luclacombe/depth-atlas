@@ -2,7 +2,7 @@
 // models); the test renders, exports a 1024 PNG and fails on any request to a host outside the allowlist (backs the
 // privacy claim). The editor itself is in editor.spec.ts, compose and recipes in compose.spec.ts.
 import { resolve } from 'node:path';
-import { expect, test, type BrowserContext } from '@playwright/test';
+import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { readdirSync } from 'node:fs';
 import { decodePng } from '../lib/png';
 import { exportPng, openEditor } from './helpers';
@@ -57,8 +57,21 @@ test('fixture a: renders the sunset moiré and exports a 1024 PNG, no foreign ho
   expect(bad, 'requests to hosts outside the allowlist').toEqual([]);
 });
 
-test('fixture a: survives a WebGL context loss', async ({ page }) => {
-  await openEditor(page);
+// Clay needs a field group beyond the base fields: after the loss render() throws FieldsMissing and the App prepares
+// again (the one context-loss path), so the frame comes back the same.
+for (const [what, hash] of [
+  ['the start look', ''],
+  ['a look with a field group (clay)', '#e=clay'],
+] as const)
+  test(`fixture a: ${what} survives a WebGL context loss`, async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await openEditor(page, hash);
+    await contextLoss(page);
+    expect(errors).toEqual([]);
+  });
+
+async function contextLoss(page: Page) {
   const before = decodePng((await exportPng(page)).buf);
 
   await page.evaluate(async () => {
@@ -78,7 +91,7 @@ test('fixture a: survives a WebGL context loss', async ({ page }) => {
   const after = decodePng((await exportPng(page)).buf);
   expect([after.width, after.height]).toEqual([1024, 1024]);
   expect(Buffer.from(after.data).equals(Buffer.from(before.data))).toBe(true);
-});
+}
 
 test('home: every look on the sample photo, no download; a photo opens the crop, Back returns', async ({
   page,

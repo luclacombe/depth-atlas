@@ -40,6 +40,7 @@ const Library = lazy(() => import('./screens/Library'));
 const RUN_AFTER_MS = 1000;
 /** The address bar follows the editor this long after the last change (Safari limits replaceState calls). */
 const HASH_DEBOUNCE_MS = 400;
+const NOTE_MS = 8000;
 const MAX_CANVAS = 1024;
 const IDLE: Status = { kind: 'idle' };
 
@@ -83,10 +84,12 @@ export function App({ deps }: { deps: AppDeps }) {
       if (scene.subject !== 'object' || objectOffered) return { scene };
       return {
         scene: { ...scene, subject: 'person' },
-        note: 'Object mode needs a desktop: showing person mode.',
+        note: deps.objectMode
+          ? 'Object mode needs a desktop: showing person mode.'
+          : 'Object mode is not available yet: showing person mode.',
       };
     },
-    [looks, objectOffered],
+    [looks, objectOffered, deps.objectMode],
   );
   // A link opens its looks on the user's photo (ui.md §3.4).
   const [boot] = useState(() => {
@@ -95,6 +98,13 @@ export function App({ deps }: { deps: AppDeps }) {
   });
   const [state, dispatch] = useReducer(reducer, undefined, () => initialState(deps.start, boot?.scene));
   const [note, setNote] = useState(boot?.note);
+  // A note says what the app chose for the user; it leaves after a while in the editor, so it never hides the
+  // editor's own lines (no subject found) for long.
+  useEffect(() => {
+    if (note === undefined || state.stage !== 'editor') return;
+    const t = setTimeout(() => setNote(undefined), NOTE_MS);
+    return () => clearTimeout(t);
+  }, [note, state.stage]);
 
   // ---- engine and session ----
   const [canvas] = useState(() => {
@@ -105,13 +115,13 @@ export function App({ deps }: { deps: AppDeps }) {
   const [kit, setKit] = useState<Kit>();
   const [engineError, setEngineError] = useState<unknown>();
   const starting = useRef<Promise<Kit> | undefined>(undefined);
-  const declined = useRef<(w: Want) => void>(() => {});
+  const declined = useRef<(w: Want, downloads: Download[]) => void>(() => {});
   const ensure = useCallback(() => {
     starting.current ??= deps
       .loadEngine()
       .then((k) => {
         const engine = k.createEngine(canvas);
-        const session = new Session(engine, deps.store, looks, (w) => declined.current(w));
+        const session = new Session(engine, deps.store, looks, (w, ds) => declined.current(w, ds));
         const made = { engine, session, decode: k.decode };
         setKit(made);
         return made;
@@ -236,11 +246,15 @@ export function App({ deps }: { deps: AppDeps }) {
     let alive = true;
     let t: ReturnType<typeof setTimeout> | undefined;
     const check = async () => {
-      const rs = await Promise.all(looks.map((l) => kit.engine.readiness({ look: l.id })));
-      const object = objectOffered ? (await kit.engine.readiness({ subject: 'object' })).downloads : [];
-      if (!alive) return;
-      setNeeds(new Set(looks.filter((_, i) => rs[i].downloads.length > 0).map((l) => l.id)));
-      setObjectDownload(object.find((d) => d.optional));
+      try {
+        const rs = await Promise.all(looks.map((l) => kit.engine.readiness({ look: l.id })));
+        const object = objectOffered ? (await kit.engine.readiness({ subject: 'object' })).downloads : [];
+        if (!alive) return;
+        setNeeds(new Set(looks.filter((_, i) => rs[i].downloads.length > 0).map((l) => l.id)));
+        setObjectDownload(object.find((d) => d.optional));
+      } catch {
+        // only the marks: the look's own job reports the same error when it is picked
+      }
     };
     void check();
     // the store reports every chunk of a download: check once things settle
@@ -264,15 +278,12 @@ export function App({ deps }: { deps: AppDeps }) {
       object: status.downloads.some((d) => entry(d.model)?.task === 'mask-object'),
     };
   }, [status, models.entries]);
-  const lastAsk = useRef<Ask | undefined>(undefined);
-  useEffect(() => {
-    if (ask) lastAsk.current = ask;
-  }, [ask]);
   // No to a download: object mode falls back to person (ui.md §3.3); a look goes back to what was drawn before.
   useEffect(() => {
-    declined.current = (w) => {
+    declined.current = (w, downloads) => {
       const s = latest.current.state;
-      if (w.subject === 'object' && lastAsk.current?.object) {
+      const objectModel = model('mask-object')?.id;
+      if (w.subject === 'object' && downloads.some((d) => d.model === objectModel)) {
         dispatch({ type: 'scene', scene: { ...sceneOf(s), subject: 'person' } });
         setNote('Object mode not downloaded: showing person mode.');
         return;
@@ -282,7 +293,7 @@ export function App({ deps }: { deps: AppDeps }) {
         type: 'scene',
         scene: lastGood.current ?? { ...sceneOf(initialState(deps.start)), subject: s.subject },
       });
-      setNote('Not downloaded: showing the previous look.');
+      setNote(`Not downloaded: showing ${lastGood.current ? 'the previous' : 'the start'} look.`);
     };
   });
 
@@ -331,23 +342,40 @@ export function App({ deps }: { deps: AppDeps }) {
     }
   };
 
+  const fileSeq = useRef(0);
+  /** The cropper's image as of the last file: two quick files both see the first one before React renders. */
+  const lastSource = useRef<State['source']>(undefined);
   const onFile = async (file: File) => {
+    const n = ++fileSeq.current;
     setOpenError(undefined);
     setOpening(true);
     try {
       const k = await ensure();
       const bitmap = await k.decode(file);
-      const url = await bitmapUrl(bitmap);
-      const old = latest.current.state.source;
-      dispatch({ type: 'loaded', source: { bitmap, url }, crop: topCentred(bitmap.width, bitmap.height) });
+      let url: string;
+      try {
+        url = await bitmapUrl(bitmap);
+      } catch (e) {
+        bitmap.close();
+        throw e;
+      }
+      if (n !== fileSeq.current) {
+        // a newer file was dropped meanwhile: it wins
+        bitmap.close();
+        URL.revokeObjectURL(url);
+        return;
+      }
+      const old = lastSource.current ?? latest.current.state.source;
+      lastSource.current = { bitmap, url };
+      dispatch({ type: 'loaded', source: lastSource.current, crop: topCentred(bitmap.width, bitmap.height) });
       if (old) {
         URL.revokeObjectURL(old.url);
         if (old.bitmap !== held.current) old.bitmap.close();
       }
     } catch (e) {
-      setOpenError(e);
+      if (n === fileSeq.current) setOpenError(e);
     } finally {
-      setOpening(false);
+      if (n === fileSeq.current) setOpening(false);
     }
   };
   const onFileRef = useRef(onFile);
@@ -547,7 +575,11 @@ export function App({ deps }: { deps: AppDeps }) {
           original={original}
           drawn={drawn}
           drawnAt={drawnAt}
-          note={note ?? (renderError === undefined ? undefined : errorMessage(renderError))}
+          note={
+            note ??
+            (openError !== undefined ? errorMessage(openError) : undefined) ??
+            (renderError === undefined ? undefined : errorMessage(renderError))
+          }
           subjectFound={kit.session.subjectFound}
           subjects={subjects}
           needs={needs}

@@ -148,7 +148,10 @@ export function Preview(p: Props) {
             className="absolute inset-0 flex items-center justify-center bg-background/80 p-4"
             data-testid="preview-overlay"
           >
-            <div className="flex w-full max-w-[340px] flex-col gap-3 rounded-[4px] border bg-(--panel) p-4">
+            <div
+              className="flex w-full max-w-[340px] flex-col gap-3 rounded-[4px] border bg-(--panel) p-4"
+              {...(p.ask && { role: 'alertdialog', 'aria-label': 'Download a model' })}
+            >
               {p.ask ? (
                 <>
                   {p.ask.downloads.map((d) => (
@@ -162,7 +165,8 @@ export function Preview(p: Props) {
                     </p>
                   )}
                   <div className="flex gap-2">
-                    <Button size="sm" onClick={() => p.onAnswer(true)}>
+                    {/* the question appears after a click elsewhere: focus moves to it, so a keyboard user hears it */}
+                    <Button size="sm" autoFocus onClick={() => p.onAnswer(true)}>
                       Download
                     </Button>
                     <Button size="sm" variant="outline" onClick={() => p.onAnswer(false)}>

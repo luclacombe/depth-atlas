@@ -157,6 +157,22 @@ test('a web-optional model: the download question in the preview; Cancel goes ba
   await expect(features).not.toContainText('downloads a model first');
 });
 
+test('a link whose look downloads a model: the editor opens at the question, then shows the steps', async ({
+  page,
+}) => {
+  await page.goto('/?fixture=a&models=none&delay=800#e=dino');
+  await page.getByRole('button', { name: 'Open a photo' }).first().click();
+  const question = page.getByRole('alertdialog', { name: 'Download a model' });
+  await expect(question).toContainText('Download DINOv2-small');
+  const download = question.getByRole('button', { name: 'Download' });
+  await expect(download).toBeFocused();
+  await download.click();
+  // the preparation shows in the preview (the first-run screen is gone)
+  await expect(page.getByTestId('preview-overlay').getByTestId('steps')).toContainText('dino');
+  await rendered(page);
+  await expect(preview(page)).toHaveAttribute('aria-label', /^Preview: Features/);
+});
+
 test('first run: the step list and each field as it arrives, then the editor', async ({ page }) => {
   await page.goto('/?fixture=a&delay=1200');
   await page.getByRole('button', { name: 'Open a photo' }).first().click();

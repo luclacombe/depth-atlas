@@ -1,6 +1,6 @@
 // The look index (docs/spec/engine.md §6.2): concatenates effects/families/*.ts, where the looks live. Pure data and
 // DOM-free, so the CLI can import it in Node (meta.test.ts runs in the node environment to keep it so).
-// The v0 UI never imports this file: main.tsx passes the looks in as a prop.
+// The UI never imports this file: main.tsx passes the looks in as props.
 import type { Family, LookId, LookInfo } from '@/core/effects';
 import { DEPTH, DEPTH_LOOKS } from './families/depth';
 import { FEATURES_LOOKS } from './families/features';
@@ -9,7 +9,7 @@ import { BANDS, LINES_LOOKS, MOIRE, TOPO } from './families/lines';
 import { PRINT_LOOKS } from './families/print';
 import { SHADING_LOOKS } from './families/shading';
 
-// effects/programs.ts and the v0 tests import the v0 looks from here
+// effects/programs.ts and the unit tests import the four first looks from here
 export { BANDS, DEPTH, MOIRE, TOPO };
 
 /** Display order = array order. Names settled in docs/spec/ui.md (decision 11). */

@@ -54,7 +54,12 @@ export default function Library({ store, models, assets, onBack }: Props) {
 
   useEffect(() => {
     let alive = true;
+    // Reads overlap during a download: a row keeps only its newest read (an older one can resolve later).
+    let reads = 0;
+    const newest = new Map<string, number>();
     const read = async (ids: string[]) => {
+      const n = ++reads;
+      for (const id of ids) newest.set(id, n);
       const next = await Promise.all(
         models.entries
           .filter((e) => ids.includes(e.id))
@@ -65,7 +70,8 @@ export default function Library({ store, models, assets, onBack }: Props) {
       );
       const bytes = await store.usedBytes();
       if (!alive) return;
-      setRows((r) => ({ ...r, ...Object.fromEntries(next) }));
+      const fresh = next.filter(([id]) => newest.get(id) === n);
+      setRows((r) => ({ ...r, ...Object.fromEntries(fresh) }));
       setUsed(bytes);
     };
     void read(models.entries.map((e) => e.id));
@@ -155,8 +161,12 @@ export default function Library({ store, models, assets, onBack }: Props) {
                 )}
               </div>
               <div className="flex shrink-0 flex-col items-start gap-1.5 sm:w-40 sm:items-end">
-                <span className="font-mono text-xs" data-testid="state" aria-live="polite">
+                <span className="font-mono text-xs" data-testid="state" aria-hidden>
                   {s ? stateText(s) : '…'}
+                </span>
+                {/* read out when the state changes, not at every percent */}
+                <span className="sr-only" aria-live="polite">
+                  {s && (s.kind === 'downloading' ? 'downloading' : stateText(s))}
                 </span>
                 {s?.kind === 'downloading' && (
                   <div className="h-0.5 w-full bg-secondary" aria-hidden>
