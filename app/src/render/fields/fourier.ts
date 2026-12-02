@@ -1,5 +1,6 @@
 // Field group `fourier` (engine.md 4.2): phase-only reconstructions, the amplitude / phase swap and three
-// band-passes, from the lab's round2.py. Port of explore/appref/fourier.py; spectra are float64.
+// band-passes, from the lab's round2.py, plus the spectrum the field view shows (engine.md 4.4). Port of
+// explore/appref/fourier.py; spectra are float64.
 //
 // Exactness rules shared with the reference:
 // - A channel's spectrum is fft2(channel) with the DC bin set to exactly 0: the lab's fft2(channel - mean) in exact
@@ -119,12 +120,31 @@ function bandImage(r: Float64Array): Float64Array {
   return r;
 }
 
+/**
+ * The spectrum's field view: log1p(|F|) with the zero frequency moved to the centre (numpy fftshift), over its max.
+ * `amp` is |F| of spectrum(), whose DC is 0: the centre pixel is 0 and the max is the strongest real frequency.
+ */
+function spectrumImage(amp: Float64Array, n: number): Float64Array {
+  const s = new Float64Array(n * n);
+  const h = n / 2; // n is a power of two (radix-2 FFT): the shift is a swap of quadrants
+  let max = 0;
+  for (let y = 0; y < n; y++)
+    for (let x = 0; x < n; x++) {
+      const v = Math.log1p(amp[((y + h) % n) * n + ((x + h) % n)]);
+      s[y * n + x] = v;
+      if (v > max) max = v;
+    }
+  for (let i = 0; i < s.length; i++) s[i] = max < TINY ? 0 : s[i] / max;
+  return s;
+}
+
 /** Writes a float64 channel into channel j of an interleaved 4-channel texture. */
 function put(tex: Float32Array, j: number, c: Float64Array): void {
   for (let i = 0; i < c.length; i++) tex[4 * i + j] = c[i];
 }
 
-/** uF0 = (phase lum, phase eq, phase nx, swap: amplitude of lum, phase of eq); uF1 = (band low, mid, high, 0). */
+/** uF0 = (phase lum, phase eq, phase nx, swap: amplitude of lum, phase of eq); uF1 = (band low, mid, high,
+ * spectrum of lum). */
 export const fourier: GroupFn<'fourier'> = (f) => {
   const n = f.size;
   const F0 = new Float32Array(4 * n * n);
@@ -151,6 +171,7 @@ export const fourier: GroupFn<'fourier'> = (f) => {
   put(F1, 1, bandImage(b));
   [a] = inverseReal2(ring(lum, n, h0, h1), null, n);
   put(F1, 2, bandImage(a));
+  put(F1, 3, spectrumImage(amp, n));
 
   return [
     { name: 'uF0', format: 'RGBA32F', size: n, data: F0 },

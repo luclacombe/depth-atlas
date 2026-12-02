@@ -62,8 +62,9 @@ def group_outputs(f):
     rel = F.relief(f.ds, f.eq, f.mask)
     t, tb = F.tone(f.lum)
     f0, f1 = F.fourier(f.lum, f.eq, f.normal[..., 0])
-    names = ["phaseLum", "phaseEq", "phaseNx", "swap", "bandLow", "bandMid", "bandHigh"]
-    chans = [f0[..., i] for i in range(4)] + [f1[..., i] for i in range(3)]
+    # spectrum (U6) last, so the channels before it keep their place in the vector files
+    names = ["phaseLum", "phaseEq", "phaseNx", "swap", "bandLow", "bandMid", "bandHigh", "spectrum"]
+    chans = [f0[..., i] for i in range(4)] + [f1[..., i] for i in range(4)]
     return dict(relief=rel, tone=t, toneBlur=tb, **dict(zip(names, chans)))
 
 

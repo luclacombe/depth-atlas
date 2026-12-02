@@ -2,7 +2,7 @@
 // two workers. It owns one photo's state and the subject mode, and knows what each look needs.
 import type { LookId } from './effects';
 import type { ModelStore, VariantRef } from './models';
-import type { CreateRenderer, FieldGroup, Params } from './renderer';
+import type { Blend, CreateEngineRenderer, FieldGroup, FieldView, Layer, Params } from './renderer';
 import type { CropBox } from './signals';
 import type { Progress, SignalsApi } from './signals-api';
 
@@ -42,8 +42,15 @@ export interface Engine {
   /** Runs the models and derives the field groups the look needs, downloading web-default models if absent. */
   prepare(look: LookId, onProgress: (p: EngineProgress) => void, signal?: AbortSignal): Promise<void>;
   render(look: LookId, params: Params): void; // throws FieldsMissing until prepare(look) resolved
-  toBitmap(size: number): Promise<ImageBitmap>;
-  exportPNG(size: number): Promise<Blob>;
+  /** M8, compose (§6.5): looks A and B combined by a blend. Throws FieldsMissing until both looks are prepared. */
+  render2(a: Layer, b: Layer, blend: Blend): void;
+  /** M8, field views (§4.4): draws one field into the canvas. False, drawing nothing, when its group is not computed. */
+  renderField(view: FieldView): boolean;
+  /** M8: the views renderField can draw now (the base views once a photo is set, plus those of computed groups). */
+  fieldViews(): FieldView[];
+  /** The last render or render2 (never a field view); after render2, `layer` gives A or B alone (M8, compose tiles). */
+  toBitmap(size: number, layer?: 'a' | 'b'): Promise<ImageBitmap>;
+  exportPNG(size: number): Promise<Blob>; // the last render or render2
   /** A copy of the current crop (the compare view). */
   original(): Uint8ClampedArray | undefined;
   dispose(): void;
@@ -52,6 +59,6 @@ export interface Engine {
 export interface EngineDeps {
   signals: SignalsApi;
   store: ModelStore;
-  createRenderer: CreateRenderer;
+  createRenderer: CreateEngineRenderer;
 }
 export type CreateEngine = (canvas: HTMLCanvasElement, deps: EngineDeps) => Engine;
