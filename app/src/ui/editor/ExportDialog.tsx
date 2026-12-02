@@ -1,8 +1,9 @@
-// Export dialog (docs/spec/ui.md §3): size 1024 (default) / 512 / 460, file name, download via an object URL.
+// Export (docs/spec/ui.md §2.9): size 1024 / 512 / 460, an editable file name (sanitised, .png enforced), Download.
+// "As avatar" shows a small round preview, for a GitHub-style circle crop. Errors stay inline with Try again.
 import { useEffect, useId, useRef, useState } from 'react';
-import { Download } from 'lucide-react';
-import type { Renderer } from '@/core/renderer';
+import type { Engine } from '@/core/engine';
 import { REF_SIZE } from '@/core/signals';
+import { Segmented } from '@/ui/components/Segmented';
 import { Button } from '@/ui/components/ui/button';
 import {
   Dialog,
@@ -12,8 +13,7 @@ import {
   DialogTitle,
 } from '@/ui/components/ui/dialog';
 import { Input } from '@/ui/components/ui/input';
-import { Label } from '@/ui/components/ui/label';
-import { ToggleGroup, ToggleGroupItem } from '@/ui/components/ui/toggle-group';
+import { Switch } from '@/ui/components/ui/switch';
 import { cleanFileName, download, EXPORT_SIZES } from '@/ui/lib/export';
 
 const THUMB = 120;
@@ -21,23 +21,24 @@ const THUMB = 120;
 interface Props {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  getRenderer: () => Renderer | null;
-  /** depth-atlas-<effect>-<preset>.png */
+  engine: Engine;
+  /** depth-atlas-<look>-<preset|custom>.png */
   suggestedName: string;
-  /** Describes the look, e.g. "Moiré, Sunset". */
+  /** "Moiré, Sunset", or the compose "Moiré + Features". */
   lookLabel: string;
 }
 
-export function ExportDialog({ open, onOpenChange, getRenderer, suggestedName, lookLabel }: Props) {
+export function ExportDialog({ open, onOpenChange, engine, suggestedName, lookLabel }: Props) {
   const nameId = useId();
-  const sizeId = useId();
+  const avatarId = useId();
   const [size, setSize] = useState<number>(EXPORT_SIZES[0]);
   const [name, setName] = useState(suggestedName);
+  const [avatar, setAvatar] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string>();
   const thumb = useRef<HTMLCanvasElement>(null);
 
-  // A fresh dialog each time: the current look's name, default size, no old error.
+  // A fresh dialog each time: the current look's name, the default size, no old error.
   const [wasOpen, setWasOpen] = useState(open);
   if (open !== wasOpen) {
     setWasOpen(open);
@@ -48,40 +49,35 @@ export function ExportDialog({ open, onOpenChange, getRenderer, suggestedName, l
     }
   }
 
-  // "The preview above": a small circle of the look being exported.
   useEffect(() => {
-    if (!open) return;
+    if (!open || !avatar) return;
     let alive = true;
     const id = requestAnimationFrame(() => {
-      const c = thumb.current;
-      const r = getRenderer();
-      if (!c || !r) return;
-      const px = Math.min(REF_SIZE, Math.round(THUMB * Math.max(1, window.devicePixelRatio || 1)));
-      r.toBitmap(px)
+      const px = Math.min(REF_SIZE, Math.round(THUMB * Math.max(1, devicePixelRatio || 1)));
+      engine
+        .toBitmap(px)
         .then((bmp) => {
-          if (alive) {
+          const c = thumb.current;
+          if (alive && c) {
             c.width = bmp.width;
             c.height = bmp.height;
             c.getContext('2d')?.drawImage(bmp, 0, 0);
           }
           bmp.close();
         })
-        .catch(() => {});
+        .catch(() => {}); // no render yet: the circle stays empty
     });
     return () => {
       alive = false;
       cancelAnimationFrame(id);
     };
-  }, [open, getRenderer]);
+  }, [open, avatar, engine]);
 
   const save = async () => {
-    const r = getRenderer();
-    if (!r) return;
     setBusy(true);
     setError(undefined);
     try {
-      const blob = await r.exportPNG(size);
-      download(blob, cleanFileName(name, suggestedName));
+      download(await engine.exportPNG(size), cleanFileName(name, suggestedName));
       onOpenChange(false);
     } catch (e) {
       setError(`Export failed: ${e instanceof Error ? e.message : String(e)}`);
@@ -92,61 +88,59 @@ export function ExportDialog({ open, onOpenChange, getRenderer, suggestedName, l
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
+      <DialogContent className="max-w-[380px]">
         <DialogHeader>
           <DialogTitle>Export PNG</DialogTitle>
           <DialogDescription>{lookLabel}, as a square PNG.</DialogDescription>
         </DialogHeader>
-        <canvas
-          ref={thumb}
-          width={1}
-          height={1}
-          role="img"
-          aria-label={`Preview of the export: ${lookLabel}`}
-          className="mx-auto aspect-square rounded-full border"
-          style={{ width: THUMB }}
-        />
-        <div className="flex flex-col gap-2">
-          <span id={sizeId} className="text-sm font-medium">
-            Size
-          </span>
-          <ToggleGroup
-            type="single"
+        <div className="flex flex-col gap-1.5">
+          <span className="text-xs text-muted-foreground">Size</span>
+          <Segmented
+            label="Size"
+            mono
             value={String(size)}
-            onValueChange={(v) => v && setSize(Number(v))}
-            aria-labelledby={sizeId}
-          >
-            {EXPORT_SIZES.map((s) => (
-              <ToggleGroupItem key={s} value={String(s)} className="tabular-nums">
-                {s} px
-              </ToggleGroupItem>
-            ))}
-          </ToggleGroup>
+            options={EXPORT_SIZES.map((s) => ({ value: String(s), label: `${s} px` }))}
+            onChange={(v) => setSize(Number(v))}
+          />
         </div>
-        <div className="flex flex-col gap-2">
-          <Label htmlFor={nameId}>File name</Label>
+        <div className="flex flex-col gap-1.5">
+          <label htmlFor={nameId} className="text-xs text-muted-foreground">
+            File name
+          </label>
           <Input
             id={nameId}
             value={name}
             onChange={(e) => setName(e.target.value)}
             spellCheck={false}
             autoComplete="off"
+            className="font-mono text-xs"
           />
         </div>
+        <div className="flex items-center gap-2">
+          <Switch id={avatarId} checked={avatar} onCheckedChange={setAvatar} />
+          <label htmlFor={avatarId} className="text-[13px]">
+            As avatar
+          </label>
+        </div>
+        {avatar && (
+          <canvas
+            ref={thumb}
+            width={1}
+            height={1}
+            role="img"
+            aria-label={`Round preview: ${lookLabel}`}
+            className="mx-auto aspect-square rounded-full border"
+            style={{ width: THUMB }}
+          />
+        )}
         {error && (
-          <p role="alert" className="text-sm text-destructive">
+          <p role="alert" className="text-[13px] text-destructive">
             {error}
           </p>
         )}
-        <div className="flex flex-col gap-2">
-          <Button onClick={save} disabled={busy}>
-            <Download aria-hidden />
-            {busy ? 'Exporting…' : error ? 'Try again' : `Download ${size} px PNG`}
-          </Button>
-          <p className="text-xs text-muted-foreground">
-            GitHub crops avatars to a circle; the preview above shows roughly what it will look like.
-          </p>
-        </div>
+        <Button onClick={save} disabled={busy}>
+          {busy ? 'Exporting…' : error ? 'Try again' : `Download ${size} px PNG`}
+        </Button>
       </DialogContent>
     </Dialog>
   );
