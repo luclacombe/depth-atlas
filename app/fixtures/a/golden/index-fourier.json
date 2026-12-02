@@ -1,0 +1,23 @@
+[
+  {
+    "file": "fourier-rgb__default.png",
+    "effect": "fourier-rgb",
+    "preset": "default",
+    "overrides": {},
+    "size": 512
+  },
+  {
+    "file": "fourier-swap__default.png",
+    "effect": "fourier-swap",
+    "preset": "default",
+    "overrides": {},
+    "size": 512
+  },
+  {
+    "file": "fourier-band__default.png",
+    "effect": "fourier-band",
+    "preset": "default",
+    "overrides": {},
+    "size": 512
+  }
+]
