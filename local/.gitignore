@@ -1,2 +1,5 @@
 # the CLI bundle and the app build (scripts/build.mjs): never committed
 dist/
+# copied from the repository root by scripts/prepack.mjs when packing
+/README.md
+/LICENSE

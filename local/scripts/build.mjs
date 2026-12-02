@@ -31,6 +31,8 @@ await build({
   target: 'node22',
   banner: { js: '#!/usr/bin/env node' },
   plugins: [appAlias],
+  // installed with the package (a dependency), not bundled: it loads its own files at run time
+  external: ['playwright-core'],
   logLevel: 'warning',
 });
 
