@@ -3,8 +3,31 @@ import type { Param, ParamValue } from '@/core/effects';
 import { isActive, resolveParams } from '@/core/params';
 import type { Params } from '@/core/renderer';
 import commonSrc from './shaders/common.glsl?raw';
-import { EFFECTS } from './meta';
-import { cosSin, EffectNotImplemented, fragmentSource, isImplemented, shaderInputs } from './programs';
+import { EFFECTS, LOOKS } from './meta';
+import { LOOK_LIB, SAMPLERS } from './program-kit';
+import {
+  cosSin,
+  EffectNotImplemented,
+  fragmentSource,
+  isImplemented,
+  PROGRAMS,
+  shaderInputs,
+} from './programs';
+import patternSrc from './shaders/lib/pattern.glsl?raw';
+
+const V0 = new Set(EFFECTS.map((e) => e.id));
+
+/** Uniform names declared in GLSL: `uniform [precision] type name[n], name2;` at the start of a line. */
+const declared = (src: string) =>
+  [...src.matchAll(/^uniform\s+([^;]+);/gm)].flatMap((m) =>
+    m[1].split(',').map((d) =>
+      d
+        .trim()
+        .replace(/\s*\[\d+\]$/, '')
+        .split(/\s+/)
+        .at(-1)!,
+    ),
+  );
 
 /** A valid value for the param that differs from `v`. */
 function other(p: Param, v: ParamValue): ParamValue {
@@ -20,11 +43,16 @@ function other(p: Param, v: ParamValue): ParamValue {
   }
 }
 
-const inputs = (effect: (typeof EFFECTS)[number], params: Params) =>
+const inputs = (effect: (typeof LOOKS)[number], params: Params) =>
   JSON.stringify(shaderInputs(effect.id, params));
 
 describe('shader inputs', () => {
-  for (const info of EFFECTS)
+  it('every look has exactly one program, and every program a look', () => {
+    expect(Object.keys(PROGRAMS).sort()).toEqual(LOOKS.map((l) => l.id).sort());
+    for (const info of LOOKS) expect(PROGRAMS[info.id].info).toBe(info);
+  });
+
+  for (const info of LOOKS)
     for (const preset of info.presets) {
       const params = resolveParams(info, preset.id);
       it(`${info.id}/${preset.id}: params that do not apply (when) never change the shader inputs`, () => {
@@ -39,22 +67,42 @@ describe('shader inputs', () => {
       });
     }
 
-  it('every uniform a program sets is declared in its GLSL, and every declared one is set', () => {
-    // `uniform [precision] type name;` at the start of a line
-    const declared = (src: string) => [...src.matchAll(/^uniform\s[^;]*?(\w+)\s*;/gm)].map((m) => m[1]);
-    const fields = ['uT0', 'uT1', 'uT2'];
-    expect(declared(commonSrc)).toEqual(fields);
-    for (const info of EFFECTS)
+  it('the uniform parser reads every name of a declaration, arrays included', () => {
+    expect(
+      declared('uniform highp sampler2D uT0;\nuniform vec4 uRamp[8];\nuniform vec3 a, b[2] ;\n'),
+    ).toEqual(['uT0', 'uRamp', 'a', 'b']);
+  });
+
+  it('every uniform a program sets is declared in its GLSL, used, and every declared one is set', () => {
+    expect(declared(commonSrc)).toEqual(['uT0', 'uT1', 'uT2']);
+    expect(declared(LOOK_LIB)).toEqual(['uT3']);
+    // samplers are bound by the renderer by name, not set as uniforms
+    const own = (src: string) => declared(src).filter((u) => !SAMPLERS.includes(u));
+    for (const info of LOOKS)
       for (const preset of info.presets) {
         const { variant, uniforms } = shaderInputs(info.id, resolveParams(info, preset.id));
-        expect(Object.keys(uniforms).sort(), `${info.id}/${preset.id}`).toEqual(
-          declared(variant.fragment).sort(),
-        );
+        // declared but never read: the compiler drops it and its param silently does nothing
+        for (const u of own(variant.fragment))
+          expect(
+            variant.fragment.match(new RegExp(`\\b${u}\\b`, 'g'))!.length,
+            `${info.id}: ${u} unused`,
+          ).toBeGreaterThan(1);
+        expect(Object.keys(uniforms).sort(), `${info.id}/${preset.id}`).toEqual(own(variant.fragment).sort());
+      }
+  });
+
+  it('looks after v0: one program each, no defines, the shared GLSL first', () => {
+    for (const info of LOOKS.filter((l) => !V0.has(l.id)))
+      for (const preset of info.presets) {
+        const { variant } = shaderInputs(info.id, resolveParams(info, preset.id));
+        expect(variant.key, `${info.id}/${preset.id}`).toBe(info.id);
+        expect(variant.defines).toEqual({});
+        expect(variant.fragment.startsWith(LOOK_LIB)).toBe(true);
       }
   });
 
   it('one program per (effect, style): exactly one style define is 1', () => {
-    for (const info of EFFECTS)
+    for (const info of LOOKS)
       for (const preset of info.presets) {
         const { variant } = shaderInputs(info.id, resolveParams(info, preset.id));
         const on = Object.entries(variant.defines).filter(([, v]) => v === 1);
@@ -87,7 +135,8 @@ describe('shader inputs', () => {
     expect(() => shaderInputs('moire', bad)).toThrow(EffectNotImplemented);
     expect(isImplemented('moire', bad)).toBe(false);
     expect(isImplemented('bands', { ...resolveParams(bands), k: '5' })).toBe(false);
-    for (const info of EFFECTS)
+    expect(isImplemented('nope', {})).toBe(false);
+    for (const info of LOOKS)
       for (const preset of info.presets)
         expect(isImplemented(info.id, resolveParams(info, preset.id))).toBe(true);
   });
@@ -111,5 +160,18 @@ describe('shader inputs', () => {
     const moire = EFFECTS.find((e) => e.id === 'moire')!;
     const u = shaderInputs('moire', { ...resolveParams(moire), angle: 90 }).uniforms;
     expect([u.uCosA, u.uSinA]).toEqual([0, 1]);
+  });
+});
+
+describe('shared GLSL (shaders/lib)', () => {
+  it("BAYER8 is the lab's bayer(8): b -> [[4b, 4b + 2], [4b + 3, 4b + 1]], row-major [Y][X]", () => {
+    let b = [[0]];
+    while (b.length < 8)
+      b = [
+        ...b.map((row) => [...row.map((v) => 4 * v), ...row.map((v) => 4 * v + 2)]),
+        ...b.map((row) => [...row.map((v) => 4 * v + 3), ...row.map((v) => 4 * v + 1)]),
+      ];
+    const table = /int\[64\]\(([^)]*)\)/.exec(patternSrc)![1].split(',').map(Number);
+    expect(table).toEqual(b.flat());
   });
 });
