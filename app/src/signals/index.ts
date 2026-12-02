@@ -2,9 +2,10 @@
 // model bytes from the ModelStore (downloading a web-default model first) and hands them to two workers:
 // - the main worker runs depth, MODNet, TEED and DINOv2. On any WebGPU failure it is replaced by a WASM worker for
 //   the rest of the session, which reloads only the sessions it needs (as v0);
-// - the object worker runs BiRefNet alone: the largest model, and ONNX Runtime keeps a worker's memory at its
-//   high-water mark, so terminating the worker when the user leaves object mode is the only way to give it back. Its
-//   WebGPU failure moves only itself to WASM (the 512 export), never depth and MODNet.
+// - the object worker runs BiRefNet alone: the largest model (3.2 to 4.7 GB of GPU memory), and ONNX Runtime keeps a
+//   worker's memory at its high-water mark, so terminating the worker is the only way to give it back. That happens
+//   right after each mask (the engine caches it per photo); the next object run starts a fresh worker. Its WebGPU
+//   failure moves only itself to WASM (the 512 export), never depth and MODNet.
 import type { ModelStore, VariantRef } from '@/core/models';
 import { REF_SIZE, type CropBox, type RawSignals } from '@/core/signals';
 import {
@@ -421,12 +422,25 @@ export function createSignalsApi(opts: SignalsOptions = {}): SignalsController {
     const report = (p: Progress) => {
       if (!signal?.aborted) onProgress(p);
     };
-    // The contract has no subject mode; the other mode's mask task is the sign that the user left one.
-    if (task === 'mask-person') object.close();
     const m = main.existing;
     if (task === 'mask-object' && m) void m.exclusive(async () => m.unload('mask-person'));
 
     const slot = slotFor(task);
+    try {
+      return await attemptUntilDone(slot, task, image, report, signal);
+    } finally {
+      // Whatever the outcome: a result, a failure or an abort. close() waits for a job still in flight.
+      if (task === 'mask-object') object.close();
+    }
+  }
+
+  async function attemptUntilDone<T extends Task>(
+    slot: Slot,
+    task: T,
+    image: Uint8ClampedArray,
+    report: (p: Progress) => void,
+    signal?: AbortSignal,
+  ): Promise<{ output: TaskOutputs[T]; timing: TaskTiming }> {
     for (;;) {
       const w = await slot.current();
       if (signal?.aborted) throw new Cancelled();

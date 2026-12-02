@@ -59,18 +59,16 @@ interface DevApi {
   runTask(task: Task, fixture: string): Promise<TaskResult>;
   install(task: Task): Promise<void>;
 }
-type DevWindow = { __signalsDev: DevApi };
 // each callback runs in the page, so it names the window API itself
 const dev = (page: Page): DevApi => ({
-  run: (f) => page.evaluate((f) => (window as unknown as DevWindow).__signalsDev.run(f), f),
-  runTask: (t, f) =>
-    page.evaluate(([t, f]) => (window as unknown as DevWindow).__signalsDev.runTask(t, f), [t, f] as const),
-  install: (t) => page.evaluate((t) => (window as unknown as DevWindow).__signalsDev.install(t), t),
+  run: (f) => page.evaluate((f) => window.__signalsDev!.run(f), f),
+  runTask: (t, f) => page.evaluate(([t, f]) => window.__signalsDev!.runTask(t, f), [t, f] as const),
+  install: (t) => page.evaluate((t) => window.__signalsDev!.install(t), t),
 });
 
 async function openDev(page: Page, query = '') {
   await page.goto(`${DEV}?dev=signals${query}`);
-  await page.waitForFunction(() => !!(window as unknown as { __signalsDev?: DevApi }).__signalsDev);
+  await page.waitForFunction(() => !!window.__signalsDev);
 }
 
 const ms = (x?: number) => (x === undefined ? undefined : Math.round(x));
