@@ -2,13 +2,23 @@
 // Every render happens at REF_SIZE into an off-screen RGBA8 texture with mipmaps; the canvas, the avatar rail
 // (toBitmap) and the export (exportPNG) are all downscales of that one image.
 // Base textures T0 to T3 come with every photo (setSignals); field groups only when a look needs them (addFields).
+// M8: render2 draws two looks into layer targets and mixes them into the same render target (engine.md §6.5);
+// drawField shows one field through its own view target, leaving the last render alone (§4.4).
 import type { LookId } from '@/core/effects';
 import {
+  BLEND_MODES,
+  BLEND_WHERE,
+  FIELD_VIEWS,
   FieldsMissing,
   WebGL2Unavailable,
+  type Blend,
+  type CreateEngineRenderer,
   type CreateRenderer,
+  type EngineRenderer,
   type FieldGroup,
   type FieldInputs,
+  type FieldView,
+  type Layer,
   type Params,
   type Renderer,
 } from '@/core/renderer';
@@ -18,7 +28,9 @@ import { fragmentSource, programFor, shaderInputs, type UniformValue } from '@/e
 import type { DeriveRequest, DeriveResponse } from './derive-host';
 import { CHANNELS, type GroupTextureFormat, type GroupTextureName } from './fields/types';
 import blitFrag from './shaders/blit.frag.glsl?raw';
+import composeFrag from './shaders/compose.frag.glsl?raw';
 import fullscreenVert from './shaders/fullscreen.vert.glsl?raw';
+import viewFrag from './shaders/view.frag.glsl?raw';
 
 const N = REF_SIZE;
 const LEVELS = Math.log2(N) + 1;
@@ -40,6 +52,46 @@ export const UNITS: Record<SamplerName, number> = {
   uTone: 11,
 };
 
+/** The compose pass reads the two layer targets on the units after the looks' (§6.5). */
+const LAYER_UNITS = { a: 12, b: 13 } as const;
+
+/** Where each field view reads and its colour map (engine.md §4.4); `group` when it needs a field group. */
+export const VIEWS: Record<
+  FieldView,
+  { tex: SamplerName; group?: FieldGroup; map: 'grey' | 'rgb' | 'normals'; channel?: number }
+> = {
+  depth: { tex: 'uT0', map: 'grey', channel: 0 },
+  eq: { tex: 'uT0', map: 'grey', channel: 1 },
+  mask: { tex: 'uT2', map: 'grey', channel: 3 },
+  normals: { tex: 'uT2', map: 'normals' },
+  edges: { tex: 'uEdges', group: 'edges', map: 'grey', channel: 0 },
+  dino: { tex: 'uD0', group: 'dino', map: 'rgb' },
+  spectrum: { tex: 'uF1', group: 'fourier', map: 'grey', channel: 3 },
+};
+const MAPS = { grey: 0, rgb: 1, normals: 2 } as const;
+
+/**
+ * FieldsMissing for the first look, in order, that reads a group `has` says is missing (render checks its look,
+ * render2 A then B), or undefined. Exported for its unit test.
+ */
+export function missingFields(
+  looks: { id: LookId; fields: FieldGroup[] }[],
+  has: (g: FieldGroup) => boolean,
+): FieldsMissing | undefined {
+  for (const { id, fields } of looks) {
+    const missing = fields.filter((g) => !has(g));
+    if (missing.length) return new FieldsMissing(id, missing);
+  }
+  return undefined;
+}
+
+/** Throws unless the compose pass knows the blend (it comes from the UI or a URL), before touching state. */
+export function checkBlend(b: Blend): void {
+  if (!BLEND_MODES.includes(b.mode)) throw new Error(`blend mode: ${String(b.mode)}`);
+  if (!BLEND_WHERE.includes(b.where)) throw new Error(`blend where: ${String(b.where)}`);
+  if (!(b.mix >= 0 && b.mix <= 1)) throw new Error(`blend mix: ${b.mix} is not in 0..1`);
+}
+
 /** The base textures, in Packed order: T0 to T2 RGBA32F (effects.md §1), T3 RG32F (lumN, ds). */
 const BASE: { name: SamplerName; format: GroupTextureFormat }[] = [
   { name: 'uT0', format: 'RGBA32F' },
@@ -52,6 +104,12 @@ const BASE: { name: SamplerName; format: GroupTextureFormat }[] = [
 type Packed = { size: number; data: [Float32Array, Float32Array, Float32Array, Float32Array] };
 type DeriveOk<T extends DeriveRequest['type']> = Extract<DeriveResponse, { ok: true; type: T }>;
 type Bound = { name: SamplerName; tex: WebGLTexture };
+/** An RGBA8 texture at N and the framebuffer that draws into it. */
+type Target = { tex: WebGLTexture; fbo: WebGLFramebuffer };
+/** What the render target holds: one look, or C of a compose (replayed after a context loss). */
+type Drawn = { a: Layer; b?: undefined } | { a: Layer; b: Layer; blend: Blend };
+/** The images toBitmap can read: C (the render target) or, after render2, a layer target. */
+type Image = 'c' | 'a' | 'b';
 
 interface Program {
   prog: WebGLProgram;
@@ -189,23 +247,47 @@ function uploadFloat(
   gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, size, size, layout, gl.FLOAT, data);
 }
 
-class GLRenderer implements Renderer {
+/** An RGBA8 texture at N with `levels` mip levels (1: none) and its framebuffer. */
+function makeTarget(gl: WebGL2RenderingContext, levels: number): Target {
+  const tex = gl.createTexture()!;
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.texStorage2D(gl.TEXTURE_2D, levels, gl.RGBA8, N, N);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, levels > 1 ? gl.LINEAR_MIPMAP_LINEAR : gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, levels > 1 ? gl.LINEAR : gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  const fbo = gl.createFramebuffer()!;
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fbo);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+  const status = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  if (status !== gl.FRAMEBUFFER_COMPLETE && !gl.isContextLost())
+    throw new Error(`off-screen framebuffer incomplete: 0x${status.toString(16)}`);
+  return { tex, fbo };
+}
+
+class GLRenderer implements EngineRenderer {
   private readonly gl: WebGL2RenderingContext;
   private readonly deriver = new DeriveClient();
   private programs = new Map<string, Program>();
   private blit: Program | undefined;
+  private viewProgram: Program | undefined; // M8 passes, compiled on first use
+  private composeProgram: Program | undefined;
   private baseTex: Bound[] = [];
   /** Field groups on the GPU for the current photo; none survive setSignals or a context loss. */
   private groups = new Map<FieldGroup, Bound[]>();
   /** Bumped by setSignals: a group computed for an older photo is dropped when it arrives. */
   private generation = 0;
-  private target: WebGLTexture | null = null;
-  private fbo: WebGLFramebuffer | null = null;
+  private main: Target | null = null; // the render target: the last render, or C of the last render2
+  // M8, each created on first use (14 MB): the field view target (with mips, as main) and A and B of render2
+  private view: Target | null = null;
+  private layers: { a: Target; b: Target } | null = null;
   private vao: WebGLVertexArrayObject | null = null;
   private packed: Packed | undefined;
-  private last: { look: LookId; params: Params } | undefined;
+  private last: Drawn | undefined;
   private rendered = false;
-  private pixels: Uint8ClampedArray | undefined; // y-down RGBA of the last render (lazy)
+  /** y-down RGBA of the last render's images (lazy); kept through a context loss so export still works. */
+  private pixels: Partial<Record<Image, Uint8ClampedArray>> = {};
   private lost = false;
   private disposed = false;
   readonly stats: RenderStats = {};
@@ -231,12 +313,13 @@ class GLRenderer implements Renderer {
     e.preventDefault(); // allows the browser to restore the context
     this.lost = true;
     this.programs.clear();
-    this.blit = undefined;
+    this.blit = this.viewProgram = this.composeProgram = undefined;
     this.baseTex = [];
     // Groups have no CPU copy (up to 84 MB for a rare event): render() throws FieldsMissing until the caller adds
     // them again (engine.md §4.3).
     this.groups.clear();
-    this.target = this.fbo = this.vao = null;
+    this.main = this.view = this.layers = null;
+    this.vao = null;
   };
 
   private onRestored = () => {
@@ -250,9 +333,10 @@ class GLRenderer implements Renderer {
       // A look that reads field groups waits for the caller to add them again (the caller listens for
       // webglcontextrestored too); until it renders, the new target is empty, so only pixels read back before the
       // loss can be exported.
-      if (this.last && this.missing(this.last.look).length === 0)
-        this.render(this.last.look, this.last.params);
-      else this.rendered = false;
+      const last = this.last;
+      if (!last || this.missing(last.b ? [last.a.look, last.b.look] : [last.a.look])) this.rendered = false;
+      else if (last.b) this.render2(last.a, last.b, last.blend);
+      else this.render(last.a.look, last.a.params);
     } catch (err) {
       console.error('WebGL context restore failed', err);
     }
@@ -270,23 +354,10 @@ class GLRenderer implements Renderer {
 
   /** GPU memory (64 MB: T0 to T3 and the target) is allocated on the first setSignals, not at creation. */
   private ensureTextures() {
-    if (this.target) return;
+    if (this.main) return;
     const gl = this.gl;
     // off-screen target: RGBA8 at N with a full mip chain (trilinear downscale for the canvas)
-    this.target = gl.createTexture();
-    gl.bindTexture(gl.TEXTURE_2D, this.target);
-    gl.texStorage2D(gl.TEXTURE_2D, LEVELS, gl.RGBA8, N, N);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
-    gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
-    this.fbo = gl.createFramebuffer();
-    gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo);
-    gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, this.target, 0);
-    const status = gl.checkFramebufferStatus(gl.FRAMEBUFFER);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, null);
-    if (status !== gl.FRAMEBUFFER_COMPLETE && !gl.isContextLost())
-      throw new Error(`off-screen framebuffer incomplete: 0x${status.toString(16)}`);
+    this.main = makeTarget(gl, LEVELS);
     this.baseTex = BASE.map(({ name, format }) => ({ name, tex: floatTexture(gl, format, N) }));
   }
 
@@ -312,9 +383,18 @@ class GLRenderer implements Renderer {
     this.groups.clear();
   }
 
-  /** The look's field groups (LookInfo.fields) that are not on the GPU. */
-  private missing(look: LookId): FieldGroup[] {
-    return programFor(look).info.fields.filter((g) => !this.groups.has(g));
+  /** FieldsMissing for the first of these looks that reads a group not on the GPU (LookInfo.fields). */
+  private missing(looks: LookId[]): FieldsMissing | undefined {
+    return missingFields(
+      looks.map((l) => programFor(l).info),
+      (g) => this.groups.has(g),
+    );
+  }
+
+  /** No photo yet, the context lost or the renderer disposed: nothing can be drawn. */
+  private cannotDraw(): boolean {
+    // isContextLost: the context can be gone before the webglcontextlost event has run
+    return this.lost || this.disposed || !this.packed || this.gl.isContextLost();
   }
 
   async setSignals(raw: RawSignals): Promise<{ subjectFound: boolean }> {
@@ -333,7 +413,7 @@ class GLRenderer implements Renderer {
     const t = performance.now();
     this.packed = { size: res.size, data: [res.t0, res.t1, res.t2, res.t3] };
     this.rendered = false;
-    this.pixels = undefined;
+    this.pixels = {};
     // lost: webglcontextrestored uploads the cached fields
     if (!this.lost && !this.gl.isContextLost()) this.upload(this.packed);
     this.stats.uploadMs = performance.now() - t;
@@ -375,81 +455,174 @@ class GLRenderer implements Renderer {
 
   render(look: LookId, params: Params): void {
     // throws EffectNotImplemented (or a bad-param error) before touching state
-    const { variant, uniforms } = shaderInputs(look, params);
+    const input = shaderInputs(look, params);
     // The cached pixels belong to the previous look: drop them now, so an export while the context is lost (render
     // returns early below) or while the look's groups are missing fails instead of returning the old look.
     this.rendered = false;
-    this.pixels = undefined;
-    const missing = this.missing(look);
-    if (missing.length) throw new FieldsMissing(look, missing);
-    this.last = { look, params: { ...params } };
-    const gl = this.gl;
-    // isContextLost: the context can be gone before the webglcontextlost event has run
-    if (this.lost || this.disposed || !this.packed || gl.isContextLost()) return;
+    this.pixels = {};
+    const missing = this.missing([look]);
+    if (missing) throw missing;
+    this.last = { a: { look, params: { ...params } } };
+    if (this.cannotDraw()) return;
+    // the look at N x N into the off-screen target, then into the canvas
+    this.bindLooks([look]);
+    this.drawLook(input, this.main!);
+    this.present(this.main!);
+    this.rendered = true;
+  }
 
+  render2(a: Layer, b: Layer, blend: Blend): void {
+    // bad params or a bad blend throw before touching state, as in render
+    const inputs = [shaderInputs(a.look, a.params), shaderInputs(b.look, b.params)];
+    checkBlend(blend);
+    this.rendered = false;
+    this.pixels = {};
+    const missing = this.missing([a.look, b.look]);
+    if (missing) throw missing;
+    this.last = {
+      a: { ...a, params: { ...a.params } },
+      b: { ...b, params: { ...b.params } },
+      blend: { ...blend },
+    };
+    if (this.cannotDraw()) return;
+    const gl = this.gl;
+    // no mips: the compose pass and the readback read them texel for texel
+    this.layers ??= { a: makeTarget(gl, 1), b: makeTarget(gl, 1) };
+    // 1. A and B into their layer targets, the union of their groups bound on the fixed units
+    this.bindLooks([a.look, b.look]);
+    this.drawLook(inputs[0], this.layers.a);
+    this.drawLook(inputs[1], this.layers.b);
+    // 2. C = lerp(A, X, α·m) into the render target; T2 (the mask) is still bound on its unit
+    const prog = (this.composeProgram ??= this.makeProgram(composeFrag));
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.main!.fbo);
+    gl.viewport(0, 0, N, N);
+    gl.useProgram(prog.prog);
+    gl.bindVertexArray(this.vao);
+    for (const k of ['a', 'b'] as const) {
+      gl.activeTexture(gl.TEXTURE0 + LAYER_UNITS[k]);
+      gl.bindTexture(gl.TEXTURE_2D, this.layers[k].tex);
+    }
+    gl.uniform1i(this.loc(prog, 'uA'), LAYER_UNITS.a);
+    gl.uniform1i(this.loc(prog, 'uB'), LAYER_UNITS.b);
+    gl.uniform1i(this.loc(prog, 'uT2'), UNITS.uT2);
+    gl.uniform1i(this.loc(prog, 'uMode'), BLEND_MODES.indexOf(blend.mode));
+    gl.uniform1i(this.loc(prog, 'uWhere'), BLEND_WHERE.indexOf(blend.where));
+    gl.uniform1f(this.loc(prog, 'uMix'), blend.mix);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    // 3. into the canvas
+    this.present(this.main!);
+    this.rendered = true;
+  }
+
+  drawField(view: FieldView): boolean {
+    const src = this.viewSource(view);
+    if (!src) return false;
+    const v = VIEWS[view];
+    const gl = this.gl;
+    this.view ??= makeTarget(gl, LEVELS);
+    const prog = (this.viewProgram ??= this.makeProgram(viewFrag));
+    gl.bindFramebuffer(gl.FRAMEBUFFER, this.view.fbo);
+    gl.viewport(0, 0, N, N);
+    gl.useProgram(prog.prog);
+    gl.bindVertexArray(this.vao);
+    gl.activeTexture(gl.TEXTURE0 + UNITS[v.tex]);
+    gl.bindTexture(gl.TEXTURE_2D, src);
+    gl.uniform1i(this.loc(prog, 'uField'), UNITS[v.tex]);
+    gl.uniform1i(this.loc(prog, 'uMap'), MAPS[v.map]);
+    gl.uniform1i(this.loc(prog, 'uChannel'), v.channel ?? 0);
+    gl.drawArrays(gl.TRIANGLES, 0, 3);
+    this.present(this.view);
+    return true;
+  }
+
+  fieldViews(): FieldView[] {
+    return FIELD_VIEWS.filter((v) => this.viewSource(v) !== undefined);
+  }
+
+  /** The texture a view reads, or undefined when it cannot draw now (no photo, context lost, its group missing). */
+  private viewSource(view: FieldView): WebGLTexture | undefined {
+    if (this.cannotDraw()) return undefined;
+    const { tex, group } = VIEWS[view];
+    const bound = group ? this.groups.get(group) : this.baseTex;
+    return bound?.find((b) => b.name === tex)?.tex;
+  }
+
+  /** Binds the base textures and every group the looks read, each on its fixed unit (engine.md §4.3). */
+  private bindLooks(looks: LookId[]) {
+    const gl = this.gl;
+    const groups = new Set(looks.flatMap((l) => programFor(l).info.fields));
+    for (const { name, tex } of [...this.baseTex, ...[...groups].flatMap((g) => this.groups.get(g)!)]) {
+      gl.activeTexture(gl.TEXTURE0 + UNITS[name]);
+      gl.bindTexture(gl.TEXTURE_2D, tex);
+    }
+  }
+
+  /** One look at N x N into `target`, its textures already bound (bindLooks). */
+  private drawLook({ variant, uniforms }: ReturnType<typeof shaderInputs>, target: Target) {
+    const gl = this.gl;
     let prog = this.programs.get(variant.key);
     if (!prog) {
       prog = this.makeProgram(fragmentSource(variant, N));
       this.programs.set(variant.key, prog);
     }
-
-    // 1. the look at N x N into the off-screen target
-    gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, target.fbo);
     gl.viewport(0, 0, N, N);
     gl.useProgram(prog.prog);
     gl.bindVertexArray(this.vao);
-    // the base textures always, groups only for the looks that read them, each on its fixed unit
-    const bound = [...this.baseTex, ...programFor(look).info.fields.flatMap((g) => this.groups.get(g)!)];
-    for (const { name, tex } of bound) {
-      gl.activeTexture(gl.TEXTURE0 + UNITS[name]);
-      gl.bindTexture(gl.TEXTURE_2D, tex);
-      gl.uniform1i(this.loc(prog, name), UNITS[name]);
+    // each sampler the look declares on its fixed unit (a sampler it does not declare has no location)
+    for (const name of Object.keys(UNITS) as SamplerName[]) {
+      const l = this.loc(prog, name);
+      if (l !== null) gl.uniform1i(l, UNITS[name]);
     }
     for (const [name, v] of Object.entries(uniforms)) {
       const l = this.loc(prog, name);
       if (l !== null) applyUniform(gl, l, v); // null: optimised out
     }
     gl.drawArrays(gl.TRIANGLES, 0, 3);
+  }
 
-    // 2. mipmaps, then a trilinear downscale into the canvas
+  /** Mipmaps of a target, then a trilinear downscale of it into the canvas. */
+  private present(t: Target) {
+    const gl = this.gl;
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     gl.activeTexture(gl.TEXTURE0);
-    gl.bindTexture(gl.TEXTURE_2D, this.target);
+    gl.bindTexture(gl.TEXTURE_2D, t.tex);
     gl.generateMipmap(gl.TEXTURE_2D);
     gl.viewport(0, 0, gl.drawingBufferWidth, gl.drawingBufferHeight);
     const blit = this.blit!;
     gl.useProgram(blit.prog);
+    gl.bindVertexArray(this.vao);
     gl.uniform1i(this.loc(blit, 'uSrc'), 0);
     gl.drawArrays(gl.TRIANGLES, 0, 3);
     gl.bindVertexArray(null);
-
-    this.rendered = true;
-    this.pixels = undefined;
   }
 
-  /** RGBA8 of the last render, rows top-down (image order). */
-  private readPixels(): Uint8ClampedArray {
+  /** RGBA8 of one image of the last render, rows top-down (image order). */
+  private readPixels(image: Image): Uint8ClampedArray {
     if (this.disposed) throw new Error('renderer disposed');
-    if (this.pixels) return this.pixels; // read back from the current look, before any loss
+    const cached = this.pixels[image];
+    if (cached) return cached; // read back from the current render, before any loss
     if (!this.rendered) throw new Error('nothing rendered yet');
+    if (image !== 'c' && !this.last?.b) throw new Error(`layer ${image}: the last render was not a render2`);
     const gl = this.gl;
     // isContextLost: the webglcontextlost event comes later; until then readPixels would silently read nothing
     if (this.lost || gl.isContextLost()) throw new Error('WebGL context lost');
+    const target = image === 'c' ? this.main! : this.layers![image];
     const buf = new Uint8Array(N * N * 4);
-    gl.bindFramebuffer(gl.FRAMEBUFFER, this.fbo);
+    gl.bindFramebuffer(gl.FRAMEBUFFER, target.fbo);
     gl.readPixels(0, 0, N, N, gl.RGBA, gl.UNSIGNED_BYTE, buf);
     gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     // framebuffer row 0 = image row N - 1 (pixelIJ): flip to image order
     const out = new Uint8ClampedArray(N * N * 4);
     const row = N * 4;
     for (let y = 0; y < N; y++) out.set(buf.subarray((N - 1 - y) * row, (N - y) * row), y * row);
-    this.pixels = out;
+    this.pixels[image] = out;
     return out;
   }
 
-  async toBitmap(size: number): Promise<ImageBitmap> {
+  async toBitmap(size: number, layer?: 'a' | 'b'): Promise<ImageBitmap> {
     const s = Math.max(1, Math.min(N, Math.round(size)));
-    const img = new ImageData(this.readPixels().slice(), N, N);
+    const img = new ImageData(this.readPixels(layer ?? 'c').slice(), N, N);
     if (s === N) return createImageBitmap(img);
     return createImageBitmap(img, { resizeWidth: s, resizeHeight: s, resizeQuality: 'high' });
   }
@@ -460,7 +633,7 @@ class GLRenderer implements Renderer {
     const ctx = canvas.getContext('2d');
     if (!ctx) throw new Error('2d canvas unavailable');
     if (s === N) {
-      ctx.putImageData(new ImageData(this.readPixels().slice(), N, N), 0, 0); // exact pixels
+      ctx.putImageData(new ImageData(this.readPixels('c').slice(), N, N), 0, 0); // exact pixels
     } else {
       const bmp = await this.toBitmap(s);
       ctx.drawImage(bmp, 0, 0);
@@ -477,21 +650,25 @@ class GLRenderer implements Renderer {
     this.canvas.removeEventListener('webglcontextlost', this.onLost);
     this.canvas.removeEventListener('webglcontextrestored', this.onRestored);
     if (!gl.isContextLost()) {
-      for (const p of this.programs.values()) gl.deleteProgram(p.prog);
-      if (this.blit) gl.deleteProgram(this.blit.prog);
+      for (const p of [...this.programs.values(), this.blit, this.viewProgram, this.composeProgram])
+        if (p) gl.deleteProgram(p.prog);
       for (const b of this.baseTex) gl.deleteTexture(b.tex);
       this.dropGroups();
-      gl.deleteTexture(this.target);
-      gl.deleteFramebuffer(this.fbo);
+      for (const t of [this.main, this.view, this.layers?.a, this.layers?.b])
+        if (t) {
+          gl.deleteTexture(t.tex);
+          gl.deleteFramebuffer(t.fbo);
+        }
       gl.deleteVertexArray(this.vao);
     }
     this.programs.clear();
     this.packed = undefined;
-    this.pixels = undefined;
+    this.pixels = {};
   }
 }
 
-export const createRenderer: CreateRenderer = (canvas) => new GLRenderer(canvas);
+export const createRenderer: CreateEngineRenderer = (canvas) => new GLRenderer(canvas);
+createRenderer satisfies CreateRenderer; // the v0 UI takes it as a plain Renderer
 
 /** Dev/test hook: the renderer's internal stats (derive and upload times, fallbacks). */
 export function rendererStats(r: Renderer): RenderStats | undefined {

@@ -3,7 +3,14 @@
 import { describe, expect, it, vi } from 'vitest';
 import type { Engine, SubjectMode } from '@/core/engine';
 import type { ModelState, ModelStore, VariantRef } from '@/core/models';
-import { FieldsMissing, type FieldGroup, type Renderer } from '@/core/renderer';
+import {
+  FieldsMissing,
+  type Blend,
+  type EngineRenderer,
+  type FieldGroup,
+  type FieldView,
+  type Layer,
+} from '@/core/renderer';
 import { REF_SIZE, type RawSignals } from '@/core/signals';
 import {
   Cancelled,
@@ -89,7 +96,7 @@ class FakeSignals implements SignalsApi {
   }
 }
 
-class FakeRenderer implements Renderer {
+class FakeRenderer implements EngineRenderer {
   log: string[] = [];
   raw: RawSignals | undefined;
   groups = new Set<FieldGroup>();
@@ -115,15 +122,44 @@ class FakeRenderer implements Renderer {
 
   hasFields = (g: FieldGroup) => this.groups.has(g);
 
+  /** FieldsMissing for the first look (in order) that reads a group not added, as the real renderer. */
+  private check(looks: string[]) {
+    for (const look of looks) {
+      const missing = LOOKS.find((l) => l.id === look)!.fields.filter((g) => !this.groups.has(g));
+      if (missing.length) throw new FieldsMissing(look, missing);
+    }
+  }
+
   render(look: string) {
-    const missing = LOOKS.find((l) => l.id === look)!.fields.filter((g) => !this.groups.has(g));
-    if (missing.length) throw new FieldsMissing(look, missing);
+    this.check([look]);
     this.log.push(`render ${look}`);
+  }
+
+  render2(a: Layer, b: Layer, blend: Blend) {
+    this.check([a.look, b.look]);
+    this.log.push(`render2 ${a.look} ${b.look} ${blend.mode} ${blend.where} ${blend.mix}`);
+  }
+
+  /** The base views once a photo is in, plus the views of the groups added (§4.4). */
+  fieldViews(): FieldView[] {
+    if (!this.raw) return [];
+    const groups = { edges: 'edges', dino: 'dino', fourier: 'spectrum' } as const;
+    const extra = Object.entries(groups).filter(([g]) => this.groups.has(g as FieldGroup));
+    return ['depth', 'eq', 'mask', 'normals', ...extra.map(([, v]) => v)];
+  }
+
+  drawField(view: FieldView) {
+    if (!this.fieldViews().includes(view)) return false;
+    this.log.push(`field ${view}`);
+    return true;
   }
 
   /** WEBGL_lose_context and back: base fields restored, every group dropped (§4.3). */
   loseContext = () => this.groups.clear();
-  toBitmap = () => Promise.reject(new Error('unused'));
+  toBitmap = async (size: number, layer?: 'a' | 'b') => {
+    this.log.push(`toBitmap ${size} ${layer ?? 'c'}`);
+    return {} as ImageBitmap;
+  };
   exportPNG = () => Promise.reject(new Error('unused'));
   dispose = noop;
   count = (entry: string) => this.log.filter((l) => l === entry).length;
@@ -382,6 +418,68 @@ describe('prepare', () => {
       seen.push(`${p.stage} ${'group' in p ? p.group : ''} ${'done' in p ? p.done : ''}`),
     );
     expect(seen).toEqual(['edges  true', 'fields edges false', 'fields edges true']);
+  });
+});
+
+describe('compose and field views (M8)', () => {
+  const layer = (look: string): Layer => ({ look, params: {} });
+  const blend: Blend = { mode: 'multiply', where: 'background', mix: 0.5 };
+
+  it('render2 throws FieldsMissing naming the look not prepared, then draws once both are', async () => {
+    const { renderer, engine } = setup();
+    await photo(engine);
+    await engine.prepare('ink', noop);
+    let error: unknown;
+    try {
+      engine.render2(layer('ink'), layer('dino'), blend);
+    } catch (e) {
+      error = e;
+    }
+    expect(error).toBeInstanceOf(FieldsMissing);
+    expect(error).toMatchObject({ look: 'dino', groups: ['dino'] });
+    // B alone was prepared: A is named
+    expect(() => engine.render2(layer('mixed'), layer('ink'), blend)).toThrow('mixed needs relief');
+
+    await engine.prepare('dino', noop);
+    engine.render2(layer('ink'), layer('dino'), blend);
+    expect(renderer.log.at(-1)).toBe('render2 ink dino multiply background 0.5');
+    // the union of both looks' groups is on the renderer; nothing else was added
+    expect([...renderer.groups].sort()).toEqual(['dino', 'edges']);
+  });
+
+  it('render2 after a context loss: FieldsMissing until both looks are prepared again', async () => {
+    const { signals, renderer, engine } = setup();
+    await photo(engine);
+    await engine.prepare('ink', noop);
+    await engine.prepare('dino', noop);
+    engine.render2(layer('ink'), layer('dino'), blend);
+    renderer.loseContext();
+    expect(() => engine.render2(layer('ink'), layer('dino'), blend)).toThrow(FieldsMissing);
+    await engine.prepare('ink', noop);
+    await engine.prepare('dino', noop);
+    engine.render2(layer('ink'), layer('dino'), blend);
+    expect(signals.ran()).toEqual(['depth', 'mask-person', 'edges', 'features']); // from cached outputs
+  });
+
+  it('field views: none before a photo, the base views after, a group view once its group is computed', async () => {
+    const { signals, renderer, engine } = setup();
+    expect(engine.fieldViews()).toEqual([]);
+    expect(engine.renderField('depth')).toBe(false);
+    await photo(engine);
+    expect(engine.fieldViews()).toEqual(['depth', 'eq', 'mask', 'normals']);
+    expect(engine.renderField('edges')).toBe(false); // never prepares a group to show it
+    expect(signals.ran()).toEqual(['depth', 'mask-person']);
+    await engine.prepare('ink', noop);
+    expect(engine.fieldViews()).toEqual(['depth', 'eq', 'mask', 'normals', 'edges']);
+    expect(engine.renderField('edges')).toBe(true);
+    expect(renderer.log.at(-1)).toBe('field edges');
+  });
+
+  it('toBitmap passes the layer through', async () => {
+    const { renderer, engine } = setup();
+    await engine.toBitmap(256, 'a');
+    await engine.toBitmap(128);
+    expect(renderer.log).toEqual(['toBitmap 256 a', 'toBitmap 128 c']);
   });
 });
 
