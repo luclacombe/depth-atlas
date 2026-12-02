@@ -123,6 +123,7 @@ describe('shader inputs', () => {
       STYLE_RGB: 0,
       STYLE_DOTS: 1,
       STYLE_WOVEN: 0,
+      STYLE_FRINGES: 0,
     });
     const topo = EFFECTS.find((e) => e.id === 'topo')!;
     expect(shaderInputs('topo', resolveParams(topo, 'mono')).variant.defines).toEqual({
@@ -134,7 +135,7 @@ describe('shader inputs', () => {
   it('unknown styles and colour counts are not implemented', () => {
     const moire = EFFECTS.find((e) => e.id === 'moire')!;
     const bands = EFFECTS.find((e) => e.id === 'bands')!;
-    const bad = { ...resolveParams(moire), style: 'fringes' };
+    const bad = { ...resolveParams(moire), style: 'nope' };
     expect(() => shaderInputs('moire', bad)).toThrow(EffectNotImplemented);
     expect(isImplemented('moire', bad)).toBe(false);
     expect(isImplemented('bands', { ...resolveParams(bands), k: '5' })).toBe(false);

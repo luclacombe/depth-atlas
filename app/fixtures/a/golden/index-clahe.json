@@ -1,0 +1,23 @@
+[
+  {
+    "file": "moire-engraved__default.png",
+    "effect": "moire-engraved",
+    "preset": "default",
+    "overrides": {},
+    "size": 512
+  },
+  {
+    "file": "topo-engraving__default.png",
+    "effect": "topo-engraving",
+    "preset": "default",
+    "overrides": {},
+    "size": 512
+  },
+  {
+    "file": "topo-engraving__dark.png",
+    "effect": "topo-engraving",
+    "preset": "dark",
+    "overrides": {},
+    "size": 512
+  }
+]

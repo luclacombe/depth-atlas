@@ -35,6 +35,13 @@
     "size": 512
   },
   {
+    "file": "moire__fringes.png",
+    "effect": "moire",
+    "preset": "fringes",
+    "overrides": {},
+    "size": 512
+  },
+  {
     "file": "bands__k3.png",
     "effect": "bands",
     "preset": "muted",
