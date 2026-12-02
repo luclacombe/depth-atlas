@@ -1,26 +1,8 @@
 // The real engine on ?dev=looks, fed by fixture signals (docs/spec/engine.md §5 Tests): every look renders and
 // differs from its neighbours, presets re-render, the subject modes switch, and the route opens on its own.
-import { expect, test, type Page } from '@playwright/test';
-import { decodePng, type Rgba } from '../lib/png';
-
-/** Waits until the page has drawn `look`, failing early with the page's message if it shows an error. */
-async function drawn(page: Page, look: string) {
-  const status = page.getByTestId('status');
-  await expect(status).toHaveAttribute('data-state', /ready|error/, { timeout: 30_000 });
-  await expect(status, await status.innerText()).toHaveAttribute('data-state', 'ready');
-  await expect(status).toHaveAttribute('data-look', look);
-}
-
-const shot = async (page: Page) => decodePng(await page.locator('canvas').screenshot());
-
-/** Mean absolute difference over RGB, 0..255. */
-function diff(a: Rgba, b: Rgba): number {
-  expect([a.width, a.height], 'same canvas size').toEqual([b.width, b.height]);
-  let sum = 0;
-  for (let i = 0; i < a.data.length; i += 4)
-    for (let c = 0; c < 3; c++) sum += Math.abs(a.data[i + c] - b.data[i + c]);
-  return sum / ((a.data.length / 4) * 3);
-}
+import { expect, test } from '@playwright/test';
+import type { Rgba } from '../lib/png';
+import { diff, drawn, shot } from './page';
 
 test.beforeEach(({ page }) => {
   page.on('pageerror', (e) => expect.soft(e.message, 'page error').toBe(''));
@@ -114,5 +96,41 @@ test('scene and object modes on fixture c, from its stored BiRefNet mask', async
   expect(diff(object, person), 'object vs person').toBeGreaterThan(0.5);
 });
 
-// Blocked on another unit, kept visible until it lands (docs/spec/engine.md §5 Tests).
-test.fixme('FieldsMissing before prepare (needs field groups in the renderer: U4a, and a look that reads one)', () => {});
+test('FieldsMissing before prepare, then prepare and render work', async ({ page }) => {
+  await page.goto('/?dev=looks&fixture=a');
+  await drawn(page, 'depth');
+  // No merged look reads a group yet: the test hook makes moiré read fourier (the renderer reads the same LookInfo).
+  const result = await page.evaluate(async () => {
+    const d = window.__looksDev!;
+    const e = d.engine!;
+    d.requireFields('moire', ['fourier']);
+    const fails = (draw: () => void) => {
+      try {
+        draw();
+        return 'drawn';
+      } catch (err) {
+        return `${(err as Error).name}: ${(err as Error).message}`;
+      }
+    };
+    const before = fails(() => e.render('moire', {}));
+    const before2 = fails(() =>
+      e.render2(
+        { look: 'depth', params: {} },
+        { look: 'moire', params: {} },
+        {
+          mode: 'over',
+          where: 'all',
+          mix: 1,
+        },
+      ),
+    );
+    await e.prepare('moire', () => {});
+    return { before, before2, after: fails(() => e.render('moire', {})), views: e.fieldViews() };
+  });
+  expect(result).toEqual({
+    before: 'FieldsMissing: moire needs fourier',
+    before2: 'FieldsMissing: moire needs fourier', // B of a compose is checked too
+    after: 'drawn',
+    views: ['depth', 'eq', 'mask', 'normals', 'spectrum'],
+  });
+});

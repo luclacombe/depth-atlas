@@ -25,6 +25,8 @@
     "tests/parity",
     "tests/smoke",
     "tests/real",
+    "tests/engine",
+    "tests/cli",
     "tests/lib",
     "scripts"
   ]

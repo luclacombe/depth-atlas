@@ -30,7 +30,7 @@ function channels(f: GroupFields): Record<string, Float32Array> {
     bandLow: ch(f1, 4, 0),
     bandMid: ch(f1, 4, 1),
     bandHigh: ch(f1, 4, 2),
-    unused: ch(f1, 4, 3),
+    spectrum: ch(f1, 4, 3),
   };
 }
 
@@ -50,7 +50,7 @@ const mae = (a: ArrayLike<number>, b: ArrayLike<number>) => {
 describe('field groups vs appref (64 x 64 synthetic fields)', () => {
   const { c, f } = inputsOf('synthetic');
   const got = channels(f);
-  it.each(Object.keys(got).filter((k) => k !== 'unused'))('%s', (k) => {
+  it.each(Object.keys(got))('%s', (k) => {
     expect(maxAbsDiff(got[k], c.arrays[k])).toBeLessThan(1e-6);
   });
   it('texture shapes', () => {
@@ -61,7 +61,11 @@ describe('field groups vs appref (64 x 64 synthetic fields)', () => {
       ['uF0', 'RGBA32F', 64, 4 * 64 * 64],
       ['uF1', 'RGBA32F', 64, 4 * 64 * 64],
     ]);
-    expect(got.unused.every((v) => v === 0)).toBe(true);
+  });
+  it('spectrum: the zero frequency (DC 0) at the centre, the strongest frequency at 1', () => {
+    const n = 64;
+    expect(got.spectrum[(n / 2) * n + n / 2]).toBe(0);
+    expect(Math.max(...got.spectrum)).toBe(1);
   });
 });
 
@@ -71,12 +75,13 @@ describe('flat fields: no NaN, zero divisors give 0', () => {
   it('matches the reference and is finite', () => {
     for (const [k, v] of Object.entries(got)) {
       expect(v.every(Number.isFinite), k).toBe(true);
-      if (k !== 'unused') expect(maxAbsDiff(v, c.arrays[k]), k).toBeLessThan(1e-6);
+      expect(maxAbsDiff(v, c.arrays[k]), k).toBeLessThan(1e-6);
     }
     // lum is constant: its phase image is 0 and its band-passes are the neutral 0.5
     expect(got.phaseLum.every((v) => v === 0)).toBe(true);
     expect(got.swap.every((v) => v === 0)).toBe(true);
     expect(got.bandMid.every((v) => v === 0.5)).toBe(true);
+    expect(got.spectrum.every((v) => v === 0)).toBe(true);
   });
 });
 
@@ -114,6 +119,7 @@ describe('field groups vs appref (fixture a, 1024 x 1024, 4096 sampled pixels)',
       bandLow: at(f1, 4, 0),
       bandMid: at(f1, 4, 1),
       bandHigh: at(f1, 4, 2),
+      spectrum: at(f1, 4, 3),
     };
     const report = Object.entries(got).map(
       ([k, v]) =>

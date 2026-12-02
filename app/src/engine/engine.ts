@@ -19,7 +19,15 @@
 //   - Renderer steps run one at a time, in the order they are queued (gpu); prepare() calls one after another.
 import type { CreateEngine, Engine, EngineDeps, EngineProgress, Readiness, SubjectMode } from '@/core/engine';
 import type { LookId, LookInfo } from '@/core/effects';
-import type { FieldGroup, FieldInputs, Params, Renderer } from '@/core/renderer';
+import type {
+  Blend,
+  EngineRenderer,
+  FieldGroup,
+  FieldInputs,
+  FieldView,
+  Layer,
+  Params,
+} from '@/core/renderer';
 import { REF_SIZE, type CropBox } from '@/core/signals';
 import { Cancelled, type Task, type TaskOutputs } from '@/core/signals-api';
 import { LOOKS } from '@/effects/meta';
@@ -117,7 +125,7 @@ function lookInfo(id: LookId): LookInfo {
 
 class EngineImpl implements Engine {
   subject: SubjectMode = 'person';
-  private readonly renderer: Renderer;
+  private readonly renderer: EngineRenderer;
   private photo: Photo | undefined;
   private base: Base | undefined;
   private basing: Promise<Base> | undefined; // the base for the photo and mode last asked for, until it fails
@@ -287,8 +295,20 @@ class EngineImpl implements Engine {
     this.renderer.render(look, params); // throws FieldsMissing until prepare(look) resolved
   }
 
-  toBitmap(size: number): Promise<ImageBitmap> {
-    return this.renderer.toBitmap(size);
+  render2(a: Layer, b: Layer, blend: Blend): void {
+    this.renderer.render2(a, b, blend); // throws FieldsMissing until prepare(a.look) and prepare(b.look) resolved
+  }
+
+  renderField(view: FieldView): boolean {
+    return this.renderer.drawField(view);
+  }
+
+  fieldViews(): FieldView[] {
+    return this.renderer.fieldViews();
+  }
+
+  toBitmap(size: number, layer?: 'a' | 'b'): Promise<ImageBitmap> {
+    return this.renderer.toBitmap(size, layer);
   }
 
   exportPNG(size: number): Promise<Blob> {

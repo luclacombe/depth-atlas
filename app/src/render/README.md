@@ -22,6 +22,8 @@ flowchart LR
 - **Once per photo** (`setSignals`): `derive.ts` runs in a worker (sorts, blurs, percentiles; about 0.9 s at 1024 on an M3), then three `RGBA32F` textures and the `RG32F` T3 are uploaded (about 15 ms). They stay cached on the CPU too (58.7 MB), so a lost WebGL context can be rebuilt without deriving again. The worker keeps the five fields the groups read (`GroupFields`, 21 MB) until the next photo.
 - **Once per photo and look group** (`addFields`, M5): a field group (engine.md §4.2) is computed in the same worker from the kept `GroupFields` (plus a model output for `edges` and `dino`) and uploaded. A look lists the groups it reads in `LookInfo.fields`; `render()` throws `FieldsMissing` until they are all there.
 - **Per slider change** (`render`): one draw of one fragment shader at 1024 x 1024 into an `RGBA8` texture, `generateMipmap`, one trilinear draw into the canvas. About 1 ms on an Apple M3 for every preset (table below). Programs are compiled on first use per (effect, style) and cached.
+- **Compose** (`render2`, M8, engine.md §6.5): looks A and B into two `RGBA8` layer targets (the union of their groups bound), then one pass writes C = lerp(A, X, α·m) into the same render target, so preview and export give C; `toBitmap(size, 'a' | 'b')` reads a layer.
+- **Field views** (`drawField`, M8, §4.4): one field through a fixed colour map into its own view target (with mips), then into the canvas. The render target is not touched, so export still gives the look.
 - **Export** reads the same 1024 texture back (`readPixels`, rows flipped to image order). The preview, the avatar rail and the PNG are all downscales of that one image, so they never disagree.
 
 | File | What it does |
@@ -31,7 +33,7 @@ flowchart LR
 | `render/derive.worker.ts` | The worker shell around `derive-host.ts` |
 | `render/fields/` | The field groups: `types.ts` (`GroupFields`, `GroupTexture`, `GroupFn`), `index.ts` (`GROUPS`), one file per group (`edges.ts` built; `relief`, `tone`, `fourier` by U4b and `dino` by U4c, stubs until then) |
 | `render/renderer.ts` | The `Renderer` contract: WebGL2 context, textures (base and groups, fixed texture units), program cache, off-screen target, export, context loss |
-| `render/shaders/` | Full-screen triangle and the blit to the canvas |
+| `render/shaders/` | Full-screen triangle, the blit to the canvas, the field view and compose passes (M8) |
 | `effects/meta.ts` | `EFFECTS`: params, presets and `when` for the UI (pure data) |
 | `effects/programs.ts` | Params -> (program variant, uniforms) per effect |
 | `effects/shaders/common.glsl` | Pixel coordinates, texel reads, sub-sample interpolation, `comp`, `ramp3`, `finish`, `shade`, grating tests, `lines`, scene lines |
@@ -59,11 +61,13 @@ T3's `lumN` uses `percentile()` from `core/numeric.ts` (selection, not a full so
 
 ## Adding an effect (or a style)
 
+Looks after v0 follow [`effects/README.md`](../effects/README.md) ("How to add a look": `lookProgram`, the uniform rule, the family files). The steps below are for v0's four looks and their `#define` styles.
+
 1. **Reference first.** Add the look to `explore/appref/render.py` (a style function for an existing effect, or a new effect in `EFFECTS` with defaults and presets), with a port-regression test against the lab code in `explore/tests/test_render.py` (bit-exact, or within 1/255 with a reason).
 2. **Golden.** Add one entry per new shader path to the golden registry (`tools/export_fixtures.py` docstring): `V0_GOLDENS` there for v0's four looks, or the `GOLDENS` of the family's `explore/appref/looks_<family>.py` for a new look (optionally with a subject mode). Re-render: `uv run --project explore python tools/export_fixtures.py --goldens a` (and `b`, `c` where the look has goldens). Existing goldens must come out byte-identical; commit the new PNGs and the `golden/index*.json`.
 3. **Metadata.** Add params, presets, `when` and `unit` to `effects/meta.ts` (`Param.default` is the default look; `presets[0]` has `params: {}`; defaults and preset values sit on the `step` grid), and the spec table in `docs/spec/effects.md`.
 4. **Shader.** New `effects/shaders/<effect>.frag.glsl` (or a new `#if STYLE_<NAME>` branch). Use the `common.glsl` helpers; declare one uniform per param it reads.
-5. **Program.** Add an `EffectProgram` to `effects/programs.ts`: `variant()` returns the cache key and the one-hot defines, `uniforms()` maps params to uniforms by id. `programs.test.ts` fails if a declared uniform is not set (or the reverse), if a hidden param leaks into the uniforms, or if an active param is not wired.
+5. **Program.** Add an `EffectProgram` to the family's `effects/families/<family>.gl.ts` (`effects/programs.ts` is only the index): `variant()` returns the cache key and the one-hot defines, `uniforms()` maps params to uniforms by id. `programs.test.ts` fails if a declared uniform is not set (or the reverse), if a hidden param leaks into the uniforms, or if an active param is not wired.
 6. **Parity.** `src/effects/goldens.test.ts` fails until fixture `a` has a golden for every program variant and every select / boolean value the shader sees (so step 2 cannot be skipped); add the preset to `ALL_PRESETS` in `tests/parity/page.ts` if it is new. Run the parity tests and look at the contact sheet (below).
 
 ## Tests and measurements

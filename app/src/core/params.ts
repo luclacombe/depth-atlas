@@ -168,17 +168,19 @@ function checkValue(p: Param, v: unknown): Omit<ParamProblem, 'param'> | undefin
 
 // ---- URL hash: `e=<look>&p=<base64url(JSON params)>`, M5: `&s=scene|object` (no leading '#'; engine.md §6.4) ----
 
-function toBase64Url(s: string): string {
+/** UTF-8 text as base64url without padding (v0's `p`; the recipe codec uses it too). */
+export function toBase64Url(s: string): string {
   const bytes = new TextEncoder().encode(s);
   let bin = '';
   for (const b of bytes) bin += String.fromCharCode(b);
   return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
 
-function fromBase64Url(s: string): string {
+/** The inverse of toBase64Url. Throws on bad base64 or bad UTF-8 (callers treat both as an unreadable link). */
+export function fromBase64Url(s: string): string {
   const b64 = s.replace(/-/g, '+').replace(/_/g, '/') + '='.repeat((4 - (s.length % 4)) % 4);
   const bin = atob(b64);
-  return new TextDecoder().decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)));
+  return new TextDecoder('utf-8', { fatal: true }).decode(Uint8Array.from(bin, (c) => c.charCodeAt(0)));
 }
 
 /** Hash fragment (without '#') that restores look + params + subject mode. Never contains the image. */

@@ -60,6 +60,10 @@
   {
    "name": "bandHigh",
    "length": 4096
+  },
+  {
+   "name": "spectrum",
+   "length": 4096
   }
  ],
  "n": 64

@@ -17,6 +17,28 @@ export interface FieldInputs {
   dino: Features;
 }
 
+/** M8 (engine.md §4.4): the fields a field view can show, each through a fixed colour map. */
+export const FIELD_VIEWS = ['depth', 'eq', 'mask', 'normals', 'edges', 'dino', 'spectrum'] as const;
+export type FieldView = (typeof FIELD_VIEWS)[number];
+
+/** M8 (engine.md §6.5): how look B combines with look A, C = lerp(A, X, α·m). */
+export const BLEND_MODES = ['chroma', 'multiply', 'over'] as const;
+/** m = 1, the mask, or 1 - mask. */
+export const BLEND_WHERE = ['all', 'subject', 'background'] as const;
+export type BlendMode = (typeof BLEND_MODES)[number];
+export type BlendWhere = (typeof BLEND_WHERE)[number];
+/** One look of a compose, with resolved params. */
+export interface Layer {
+  look: LookId;
+  params: Params;
+}
+/** mix = α, 0..1. */
+export interface Blend {
+  mode: BlendMode;
+  where: BlendWhere;
+  mix: number;
+}
+
 // One WebGL2 context per renderer, bound to the preview canvas it was created with.
 // Every render happens at REF_SIZE off-screen; everything else is a downscale of that one image.
 export type CreateRenderer = (canvas: HTMLCanvasElement) => Renderer; // throws WebGL2Unavailable
@@ -28,10 +50,27 @@ export interface Renderer {
   hasFields(group: FieldGroup): boolean;
   /** Renders at REF_SIZE, draws a downscale into the canvas. M5: throws FieldsMissing if a group was not added. */
   render(look: LookId, params: Params): void;
-  toBitmap(size: number): Promise<ImageBitmap>; // downscale of the last render (avatar rail)
-  exportPNG(size: number): Promise<Blob>; // last render as PNG, size <= REF_SIZE
+  /** Downscale of the last render or render2 (avatar rail). M8: after render2, `layer` gives A or B alone. */
+  toBitmap(size: number, layer?: 'a' | 'b'): Promise<ImageBitmap>;
+  exportPNG(size: number): Promise<Blob>; // last render (or render2) as PNG, size <= REF_SIZE
   dispose(): void;
 }
+
+/**
+ * Renderer with the M8 additions (engine.md §4.4, §6.5), which the engine needs. Apart from Renderer only while the
+ * v0 UI draws without the engine: its test fake implements Renderer, and the M8 UI unit folds the two together.
+ */
+export interface EngineRenderer extends Renderer {
+  /** A and B into two layer targets, then C = lerp(A, X, α·m) into the render target. Throws FieldsMissing for the
+   * first look (A, then B) that reads a group not added. */
+  render2(a: Layer, b: Layer, blend: Blend): void;
+  /** Draws one field into the canvas; false, drawing nothing, when it cannot (its group is missing, no photo yet,
+   * context lost). Never touches the last render, which toBitmap and exportPNG keep giving. */
+  drawField(view: FieldView): boolean;
+  /** Exactly the views drawField would draw now. */
+  fieldViews(): FieldView[];
+}
+export type CreateEngineRenderer = (canvas: HTMLCanvasElement) => EngineRenderer; // throws WebGL2Unavailable
 
 /** Thrown by CreateRenderer when the browser has no WebGL2. The UI shows a plain message instead of the drop zone. */
 export class WebGL2Unavailable extends Error {

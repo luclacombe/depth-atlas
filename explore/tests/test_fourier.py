@@ -55,6 +55,14 @@ def test_flat_fields_are_finite():
     assert np.isfinite(F.relief(flat, flat, mask)).all()  # no subject: zero std, the detail term is 0
 
 
+def test_spectrum_view():
+    """Zero frequency at the centre (0: DC is removed), scaled to a max of 1, point-symmetric about the centre
+    (the spectrum of a real image is Hermitian, so |F(-k)| = |F(k)|)."""
+    s = F.spectrum_view(F.spectrum(smooth()))
+    assert s[32, 32] == 0 and s.max() == 1 and s.min() >= 0
+    np.testing.assert_allclose(s[1:, 1:], s[1:, 1:][::-1, ::-1], atol=1e-12)
+
+
 def test_clip_limit_is_at_least_one():
     """cv2 raises the 16-bit clip limit to 1: at 1024 px, clip 2.0 and 2.5 both give limit 1, unlike clip 0."""
     rng = np.random.default_rng(1)
