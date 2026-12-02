@@ -1,0 +1,60 @@
+# The npm package `depth-atlas` (local/, docs/spec/local.md §8, §9), built and packed on a tag `local-v<version>`.
+# For now it ends in `npm publish --dry-run --provenance`: everything a release does except uploading, so the
+# pipeline is proven before the first real one. To release, drop --dry-run once npm trusted publishing is set up
+# for this repository (docs/spec/engine.md, Owner action 2: no token is stored, the workflow's OIDC identity signs
+# the provenance). Can also be started by hand for a dry run on a branch.
+# Actions are pinned to commit SHAs (tag in the comment).
+name: Publish local
+
+on:
+  push:
+    tags: ['local-v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write # npm provenance: the OIDC token that says which workflow built the package
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version-file: .nvmrc
+          registry-url: https://registry.npmjs.org
+          cache: npm
+          cache-dependency-path: |
+            app/package-lock.json
+            local/package-lock.json
+
+      # the local build of the app comes from app/'s sources and dependencies
+      - run: npm ci
+        working-directory: app
+
+      - run: npm ci
+        working-directory: local
+
+      - name: The tag names the version in package.json
+        if: github.ref_type == 'tag'
+        working-directory: local
+        run: |
+          version=$(node -p "require('./package.json').version")
+          test "$GITHUB_REF_NAME" = "local-v$version" || { echo "tag $GITHUB_REF_NAME, package.json says $version"; exit 1; }
+
+      - run: npm run check
+        working-directory: local
+
+      # prepack builds the CLI and the app; the listing shows what a release would contain
+      - name: What the package contains
+        working-directory: local
+        run: npm pack --dry-run
+
+      - name: Publish (dry run)
+        working-directory: local
+        run: npm publish --dry-run --provenance --access public
