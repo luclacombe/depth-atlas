@@ -53,9 +53,9 @@ describe('LOOKS index', () => {
     for (const e of EFFECTS) expect(LOOKS).toContain(e);
     expect(EFFECTS.map((e) => e.presets.map((p) => p.id))).toEqual([
       ['sunset', 'subject', 'raw'],
-      ['sunset', 'mono', 'accent', 'radial', 'rgb', 'dots', 'woven'],
+      ['sunset', 'mono', 'accent', 'radial', 'rgb', 'dots', 'woven', 'fringes', 'fringes-accent'],
       ['muted', 'butter_brick', 'sunset_cycle', 'coral'],
-      ['mono', 'accent'],
+      ['mono', 'accent', 'sunset'],
     ]);
   });
 

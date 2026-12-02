@@ -1,0 +1,10 @@
+[
+  {
+    "file": "ink__object.png",
+    "effect": "ink",
+    "preset": "default",
+    "overrides": {},
+    "size": 512,
+    "subject": "object"
+  }
+]

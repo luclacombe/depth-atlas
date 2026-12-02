@@ -100,6 +100,7 @@ GOLDENS_FULL = [
     ("moire__rgb", "moire", "rgb", {}),
     ("moire__dots", "moire", "dots", {}),
     ("moire__woven", "moire", "woven", {}),
+    ("moire__fringes", "moire", "fringes", {}),
     ("bands__k3", "bands", "muted", {}),
     ("bands__k4", "bands", "sunset_cycle", {}),
     ("topo__two-tone", "topo", "mono", {}),

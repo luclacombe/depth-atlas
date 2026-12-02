@@ -1,4 +1,4 @@
-// Every preset compiles and renders a real picture (effects.md §6: all 16 presets). The parity goldens cover one
+// Every preset compiles and renders a real picture (effects.md §6: v0's 16 presets, plus topo sunset from L2 and moiré fringes and fringes-accent from L5). The parity goldens cover one
 // preset per shader path; this covers the rest (colour presets on the same paths) on fixture b.
 // CONTACT_DIR=<dir> also writes each render as <dir>/<effect>-<preset>.png (for a contact sheet).
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -7,9 +7,9 @@ import { expect, test } from '@playwright/test';
 import { decodePng } from '../lib/png';
 import { ALL_PRESETS, invoke, openParity } from './page';
 
-test('all 16 presets render on fixture b', async ({ page }) => {
+test('all 19 v0-look presets render on fixture b', async ({ page }) => {
   test.setTimeout(180_000);
-  expect(ALL_PRESETS).toHaveLength(16);
+  expect(ALL_PRESETS).toHaveLength(19);
   await openParity(page);
   const dir = process.env.CONTACT_DIR;
   if (dir) mkdirSync(dir, { recursive: true });

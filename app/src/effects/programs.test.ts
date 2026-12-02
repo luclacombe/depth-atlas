@@ -32,8 +32,11 @@ const declared = (src: string) =>
 /** A valid value for the param that differs from `v`. */
 function other(p: Param, v: ParamValue): ParamValue {
   switch (p.kind) {
-    case 'number':
-      return v === p.min ? p.max : p.min;
+    case 'number': {
+      // The grid value nearest the middle, else min: not max, since an angle's max (az 180) is its min (-180).
+      const mid = p.min + Math.round((p.max - p.min) / 2 / p.step) * p.step;
+      return v === mid ? p.min : mid;
+    }
     case 'color':
       return v === '#123456' ? '#654321' : '#123456';
     case 'select':
@@ -120,6 +123,7 @@ describe('shader inputs', () => {
       STYLE_RGB: 0,
       STYLE_DOTS: 1,
       STYLE_WOVEN: 0,
+      STYLE_FRINGES: 0,
     });
     const topo = EFFECTS.find((e) => e.id === 'topo')!;
     expect(shaderInputs('topo', resolveParams(topo, 'mono')).variant.defines).toEqual({
@@ -131,7 +135,7 @@ describe('shader inputs', () => {
   it('unknown styles and colour counts are not implemented', () => {
     const moire = EFFECTS.find((e) => e.id === 'moire')!;
     const bands = EFFECTS.find((e) => e.id === 'bands')!;
-    const bad = { ...resolveParams(moire), style: 'fringes' };
+    const bad = { ...resolveParams(moire), style: 'nope' };
     expect(() => shaderInputs('moire', bad)).toThrow(EffectNotImplemented);
     expect(isImplemented('moire', bad)).toBe(false);
     expect(isImplemented('bands', { ...resolveParams(bands), k: '5' })).toBe(false);

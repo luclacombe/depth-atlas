@@ -67,13 +67,15 @@ export function invoke<K extends keyof ParityApi>(
   ) as Promise<Awaited<ReturnType<ParityApi[K]>>>;
 }
 
-/** Every preset of every effect, in tab order (src/effects/meta.ts; 16 in v0). */
+/** Every preset of every effect, in tab order (src/effects/meta.ts; v0's 16 and topo sunset, plus moiré fringes and fringes-accent). */
 export const ALL_PRESETS: { effect: string; preset: string }[] = [
   ...['sunset', 'subject', 'raw'].map((preset) => ({ effect: 'depth', preset })),
-  ...['sunset', 'mono', 'accent', 'radial', 'rgb', 'dots', 'woven'].map((preset) => ({
-    effect: 'moire',
-    preset,
-  })),
+  ...['sunset', 'mono', 'accent', 'radial', 'rgb', 'dots', 'woven', 'fringes', 'fringes-accent'].map(
+    (preset) => ({
+      effect: 'moire',
+      preset,
+    }),
+  ),
   ...['muted', 'butter_brick', 'sunset_cycle', 'coral'].map((preset) => ({ effect: 'bands', preset })),
-  ...['mono', 'accent'].map((preset) => ({ effect: 'topo', preset })),
+  ...['mono', 'accent', 'sunset'].map((preset) => ({ effect: 'topo', preset })),
 ];
