@@ -95,6 +95,7 @@ export function Home(p: Props) {
             src={lookImage(p.assets, p.selected.id, true)}
             size={768}
             loading="eager"
+            priority
             alt={`${p.selected.label}, drawn on the sample portrait`}
             name={p.selected.label}
             className="w-full rounded-[2px]"
@@ -128,7 +129,7 @@ export function Home(p: Props) {
           {stages.map((s, i) => (
             <li key={s.field} className="flex flex-col gap-2 rounded-[4px] border bg-(--panel) p-2.5">
               <Thumb src={s.src} alt="" name={s.field} className="w-full rounded-[2px]" />
-              <span className="font-mono text-[11px] text-muted-foreground">
+              <span className="font-mono text-xs text-muted-foreground">
                 {i} → {s.field}
               </span>
               <span className="text-[13px] leading-snug font-medium">{s.name}</span>
@@ -179,7 +180,7 @@ export function Home(p: Props) {
                           on ? 'outline outline-1 outline-(--hi)' : 'outline-none',
                         )}
                       />
-                      <span className="text-[11px] leading-tight lg:text-xs">{l.label}</span>
+                      <span className="text-xs leading-tight">{l.label}</span>
                     </button>
                   );
                 })}

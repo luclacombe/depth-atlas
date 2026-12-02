@@ -18,7 +18,6 @@ import { FieldsMissing, type FieldView } from '@/core/renderer';
 import type { CropBox } from '@/core/signals';
 import type { Task } from '@/core/signals-api';
 import type { Option } from './components/Segmented';
-import { ExportDialog } from './editor/ExportDialog';
 import type { Ask } from './editor/Preview';
 import { ReloadNotice } from './ErrorBoundary';
 import { errorDetail, errorMessage } from './lib/errors';
@@ -26,15 +25,22 @@ import { FINE_POINTER, matches } from './lib/media';
 import { loadSaved, storeSaved, type Saved } from './lib/saved';
 import { fileName, isEdited } from './look';
 import { fromRecipe, recipeFromHash, recipeFromText, toRecipe } from './recipe';
-import { Crop } from './screens/Crop';
-import { Editor } from './screens/Editor';
-import { FirstRun } from './screens/FirstRun';
 import { Home } from './screens/Home';
 import { Session, wantKey, type Download, type PhotoResult, type Status, type Want } from './session';
 import { initialState, reducer, sceneOf, type Scene, type State } from './state';
 import type { AppDeps, EngineKit } from './types';
 
 const Library = lazy(() => import('./screens/Library'));
+// Only Home is in the main chunk (its first paint is what a visitor waits for). The other screens load with the
+// engine, which starts when the user picks a photo; none is needed before that.
+const cropChunk = () => import('./screens/Crop');
+const runChunk = () => import('./screens/FirstRun');
+const editorChunk = () => import('./screens/Editor');
+const exportChunk = () => import('./editor/ExportDialog');
+const Crop = lazy(() => cropChunk().then((m) => ({ default: m.Crop })));
+const FirstRun = lazy(() => runChunk().then((m) => ({ default: m.FirstRun })));
+const Editor = lazy(() => editorChunk().then((m) => ({ default: m.Editor })));
+const ExportDialog = lazy(() => exportChunk().then((m) => ({ default: m.ExportDialog })));
 
 /** A photo that is not ready after this long gets the first-run screen; a cached one opens the editor directly. */
 const RUN_AFTER_MS = 1000;
@@ -117,6 +123,8 @@ export function App({ deps }: { deps: AppDeps }) {
   const starting = useRef<Promise<Kit> | undefined>(undefined);
   const declined = useRef<(w: Want, downloads: Download[]) => void>(() => {});
   const ensure = useCallback(() => {
+    if (!starting.current)
+      void Promise.all([cropChunk(), runChunk(), editorChunk(), exportChunk()]).catch(() => {});
     starting.current ??= deps
       .loadEngine()
       .then((k) => {
@@ -527,105 +535,108 @@ export function App({ deps }: { deps: AppDeps }) {
           busy={opening}
         />
       )}
-      {state.stage === 'crop' && state.source && state.crop && (
-        <Crop
-          imageUrl={state.source.url}
-          imageSize={{ width: state.source.bitmap.width, height: state.source.bitmap.height }}
-          initial={state.crop}
-          onChange={(crop) => dispatch({ type: 'cropChanged', crop })}
-          onContinue={() => void openPhoto(state.source!.bitmap, state.crop!)}
-          onBack={() => dispatch({ type: 'go', stage: state.hasPhoto ? 'editor' : 'home' })}
-          busy={opening}
-        />
-      )}
-      {state.stage === 'run' && kit && (
-        <FirstRun
-          canvas={canvas}
-          engine={kit.engine}
-          status={status}
-          photo={running}
-          wasm={kit.session.backend === 'wasm'}
-          drawLook={() => void draw(false)}
-          onDone={() => dispatch({ type: 'photoReady' })}
-          onCancel={() => {
-            kit.session.cancel();
-            setOpening(false);
-            dispatch({ type: 'go', stage: state.source ? 'crop' : 'home' });
-          }}
-          onRetry={() => {
-            const job = kit.session.retry();
-            if (job && running) void follow(kit, running.bitmap, job);
-          }}
-        />
-      )}
-      {state.stage === 'editor' && kit && (
-        <Editor
-          state={state}
-          dispatch={dispatch}
-          looks={looks}
-          families={families}
-          engine={kit.engine}
-          canvas={canvas}
-          status={status}
-          ask={ask}
-          onAnswer={(yes) => kit.session.confirm(yes)}
-          onRetry={() => void kit.session.retry()}
-          views={views}
-          caption={caption}
-          original={original}
-          drawn={drawn}
-          drawnAt={drawnAt}
-          note={
-            note ??
-            (openError !== undefined ? errorMessage(openError) : undefined) ??
-            (renderError === undefined ? undefined : errorMessage(renderError))
-          }
-          subjectFound={kit.session.subjectFound}
-          subjects={subjects}
-          needs={needs}
-          saved={saved.list}
-          onSaved={(s) => {
-            const r = recipeFromText(s.code).recipe;
-            if (r) applyRecipe(r);
-          }}
-          onRemoveSaved={(s) => keep(saved.list.filter((x) => x.name !== s.name))}
-          onSave={
-            saved.available
-              ? (name) =>
-                  keep([
-                    ...saved.list.filter((x) => x.name !== name),
-                    { name, code: encodeCode(toRecipe(sceneOf(state))) },
-                  ])
-              : undefined
-          }
-          recipe={toRecipe(sceneOf(state))}
-          onApplyRecipe={applyRecipe}
-          onExport={() => setExporting(true)}
-          onHome={() => dispatch({ type: 'go', stage: 'home' })}
-          onNewPhoto={open}
-          onChangeCrop={state.source ? () => dispatch({ type: 'go', stage: 'crop' }) : undefined}
-          assets={deps.assets}
-        />
-      )}
-      {state.stage === 'library' && (
-        <Suspense fallback={null}>
+      <Suspense fallback={null}>
+        {state.stage === 'crop' && state.source && state.crop && (
+          <Crop
+            imageUrl={state.source.url}
+            imageSize={{ width: state.source.bitmap.width, height: state.source.bitmap.height }}
+            initial={state.crop}
+            onChange={(crop) => dispatch({ type: 'cropChanged', crop })}
+            onContinue={() => void openPhoto(state.source!.bitmap, state.crop!)}
+            onBack={() => dispatch({ type: 'go', stage: state.hasPhoto ? 'editor' : 'home' })}
+            busy={opening}
+          />
+        )}
+        {state.stage === 'run' && kit && (
+          <FirstRun
+            canvas={canvas}
+            engine={kit.engine}
+            status={status}
+            photo={running}
+            wasm={kit.session.backend === 'wasm'}
+            drawLook={() => void draw(false)}
+            onDone={() => dispatch({ type: 'photoReady' })}
+            onCancel={() => {
+              kit.session.cancel();
+              setOpening(false);
+              dispatch({ type: 'go', stage: state.source ? 'crop' : 'home' });
+            }}
+            onRetry={() => {
+              const job = kit.session.retry();
+              if (job && running) void follow(kit, running.bitmap, job);
+            }}
+          />
+        )}
+        {state.stage === 'editor' && kit && (
+          <Editor
+            state={state}
+            dispatch={dispatch}
+            looks={looks}
+            families={families}
+            engine={kit.engine}
+            canvas={canvas}
+            status={status}
+            ask={ask}
+            onAnswer={(yes) => kit.session.confirm(yes)}
+            onRetry={() => void kit.session.retry()}
+            views={views}
+            caption={caption}
+            original={original}
+            drawn={drawn}
+            drawnAt={drawnAt}
+            note={
+              note ??
+              (openError !== undefined ? errorMessage(openError) : undefined) ??
+              (renderError === undefined ? undefined : errorMessage(renderError))
+            }
+            subjectFound={kit.session.subjectFound}
+            subjects={subjects}
+            needs={needs}
+            saved={saved.list}
+            onSaved={(s) => {
+              const r = recipeFromText(s.code).recipe;
+              if (r) applyRecipe(r);
+            }}
+            onRemoveSaved={(s) => keep(saved.list.filter((x) => x.name !== s.name))}
+            onSave={
+              saved.available
+                ? (name) =>
+                    keep([
+                      ...saved.list.filter((x) => x.name !== name),
+                      { name, code: encodeCode(toRecipe(sceneOf(state))) },
+                    ])
+                : undefined
+            }
+            recipe={toRecipe(sceneOf(state))}
+            onApplyRecipe={applyRecipe}
+            onExport={() => setExporting(true)}
+            onHome={() => dispatch({ type: 'go', stage: 'home' })}
+            onNewPhoto={open}
+            onChangeCrop={state.source ? () => dispatch({ type: 'go', stage: 'crop' }) : undefined}
+            assets={deps.assets}
+          />
+        )}
+        {state.stage === 'library' && (
           <Library
             store={deps.store}
             models={models}
             assets={deps.assets}
             onBack={() => dispatch({ type: 'go', stage: state.back })}
           />
-        </Suspense>
-      )}
-      {kit && (
-        <ExportDialog
-          open={exporting}
-          onOpenChange={setExporting}
-          engine={kit.engine}
-          suggestedName={exportName}
-          lookLabel={title}
-        />
-      )}
+        )}
+      </Suspense>
+      {/* its own boundary: the dialog's chunk arriving never blanks the screen under it */}
+      <Suspense fallback={null}>
+        {kit && (
+          <ExportDialog
+            open={exporting}
+            onOpenChange={setExporting}
+            engine={kit.engine}
+            suggestedName={exportName}
+            lookLabel={title}
+          />
+        )}
+      </Suspense>
     </div>
   );
 }

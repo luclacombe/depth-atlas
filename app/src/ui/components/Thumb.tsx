@@ -11,9 +11,11 @@ interface Props {
   size?: number;
   className?: string;
   loading?: 'lazy' | 'eager';
+  /** The page's largest image (the home hero): fetched first. */
+  priority?: boolean;
 }
 
-export function Thumb({ src, alt, name, size = 256, className, loading = 'lazy' }: Props) {
+export function Thumb({ src, alt, name, size = 256, className, loading = 'lazy', priority }: Props) {
   const [missing, setMissing] = useState<string>();
   if (missing === src)
     return (
@@ -36,6 +38,7 @@ export function Thumb({ src, alt, name, size = 256, className, loading = 'lazy' 
       width={size}
       height={size}
       loading={loading}
+      fetchPriority={priority ? 'high' : undefined}
       decoding="async"
       onError={() => setMissing(src)}
       className={cn('aspect-square bg-(--panel) object-cover', className)}
