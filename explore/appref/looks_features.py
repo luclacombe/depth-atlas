@@ -78,7 +78,7 @@ LOOKS = {
                            {"default": {}, "muted": dict(saturation=0.5, bg="#0d1117")}),
     "dino-blocks": C.Look(dino_blocks, dict(**_COLOUR, bg="#000000"), {"default": {}, "shifted": dict(hue=200)}),
     "dino-clay": C.Look(dino_clay, dict(az=-144, el=33, **_COLOUR, bump=1.0, bg="#08080c"),
-                        {"default": {}, "side": dict(az=179, el=20)}),
+                        {"default": {}, "side": dict(az=180, el=20)}),
     "dino-moire": C.Look(dino_moire, {"lambda": 5.0, "K": 10.0, **_COLOUR, "bg": "#000000"},
                          {"default": {}, "fine": {"lambda": 3.5, "K": 14.0}}),
     "dino-topo": C.Look(dino_topo, dict(n=28, **_COLOUR, width=1.2, base=0.15, bg="#06060a"),

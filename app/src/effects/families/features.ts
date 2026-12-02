@@ -66,9 +66,7 @@ export const DINO_CLAY: LookInfo = {
   params: [azParam(-144), elParam(33), ...colour(), bumpParam(), bgParam('#08080c')],
   presets: [
     { id: 'default', label: 'Default', params: {} },
-    // looks.md says az 180; 179 is the same light to the eye, and programs.test.ts swaps az for its other end (-180)
-    // to prove it is wired, which at 180 is the same light and would read as "az changes nothing"
-    { id: 'side', label: 'Side', params: { az: 179, el: 20 } },
+    { id: 'side', label: 'Side', params: { az: 180, el: 20 } },
   ],
 };
 
