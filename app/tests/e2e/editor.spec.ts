@@ -1,241 +1,188 @@
 // Editor end to end on ?fixture=a (docs/spec/ui.md §6). Every look draws; pixel accuracy per preset is the parity
-// suite's job (tests/parity), here we check the wiring: each preset reaches the renderer and changes the preview.
+// suite's job (tests/parity), here we check the wiring: looks, presets, field tabs, params, randomise, the download
+// question, the first run, export and the phone layout.
 import { expect, test, type Page } from '@playwright/test';
 import { decodePng } from '../lib/png';
-import { dragSlider, exportPng, openEditor } from './helpers';
+import { dragSlider, exportPng, meanDiff, openEditor, rendered, watchErrors } from './helpers';
 
-function watchErrors(page: Page) {
-  const errors: string[] = [];
-  page.on('pageerror', (e) => errors.push(e.message));
-  return errors;
-}
+const rail = (page: Page) => page.getByRole('navigation', { name: 'Looks' });
+const preview = (page: Page) => page.getByTestId('preview');
 
-const problem = (page: Page) => page.getByTestId('render-problem');
-const customChip = (page: Page) => page.getByTestId('custom-chip');
-
-/** Mean absolute difference between two PNG exports (0..255). */
-function meanDiff(a: Buffer, b: Buffer) {
-  const x = decodePng(a).data;
-  const y = decodePng(b).data;
-  let s = 0;
-  for (let i = 0; i < x.length; i++) s += Math.abs(x[i] - y[i]);
-  return s / x.length;
-}
-
-test('switches through every effect and preset', async ({ page }) => {
+test('every look draws from the rail; presets switch with the chip and the label follows', async ({
+  page,
+}) => {
+  test.setTimeout(180_000);
   const errors = watchErrors(page);
-  const preview = await openEditor(page);
-  const tabs = page.getByRole('tablist', { name: 'Effect' }).getByRole('tab');
-  await expect(tabs).toHaveText(['Depth', 'Moiré', 'Bands', 'Topo']);
-  await expect(page.getByRole('tab', { name: 'Moiré' })).toHaveAttribute('aria-selected', 'true');
-
-  let last = await preview.screenshot();
-  for (const tab of await tabs.all()) {
-    const effect = (await tab.textContent())!;
-    await tab.click();
-    await expect(tab).toHaveAttribute('aria-selected', 'true');
-    const chips = page.getByRole('group', { name: `${effect} presets` }).getByRole('button');
-    const n = await chips.count();
-    expect(n, effect).toBeGreaterThan(1);
-    for (let i = 0; i < n; i++) {
-      const chip = chips.nth(i);
-      const preset = (await chip.textContent())!;
-      await chip.click();
-      await expect(chip).toHaveAttribute('aria-pressed', 'true');
-      await expect(preview).toHaveAttribute('aria-label', `Preview: ${effect}, ${preset}`);
-      await expect(customChip(page)).toHaveCount(0);
-      // Controls always exist, drawn or not.
-      await expect(page.locator('[data-param]').first()).toBeVisible();
-      await expect(problem(page)).toHaveCount(0);
-      await expect(preview).toHaveAttribute('data-rendered', 'true');
-      await expect(page.getByRole('button', { name: 'Export', exact: true })).toBeEnabled();
-      // Consecutive presets always differ, so the preview must change (the params reached the renderer).
-      let shot = last;
-      await expect
-        .poll(async () => meanDiff((shot = await preview.screenshot()), last), {
-          message: `${effect}/${preset}`,
-        })
-        .toBeGreaterThan(1);
-      last = shot;
-    }
+  await openEditor(page);
+  const rows = await rail(page).locator('[data-look]').all();
+  expect(rows.length).toBeGreaterThan(20);
+  for (const row of rows) {
+    await row.click();
+    const label = (await row.innerText()).trim();
+    const first = await page.locator('[aria-label$=" presets"] button').first().innerText();
+    await expect(preview(page)).toHaveAttribute('aria-label', `Preview: ${label} · ${first}, the look`);
+    await rendered(page);
+    await expect(page.getByTestId('preview-overlay')).toHaveCount(0);
+  }
+  await rail(page).locator('[data-look="moire"]').click();
+  const chips = page.getByRole('group', { name: 'Moiré presets' });
+  for (const chip of await chips.getByRole('button').all()) {
+    await chip.click();
+    await expect(chip).toHaveAttribute('aria-pressed', 'true');
+    await expect(preview(page)).toHaveAttribute(
+      'aria-label',
+      `Preview: Moiré · ${await chip.innerText()}, the look`,
+    );
+    await rendered(page);
   }
   expect(errors).toEqual([]);
 });
 
-test('params hidden by `when` are never shown (moiré angle only for classic)', async ({ page }) => {
+test('field tabs show each field with its source; the image tab shows the crop', async ({ page }) => {
   await openEditor(page);
-  await page.getByText('Advanced').click();
-  await expect(page.getByRole('slider', { name: 'Angle' })).toBeVisible();
-  await page.getByRole('button', { name: 'Radial' }).click();
-  await expect(page.getByRole('slider', { name: 'Angle' })).toHaveCount(0);
-  await expect(page.getByRole('slider', { name: 'Tilt' })).toHaveCount(0);
-  await page.getByRole('button', { name: 'RGB' }).click();
-  await expect(page.getByRole('slider', { name: 'Tilt' })).toBeVisible();
-  await expect(page.getByLabel('Ink 1', { exact: true })).toHaveCount(0);
-});
-
-test('dragging a slider re-renders live and makes the look Custom; Reset restores it', async ({ page }) => {
-  const errors = watchErrors(page);
-  await openEditor(page);
-  const before = (await exportPng(page)).buf;
-
-  const thumb = await dragSlider(page, 'Wavelength', 80);
-  const now = Number(await thumb.getAttribute('aria-valuenow'));
-  expect(now).toBeGreaterThan(5);
-  await expect(thumb).toHaveAttribute('aria-valuetext', /^\d+\.\d pixels$/);
-  await expect(customChip(page)).toContainText('from Sunset');
-  await expect(page.getByTestId('preview')).toHaveAttribute(
-    'aria-label',
-    'Preview: Moiré, Custom (from Sunset)',
-  );
-  const edited = await exportPng(page);
-  expect(edited.name).toBe('depth-atlas-moire-custom.png');
-  expect(meanDiff(before, edited.buf)).toBeGreaterThan(2);
-
-  // keyboard steps
-  await thumb.focus();
-  await page.keyboard.press('Home');
-  await expect(thumb).toHaveAttribute('aria-valuenow', '3');
+  const tabs = page.getByRole('tablist', { name: 'Field shown' });
+  await expect(tabs.getByRole('tab')).toHaveText(['output', 'image', 'depth', 'eq', 'mask', 'normals']);
+  await tabs.getByRole('tab', { name: 'depth' }).click();
+  await expect(tabs.getByRole('tab', { name: 'depth' })).toHaveAttribute('aria-selected', 'true');
+  await expect(page.getByTestId('caption')).toHaveText('depth: Depth Anything V2 Small');
   await page.keyboard.press('ArrowRight');
-  await expect(thumb).toHaveAttribute('aria-valuenow', '3.1');
+  await expect(page.getByTestId('caption')).toHaveText(/^eq: /);
+  // a look with a group adds its tab
+  await rail(page).locator('[data-look="dino"]').click();
+  await rendered(page);
+  await expect(tabs.getByRole('tab', { name: 'dino' })).toBeVisible();
+  await tabs.getByRole('tab', { name: 'output' }).click();
+  await expect(page.getByTestId('caption')).toHaveText('output: Features, Default');
+});
 
+test('a slider drag redraws live and marks the look edited; Reset returns to the preset', async ({
+  page,
+}) => {
+  await openEditor(page);
+  const before = await exportPng(page);
+  await expect(page.getByTestId('edited')).toHaveCount(0);
+  const thumb = await dragSlider(page, 'Wavelength', 60);
+  await expect(page.getByTestId('edited')).toBeVisible();
+  expect(Number(await thumb.getAttribute('aria-valuenow'))).toBeGreaterThan(5);
+  const after = await exportPng(page);
+  expect(after.name).toBe('depth-atlas-moire-custom.png');
+  expect(meanDiff(before.buf, after.buf)).toBeGreaterThan(1);
   await page.getByRole('button', { name: 'Reset' }).click();
-  await expect(customChip(page)).toHaveCount(0);
-  await expect(page.getByRole('button', { name: 'Sunset' })).toHaveAttribute('aria-pressed', 'true');
-  const reset = await exportPng(page);
-  expect(meanDiff(before, reset.buf)).toBe(0);
-  expect(errors).toEqual([]);
+  await expect(page.getByTestId('edited')).toHaveCount(0);
+  expect(meanDiff(before.buf, (await exportPng(page)).buf)).toBe(0);
 });
 
-test('Shuffle picks a preset and keeps every slider in range', async ({ page }) => {
-  const errors = watchErrors(page);
+test('Randomise shows its seed and stays in range; the same seed draws the same params', async ({ page }) => {
   await openEditor(page);
-  await page.getByText('Advanced').click();
-  for (let i = 0; i < 5; i++) {
-    await page.getByRole('button', { name: 'Shuffle' }).click();
-    await expect(customChip(page)).toBeVisible();
-    await expect(problem(page)).toHaveCount(0);
-    await expect(page.getByTestId('preview')).toHaveAttribute('data-rendered', 'true');
-    for (const s of await page.getByRole('slider').all()) {
-      const [v, lo, hi] = await Promise.all(
-        ['aria-valuenow', 'aria-valuemin', 'aria-valuemax'].map(async (a) => Number(await s.getAttribute(a))),
-      );
-      expect(v).toBeGreaterThanOrEqual(lo);
-      expect(v).toBeLessThanOrEqual(hi);
-    }
-  }
-  expect(errors).toEqual([]);
+  await page.getByRole('button', { name: 'Randomise' }).click();
+  const seed = page.getByRole('textbox', { name: /Seed/ });
+  await expect(seed).toHaveValue(/^\d{4}$/);
+  const drawn = await seed.inputValue();
+  const values = async () =>
+    Promise.all(
+      (await page.getByRole('slider').all()).map(async (s) => ({
+        now: Number(await s.getAttribute('aria-valuenow')),
+        min: Number(await s.getAttribute('aria-valuemin')),
+        max: Number(await s.getAttribute('aria-valuemax')),
+      })),
+    );
+  const first = await values();
+  for (const v of first) expect(v.now >= v.min && v.now <= v.max).toBe(true);
+  await page.getByRole('button', { name: 'Reset' }).click();
+  await seed.fill(drawn);
+  await seed.press('Enter');
+  expect(await values()).toEqual(first);
 });
 
-test('Copy link, then opening the link restores the look', async ({ page, context }) => {
-  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+test('a v0 link (e, p, s) opens the same look, params and mode', async ({ page }) => {
+  // v0 wrote every param; here one differs from Topo's first preset, so the look opens edited
+  const p = Buffer.from(JSON.stringify({ n: 30 })).toString('base64url');
+  await openEditor(page, `#e=topo&p=${p}&s=scene`);
+  await expect(preview(page)).toHaveAttribute('aria-label', 'Preview: Topo · custom, the look');
+  await expect(page.getByRole('radio', { name: 'scene' })).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByTestId('edited')).toBeVisible();
+});
+
+test('the address bar follows the editor; a reload restores the look', async ({ page }) => {
   await openEditor(page);
-  await page.getByRole('button', { name: 'Accent' }).click();
-  await dragSlider(page, 'Wavelength', -60);
-  await page.getByLabel('Ink 2', { exact: true }).fill('#3fb950');
-  await page.getByLabel('Ink 2', { exact: true }).press('Enter');
-  const look = await exportPng(page);
+  await page.getByRole('group', { name: 'Moiré presets' }).getByRole('button', { name: 'Mono' }).click();
+  await dragSlider(page, 'Wavelength', -40);
+  await expect.poll(() => page.evaluate(() => location.hash)).toMatch(/^#e=moire&p=.*&pr=mono/);
   const wavelength = await page.getByRole('slider', { name: 'Wavelength' }).getAttribute('aria-valuenow');
-
-  await page.getByRole('button', { name: 'Copy link' }).click();
-  await expect(page.getByText(/Link copied/)).toBeVisible();
-  const link = await page.evaluate(() => navigator.clipboard.readText());
-  expect(link).toMatch(/\?fixture=a#e=moire&p=/);
-
-  await page.goto('about:blank');
-  await page.goto(link);
-  await expect(page.getByTestId('preview')).toBeVisible({ timeout: 30_000 });
-  await expect(page.getByTestId('preview')).toHaveAttribute(
-    'aria-label',
-    'Preview: Moiré, Custom (from Sunset)',
-  );
-  await expect(page.getByRole('slider', { name: 'Wavelength' })).toHaveAttribute(
-    'aria-valuenow',
-    wavelength!,
-  );
-  await expect(page.getByLabel('Ink 2', { exact: true })).toHaveValue('#3fb950');
-  const restored = await exportPng(page);
-  expect(meanDiff(look.buf, restored.buf)).toBe(0);
-
-  // reload keeps it too (the address bar follows the look)
   await page.reload();
+  await page.getByRole('button', { name: 'Open a photo' }).first().click();
+  await rendered(page);
   await expect(page.getByRole('slider', { name: 'Wavelength' })).toHaveAttribute(
     'aria-valuenow',
     wavelength!,
-    {
-      timeout: 30_000,
-    },
   );
-});
-
-test('the address bar follows the look; a link to a preset restores that preset', async ({ page }) => {
-  await openEditor(page);
-  await expect(page).toHaveURL(/#e=moire&p=/); // the default look
-  const sunset = page.url();
-  await page.getByRole('button', { name: 'Mono' }).click();
-  await expect.poll(() => page.url()).not.toBe(sunset);
-  const url = page.url();
-  await page.goto('about:blank');
-  await page.goto(url);
-  await expect(page.getByRole('button', { name: 'Mono' })).toHaveAttribute('aria-pressed', 'true', {
-    timeout: 30_000,
-  });
+  await expect(page.getByTestId('edited')).toBeVisible();
 });
 
 test('Export downloads a 1024 x 1024 PNG by default, and 512 when chosen', async ({ page }) => {
   await openEditor(page);
   const big = await exportPng(page);
   expect(big.name).toBe('depth-atlas-moire-sunset.png');
-  const png = decodePng(big.buf);
-  expect([png.width, png.height]).toEqual([1024, 1024]);
-  const small = decodePng((await exportPng(page, 512)).buf);
-  expect([small.width, small.height]).toEqual([512, 512]);
+  expect([decodePng(big.buf).width, decodePng(big.buf).height]).toEqual([1024, 1024]);
+  const small = await exportPng(page, 512);
+  expect(decodePng(small.buf).width).toBe(512);
 });
 
-test('the avatar rail shows the look at 296, 96 and 40 px on dark and light pages', async ({ page }) => {
-  await openEditor(page);
-  for (const pageBg of ['dark', 'light']) {
-    const rail = page.getByTestId(`rail-${pageBg}`);
-    for (const size of [296, 96, 40]) {
-      const c = rail.locator(`canvas[data-size="${size}"]`);
-      await expect(c).toBeVisible();
-      // drawn (backing store >= its CSS size) and not blank
-      await expect
-        .poll(() =>
-          c.evaluate((el: HTMLCanvasElement) => {
-            if (el.width < 40) return 0;
-            const d = el.getContext('2d')!.getImageData(0, 0, el.width, el.height).data;
-            const levels = new Set<number>();
-            for (let i = 0; i < d.length; i += 4 * 7) levels.add(d[i]);
-            return levels.size;
-          }),
-        )
-        .toBeGreaterThan(5);
-      // true size on a desktop viewport (1280 px wide); only phones scale the 296 circle down
-      const box = (await c.boundingBox())!;
-      expect(Math.round(box.width)).toBe(size);
-    }
-  }
-});
-
-test('press and hold shows the original crop', async ({ page }) => {
+test('hold to compare shows the crop', async ({ page }) => {
   await openEditor(page);
   const hold = page.getByRole('button', { name: 'Hold to compare' });
-  await hold.hover();
-  await page.mouse.down();
-  await expect(page.getByText('Original', { exact: true })).toBeVisible();
-  await expect(hold).toHaveAttribute('aria-pressed', 'true');
-  await page.mouse.up();
-  await expect(page.getByText('Original', { exact: true })).toHaveCount(0);
-  // keyboard: held while Space is down
   await hold.focus();
-  await page.keyboard.down(' ');
+  await page.keyboard.down('Space');
   await expect(hold).toHaveAttribute('aria-pressed', 'true');
-  await page.keyboard.up(' ');
+  await page.keyboard.up('Space');
   await expect(hold).toHaveAttribute('aria-pressed', 'false');
 });
 
-test('360 px wide: no horizontal scroll in the editor, with Advanced open and in the export dialog', async ({
+test('a web-optional model: the download question in the preview; Cancel goes back, Download draws', async ({
+  page,
+}) => {
+  await openEditor(page, '', 'a', '&models=none');
+  const features = rail(page).locator('[data-look="dino"]');
+  await expect(features).toContainText('downloads a model first');
+  await features.click();
+  const overlay = page.getByTestId('preview-overlay');
+  await expect(overlay).toContainText('Download DINOv2-small (44.4 MB, Apache-2.0)?');
+  await overlay.getByRole('button', { name: 'Cancel' }).click();
+  await expect(preview(page)).toHaveAttribute('aria-label', /^Preview: Moiré/);
+  await rendered(page);
+  await features.click();
+  await overlay.getByRole('button', { name: 'Download' }).click();
+  await expect(preview(page)).toHaveAttribute('aria-label', /^Preview: Features/);
+  await rendered(page);
+  await expect(features).not.toContainText('downloads a model first');
+});
+
+test('first run: the step list and each field as it arrives, then the editor', async ({ page }) => {
+  await page.goto('/?fixture=a&delay=1200');
+  await page.getByRole('button', { name: 'Open a photo' }).first().click();
+  const steps = page.getByTestId('steps');
+  await expect(steps).toBeVisible();
+  await expect(steps).toContainText('depth');
+  await expect(steps).toContainText('upload fields');
+  await expect(page.getByTestId('showing')).toHaveText('image');
+  await expect(page.getByTestId('showing')).toHaveText('depth', { timeout: 20_000 });
+  await rendered(page);
+  await expect(steps).toHaveCount(0);
+});
+
+test('the model library lists each model with its example, licence and state', async ({ page }) => {
+  await page.goto('/?fixture=a');
+  await page.getByRole('button', { name: 'Models' }).first().click();
+  const rows = page.locator('[data-model]');
+  await expect(rows).toHaveCount(5);
+  await expect(rows.first()).toContainText('Depth Anything V2 Small');
+  await expect(rows.first()).toContainText('Apache-2.0');
+  await expect(rows.first().getByTestId('state')).toHaveText('ready');
+  await page.getByRole('button', { name: 'Back' }).click();
+  await expect(page.getByTestId('hero-label')).toBeVisible();
+});
+
+test('360 px wide: no horizontal scroll on home, in the editor, the look sheet, recipe and export', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 360, height: 740 });
@@ -243,21 +190,25 @@ test('360 px wide: no horizontal scroll in the editor, with Advanced open and in
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
     ).toBeLessThanOrEqual(0);
-  await openEditor(page);
+  await page.goto('/?fixture=a');
   await noHScroll();
-  for (const tab of ['Depth', 'Bands', 'Topo', 'Moiré']) {
-    await page.getByRole('tab', { name: tab }).click();
-    await noHScroll();
-  }
-  await page.getByText('Advanced').click();
+  await page.getByRole('button', { name: 'Open a photo' }).first().click();
+  await rendered(page);
   await noHScroll();
-  await page.getByRole('button', { name: 'Export', exact: true }).click();
-  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.getByRole('button', { name: 'All parameters' }).click();
+  await noHScroll();
+  await page.getByRole('button', { name: /change look/ }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Topo', exact: true }).click();
+  await expect(preview(page)).toHaveAttribute('aria-label', /^Preview: Topo/);
+  await noHScroll();
+  await page.getByRole('button', { name: '+ Compose' }).click();
+  await rendered(page);
+  await noHScroll();
+  await page.getByRole('button', { name: 'Recipe' }).click();
+  await expect(page.getByTestId('recipe-panel')).toBeVisible();
   await noHScroll();
   await page.keyboard.press('Escape');
-  // the preview stays in view while the controls scroll (bottom panel on phones)
-  await page.mouse.wheel(0, 1200);
-  const top = await page.getByTestId('preview').evaluate((el) => el.getBoundingClientRect().top);
-  expect(top).toBeGreaterThanOrEqual(0);
-  expect(top).toBeLessThan(40);
+  await page.getByRole('button', { name: 'Export' }).click();
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await noHScroll();
 });

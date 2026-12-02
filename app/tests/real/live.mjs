@@ -56,16 +56,23 @@ await page.getByRole('button', { name: 'Continue' }).click();
 const preview = page.locator('[data-testid="preview"][data-rendered="true"]');
 await preview.waitFor({ timeout: 5 * 60_000 });
 const tReady = Date.now();
-// Every effect tab draws on the real GPU (each compiles its own shader program).
+// Every look draws on the real GPU (each compiles its own shader program); a web-optional model is downloaded
+// when its question shows.
 const looks = {};
-for (const tab of await page.getByRole('tablist', { name: 'Effect' }).getByRole('tab').all()) {
-  await tab.click();
-  await page.waitForTimeout(300);
-  looks[(await tab.textContent()).trim()] =
-    (await page.getByTestId('render-problem').count()) === 0 && (await preview.count()) === 1;
+const rail = page.getByRole('navigation', { name: 'Looks' });
+for (const row of await rail.locator('[data-look]').all()) {
+  const id = await row.getAttribute('data-look');
+  await row.click();
+  const download = page.getByTestId('preview-overlay').getByRole('button', { name: 'Download' });
+  await download.click({ timeout: 2_000 }).catch(() => {});
+  looks[id] = await preview
+    .waitFor({ timeout: 5 * 60_000 })
+    .then(async () => (await page.getByRole('alert').count()) === 0)
+    .catch(() => false);
 }
-await page.getByRole('tab', { name: 'Moiré' }).click();
-await page.getByRole('button', { name: 'Export', exact: true }).click();
+await rail.locator('[data-look="moire"]').click();
+await preview.waitFor();
+await page.getByRole('button', { name: /^Export( PNG)?$/ }).click();
 const [dl] = await Promise.all([
   page.waitForEvent('download'),
   page
@@ -75,7 +82,7 @@ const [dl] = await Promise.all([
 ]);
 const path = await dl.path();
 if (process.env.SAVE_PNG) await dl.saveAs(process.env.SAVE_PNG); // to compare engines by eye
-const backend = await page.locator('main').getAttribute('data-backend');
+const backend = await page.locator('[data-backend]').getAttribute('data-backend');
 console.log(
   JSON.stringify(
     {

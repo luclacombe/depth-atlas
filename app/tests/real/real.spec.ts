@@ -1,6 +1,7 @@
 // Real-browser run (M1 acceptance, not CI): installed Chrome, WebGPU, real models from Hugging Face.
 // 1. Production build under /depth-atlas/ with the CSP: upload a public-domain portrait, get the sunset moiré,
-//    export; cold (empty cache), warm in the same session, and warm after a reload (models from the browser cache).
+//    export; cold (empty cache), warm in the same session, and warm after a reload (models from the browser cache);
+//    a look switch, a features look after its download question, and a compose redraw.
 // 2. ?dev=signals compute() on the fixtures: depth r / mask IoU vs the Python reference for WebGPU, WASM and the
 //    forced WebGPU failure (fallback to a fresh WASM worker).
 // 3. ?dev=signals run(task) for the M5 tasks on fixture c (and a): TEED and DINOv2 r, BiRefNet IoU (engine.md §3.6),
@@ -130,8 +131,44 @@ async function photoToPreview(page: Page, file: string): Promise<number> {
   return Date.now() - t0;
 }
 
+/** ms from a click to the preview drawn again: a base look, a features look (after Download), a compose. */
+async function lookSwitches(page: Page) {
+  const rendered = page.locator('[data-testid="preview"][data-rendered="true"]');
+  const rail = page.getByRole('navigation', { name: 'Looks' });
+  const timed = async (act: () => Promise<void>) => {
+    const t0 = Date.now();
+    await act();
+    await expect(rendered).toBeVisible({ timeout: 5 * 60_000 });
+    return Date.now() - t0;
+  };
+  const lookSwitchMs = await timed(() => rail.locator('[data-look="topo"]').click());
+  const featuresLookMs = await timed(async () => {
+    await rail.locator('[data-look="dino"]').click();
+    const download = page.getByTestId('preview-overlay').getByRole('button', { name: 'Download' });
+    // the question shows only while DINOv2 is not in this browser yet
+    await download.click({ timeout: 5_000 }).catch(() => {});
+  });
+  await rail.locator('[data-look="moire"]').click();
+  await expect(rendered).toBeVisible();
+  const composeMs = await timed(async () => {
+    await page.getByRole('button', { name: '+ Compose' }).click();
+    await page.getByLabel('Look B').selectOption('dino');
+  });
+  // one blend change: the click to two frames later (the redraw happens in the next frame)
+  const composeRedrawMs = await page.evaluate(
+    () =>
+      new Promise<number>((done) => {
+        const t0 = performance.now();
+        document.querySelector<HTMLButtonElement>('[role=radio][aria-checked=false]')!.click();
+        requestAnimationFrame(() => requestAnimationFrame(() => done(Math.round(performance.now() - t0))));
+      }),
+  );
+  await page.getByRole('button', { name: 'Single look' }).click();
+  return { lookSwitchMs, featuresLookMs, composeMs, composeRedrawMs };
+}
+
 async function exportPng(page: Page) {
-  await page.getByRole('button', { name: 'Export', exact: true }).click();
+  await page.getByRole('button', { name: /^Export( PNG)?$/ }).click();
   const [download] = await Promise.all([
     page.waitForEvent('download'),
     page
@@ -160,17 +197,17 @@ test('production build: portrait -> sunset moiré -> export, cold and warm', asy
   report('adapter', { gpu });
 
   const coldMs = await photoToPreview(page, 'plain-lindgren.jpg');
-  const backend = await page.locator('main').getAttribute('data-backend');
+  const backend = await page.locator('[data-backend]').getAttribute('data-backend');
   const { name, png } = await exportPng(page);
   expect(name).toBe('depth-atlas-moire-sunset.png');
   expect([png.width, png.height]).toEqual([1024, 1024]);
 
-  await page.getByRole('button', { name: 'New photo' }).click();
+  const switches = await lookSwitches(page);
   const warmMs = await photoToPreview(page, 'outdoor-fishmonger.jpg');
 
   await page.reload();
   const reloadMs = await photoToPreview(page, 'plain-lindgren.jpg');
-  const backendAfterReload = await page.locator('main').getAttribute('data-backend');
+  const backendAfterReload = await page.locator('[data-backend]').getAttribute('data-backend');
   const heap = await page.evaluate(
     () => (performance as unknown as { memory?: { usedJSHeapSize: number } }).memory?.usedJSHeapSize,
   );
@@ -181,6 +218,7 @@ test('production build: portrait -> sunset moiré -> export, cold and warm', asy
     coldMs,
     warmSameSessionMs: warmMs,
     warmAfterReloadMs: reloadMs,
+    ...switches,
     heapMB: heap && Math.round(heap / 1e6),
     hosts: [...w.hosts],
     csp: w.csp,
