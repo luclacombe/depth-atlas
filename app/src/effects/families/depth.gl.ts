@@ -2,8 +2,9 @@
 // normals is a look after v0: lookProgram, uniforms by the rule (effects/program-kit.ts).
 import depthSrc from '../shaders/depth.frag.glsl?raw';
 import normalsSrc from '../shaders/normals.frag.glsl?raw';
+import reliefSrc from '../shaders/relief.frag.glsl?raw';
 import { EffectNotImplemented, lookProgram, oneHot, str, type EffectProgram } from '../program-kit';
-import { DEPTH, NORMALS } from './depth';
+import { DEPTH, NORMALS, RELIEF } from './depth';
 
 const depth: EffectProgram = {
   info: DEPTH,
@@ -23,4 +24,8 @@ const depth: EffectProgram = {
   },
 };
 
-export const DEPTH_PROGRAMS: EffectProgram[] = [depth, lookProgram(NORMALS, normalsSrc)];
+export const DEPTH_PROGRAMS: EffectProgram[] = [
+  depth,
+  lookProgram(NORMALS, normalsSrc),
+  lookProgram(RELIEF, reliefSrc),
+];

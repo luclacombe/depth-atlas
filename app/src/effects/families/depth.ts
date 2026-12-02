@@ -2,7 +2,7 @@
 // `normals` is the pattern for looks after v0 (effects/README.md): params from effects/params-kit.ts, uniforms by
 // the rule, shader in shaders/normals.frag.glsl, program in depth.gl.ts, twin in explore/appref/looks_depth.py.
 import type { LookInfo } from '@/core/effects';
-import { bgParam, bumpParam } from '../params-kit';
+import { bgParam, bumpParam, paletteParam } from '../params-kit';
 
 export const DEPTH: LookInfo = {
   id: 'depth',
@@ -62,4 +62,28 @@ export const NORMALS: LookInfo = {
   ],
 };
 
-export const DEPTH_LOOKS: LookInfo[] = [DEPTH, NORMALS];
+export const RELIEF: LookInfo = {
+  id: 'relief',
+  label: 'Relief',
+  family: 'depth',
+  fields: ['relief'],
+  main: ['palette', 'invert', 'bg'],
+  formula: ['R = CLAHE(eq + 0.08 · detail(depth))', 'colour = palette(R), or palette(1 − R) inverted'],
+  params: [
+    paletteParam(['grey', 'sunset'], 'grey'),
+    {
+      id: 'invert',
+      label: 'Invert',
+      kind: 'boolean',
+      default: false,
+      hint: 'Swaps near and far.',
+    },
+    bgParam('#000000'),
+  ],
+  presets: [
+    { id: 'default', label: 'Default', params: {} },
+    { id: 'sunset', label: 'Sunset', params: { palette: 'sunset', bg: '#0e0c22' } },
+  ],
+};
+
+export const DEPTH_LOOKS: LookInfo[] = [DEPTH, NORMALS, RELIEF];
