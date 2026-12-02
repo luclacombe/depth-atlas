@@ -11,7 +11,16 @@ import {
   lookProgram,
   rampUniforms,
 } from './program-kit';
-import { azParam, bgParam, bumpParam, elParam, hueParam, num, paletteParam, satParam } from './params-kit';
+import {
+  azParam,
+  bgParam,
+  bumpParam,
+  elParam,
+  hueParam,
+  numParam,
+  paletteParam,
+  satParam,
+} from './params-kit';
 
 const LOOK: LookInfo = {
   id: 'kit',
@@ -20,7 +29,7 @@ const LOOK: LookInfo = {
   fields: [],
   main: ['lambda'],
   params: [
-    num('lambda', 'Wavelength', [4, 16, 0.01], 9),
+    numParam('lambda', 'Wavelength', [4, 16, 0.01], 9),
     {
       id: 'source',
       label: 'Source',
@@ -82,6 +91,11 @@ describe('autoUniforms', () => {
     expect(() => autoUniforms(lone, resolveParams(lone))).toThrow(/az and el/);
     const two = { ...LOOK, params: [...LOOK.params, { ...paletteParam(['grey'], 'grey'), id: 'palette2' }] };
     expect(() => autoUniforms(two, resolveParams(two))).toThrow(/uRamp/);
+    // a param named like a rule uniform (glow's `light` next to az / el) or a field sampler
+    for (const id of ['light', 'relief']) {
+      const bad = { ...LOOK, params: [...LOOK.params, numParam(id, id, [0, 1, 0.01], 0.4)] };
+      expect(() => autoUniforms(bad, resolveParams(bad)), id).toThrow(/sampler/);
+    }
   });
 });
 
@@ -93,6 +107,7 @@ describe('lookProgram', () => {
     expect(prog.uniforms(p)).toMatchObject({ uLambda: 5, uSky: [1, 2, 3] });
     const clash = lookProgram(LOOK, '', () => ({ uLambda: 1 }));
     expect(() => clash.uniforms(p)).toThrow(/uLambda/);
+    expect(() => lookProgram(LOOK, '', () => ({ uT3: 1 })).uniforms(p)).toThrow(/uT3/);
   });
 });
 

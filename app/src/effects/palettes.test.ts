@@ -3,6 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { isHex } from '@/core/color';
+import { LOOKS } from './meta';
 import { MAX_STOPS, PALETTES } from './palettes';
 import { azParam, bgParam, bumpParam, elParam, hueParam, paletteParam, satParam } from './params-kit';
 
@@ -29,6 +30,15 @@ describe('PALETTES', () => {
       ]),
     );
     expect(twin).toEqual(Object.fromEntries(Object.entries(PALETTES).map(([id, p]) => [id, p.stops])));
+  });
+});
+
+describe('palette selects', () => {
+  it('every option of a `palette: true` select is a PALETTES id (engine.md §6.2)', () => {
+    for (const look of LOOKS)
+      for (const p of look.params)
+        if (p.kind === 'select' && p.palette)
+          for (const o of p.options) expect(PALETTES[o.value], `${look.id}.${p.id}=${o.value}`).toBeDefined();
   });
 });
 

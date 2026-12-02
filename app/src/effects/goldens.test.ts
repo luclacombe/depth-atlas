@@ -2,7 +2,7 @@
 // every look has a golden at its default, every program variant and every select / boolean value that changes the
 // program's code is covered on fixture a, and fixtures b and c carry the goldens looks.md §5 lists, so a new look,
 // style or option cannot ship without one.
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import type { LookInfo } from '@/core/effects';
 import type { SubjectMode } from '@/core/engine';
@@ -21,7 +21,8 @@ interface Golden {
 
 /**
  * Select or boolean values with no golden of their own: uniform-only choices that cannot break separately
- * (looks.md §5 point 4). Selects with `palette: true` are exempt too, without a line here.
+ * (looks.md §5 point 4). A look after v0's `palette: true` selects are exempt too, without a line here (v0 depth's
+ * palette switches a code path, so it keeps its goldens).
  */
 const NO_GOLDEN: Record<string, string> = {
   'bands.k=2': 'bands k3 and k4 run the same shader; k only sets the int modulo uK',
@@ -66,6 +67,7 @@ describe('parity goldens', () => {
   for (const name of ['a', 'b', 'c'])
     it(`${name}: every golden names a real look and preset and only overrides params that apply`, () => {
       for (const g of goldens(name)) {
+        expect(existsSync(new URL(`${name}/golden/${g.file}`, FIXTURES)), g.file).toBe(true);
         const e = info(g.effect);
         expect(
           e.presets.map((p) => p.id),
@@ -110,7 +112,7 @@ describe('parity goldens', () => {
     const missing: string[] = [];
     for (const e of LOOKS)
       for (const p of e.params) {
-        if (p.kind === 'select' && p.palette) continue;
+        if (p.kind === 'select' && p.palette && !EFFECTS.includes(e)) continue;
         if (`${e.id}.${p.id}` in NO_GOLDEN) continue;
         for (const v of values(p)) {
           const key = `${e.id}.${p.id}=${String(v)}`;

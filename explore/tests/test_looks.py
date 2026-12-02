@@ -26,7 +26,9 @@ MODULES = [importlib.import_module(f"appref.{p.stem}") for p in sorted((ROOT / "
 
 @pytest.fixture(scope="module", params=["a", "b"])
 def fixture(request):
-    return ef.Fixture(request.param)
+    fx = ef.Fixture(request.param)
+    fx.name = request.param
+    return fx
 
 
 # ---------------- the kit against the lab ----------------
@@ -91,12 +93,11 @@ def test_module_contract(mod):
 
 
 @pytest.mark.parametrize("mod", MODULES, ids=lambda m: m.__name__)
-def test_goldens_on_b_regenerate_byte_identical(mod):
-    fx = ef.Fixture("b")
-    for stem, look, preset, overrides, *rest in mod.GOLDENS.get("b", []):
-        got = ef.area_down(ef.R.to8_round(mod.render(look, preset, overrides, fx.fields(*rest), fx.outputs)),
-                           ef.GOLDEN_SIZE)
-        want = np.asarray(Image.open(ef.APP / "fixtures" / "b" / "golden" / f"{stem}.png"))
+def test_goldens_on_a_and_b_regenerate_byte_identical(mod, fixture):
+    for stem, look, preset, overrides, *rest in mod.GOLDENS.get(fixture.name, []):
+        got = ef.area_down(ef.R.to8_round(mod.render(look, preset, overrides, fixture.fields(*rest),
+                                                     fixture.outputs)), ef.GOLDEN_SIZE)
+        want = np.asarray(Image.open(ef.APP / "fixtures" / fixture.name / "golden" / f"{stem}.png"))
         np.testing.assert_array_equal(got, want, err_msg=stem)
 
 
@@ -129,3 +130,13 @@ def test_normals_matches_round2_normal_map(fixture):
     mae, mx = gap(looks_depth.render("normals", "default", {}, f, {}),
                   round2.normal_map(SimpleNamespace(n=f.normal, mask=f.mask)))
     assert mae.max() <= 1e-5 and mx.max() <= 1e-4, (mae, mx)
+
+
+@pytest.mark.parametrize("bump", [0.25, 0.5, 2.0])
+def test_bump_is_the_normals_of_a_scaled_k(fixture, bump):
+    """looks.md 2.2: scaling nx, ny by bump and renormalising = derive's normals with k = 500 * bump."""
+    from appref.derive import NORMAL_K, normals_from_ds
+
+    ds = fixture.fields().ds
+    np.testing.assert_allclose(C.bumped(normals_from_ds(ds).astype(np.float32), bump),
+                               normals_from_ds(ds, k=NORMAL_K * bump), atol=1e-6)

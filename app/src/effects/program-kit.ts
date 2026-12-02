@@ -98,6 +98,22 @@ export function rampUniforms(palette: string): Record<string, UniformValue> {
 /** Param `foo` -> uniform `uFoo`. */
 export const uniformName = (id: string) => `u${id[0].toUpperCase()}${id.slice(1)}`;
 
+/** Field samplers, bound by the renderer by name (render/renderer.ts UNITS): no param may become one. */
+export const SAMPLERS = [
+  'uT0',
+  'uT1',
+  'uT2',
+  'uT3',
+  'uRelief',
+  'uEdges',
+  'uF0',
+  'uF1',
+  'uD0',
+  'uD1',
+  'uBlocks',
+  'uTone',
+];
+
 /**
  * The uniform rule (looks.md §2.5): param `foo` becomes `uFoo`: number -> float, colour -> vec3 in 0..1,
  * boolean -> bool, select -> int option index (a shader that needs the option's value maps the index itself).
@@ -107,7 +123,9 @@ export const uniformName = (id: string) => `u${id[0].toUpperCase()}${id.slice(1)
 export function autoUniforms(info: LookInfo, p: Params): Record<string, UniformValue> {
   const out: Record<string, UniformValue> = {};
   const set = (name: string, v: UniformValue) => {
-    if (name in out) throw new Error(`${info.id}: two params set ${name}`);
+    // e.g. glow's `light` param next to az / el (both uLight), or a param `relief` (the uRelief sampler)
+    if (name in out || SAMPLERS.includes(name))
+      throw new Error(`${info.id}: ${name} is set twice or a sampler`);
     out[name] = v;
   };
   for (const param of info.params) {
@@ -152,7 +170,8 @@ export function lookProgram(
       const auto = autoUniforms(info, p);
       const more = extras?.(p) ?? {};
       for (const name of Object.keys(more))
-        if (name in auto) throw new Error(`${info.id}: extra uniform ${name} is set by the uniform rule`);
+        if (name in auto || SAMPLERS.includes(name))
+          throw new Error(`${info.id}: extra uniform ${name} is set by the uniform rule or a sampler`);
       return { ...auto, ...more };
     },
   };
