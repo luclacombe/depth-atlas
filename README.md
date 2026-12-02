@@ -2,35 +2,50 @@
 
 **Neural depth maps and real-time shaders that redraw any photo.**
 
-Turn a portrait photo into a profile picture (sized for GitHub) made from the photo's depth: moiré interference, contour bands, topographic lines or the depth map itself. Everything runs in your browser.
+Open a photo and redraw it from what small neural networks see in it: its depth, the person or object in front, its edges, what each patch of it shows. Each of 29 looks is a fragment shader over those fields, with its formula on screen and every parameter a slider. Everything runs in your browser.
 
-Built with TypeScript, React, Vite and Tailwind; ML inference with transformers.js (WebGPU, or WASM as a fallback); rendering with WebGL2 shaders; a Python reference implementation for testing. A static site on GitHub Pages.
+Built with TypeScript, React, Vite and Tailwind; ML inference with ONNX Runtime Web (WebGPU, or WASM as a fallback); rendering with WebGL2 shaders; a Python reference implementation for testing; a command line for scripts and agents. A static site on GitHub Pages.
 
 **Live: [luclacombe.github.io/depth-atlas](https://luclacombe.github.io/depth-atlas/)**
 
-![The editor: dragging the wavelength slider updates the preview and the GitHub-size avatars, then a tour of moiré, bands, topo and depth looks](docs/img/demo.gif)
+![The editor: the look rail, the preview with its field tabs, and the inspector with the look's formula, presets and parameters](docs/img/editor.webp)
 
 ## What it does
 
-1. You pick a photo and adjust a square crop.
-2. Two small ML models estimate depth (Depth Anything V2 Small) and separate the person from the background (MODNet), in a Web Worker on your machine.
-3. You pick a look (a preset) and tune it with sliders. The preview redraws on every slider move.
+1. The home page shows every look on a sample portrait, before you upload anything (static images: browsing downloads no model).
+2. You open a photo and adjust a square crop.
+3. The first time, a screen shows the pipeline running: each field appears as soon as it exists (the photo, depth, mask, equalised depth, normals, then what the look needs), next to the list of steps. A photo whose models are cached opens the editor directly.
+4. In the editor you pick a look, a preset, and tune it. The preview redraws on every slider move.
 
-| Effect family | Presets | What it draws |
+| Family | Looks | Draws from |
 |---|---|---|
-| Moiré (default) | sunset, mono, accent, radial, RGB, dots, woven | interference between gratings, one shifted by depth, so fringes follow the face |
-| Bands | muted, butter brick, sunset cycle, coral | flat colour bands that follow the depth, with light form shading |
-| Topo | mono, accent | contour lines of the face, plus line work for the background |
-| Depth | sunset, subject, raw | the depth map itself, as a colour ramp or grey |
+| Depth | Depth, Normals, Relief | the depth map and its surface normals |
+| Lines | Moiré, Bands, Topo, Terrain, Moiré engraved, Topo engraving | gratings and contour lines that follow the depth |
+| Shading | Clay, Studio, Chrome, Foil, Scan, Engraved, X-ray, Glow | the normals, lit as a surface |
+| Print | Bayer dither, Ink, Ink topo | the photo's tone and its edges (TEED) |
+| Features | Features, Feature patches, Feature blocks, Feature clay, Feature moiré, Feature topo | DINOv2 patch features, as colours (their first three PCA components) |
+| Fourier | Phase, Swap, Band-pass | the photo's spectrum (FFT) |
 
-Next to the preview, an **avatar rail** shows the result in a circle at GitHub's sizes (296, 96 and 40 px) on GitHub's dark and light page backgrounds, so you can judge it where it will be used. **Export** saves a square PNG at 1024, 512 or 460 px. **Copy link** puts the effect and its settings in the URL, never the image.
+![All 29 looks on one portrait](docs/img/looks.webp)
 
-![All 16 looks on one portrait](docs/img/looks.webp)
+**The editor.** Field tabs over the preview show what the look reads (`depth`, `eq`, `mask`, `normals`, and `edges`, `dino` or `spectrum` once computed), each named with the model it came from. The inspector shows the look's formula, with every slider labelled by the symbol it sets in it; its presets; the main parameters, with the rest one click away; **Randomise**, which draws from a 4-digit seed so a draw can be repeated; and Reset. Hold to compare shows the crop.
+
+**Subject mode.** `person` (MODNet), `scene` (no mask: the whole frame) and, on desktops, `object` (BiRefNet_lite, which cuts out the main object of any photo; behind a flag until the models are mirrored). When a mode finds no subject, the editor says so and offers the others.
+
+**Compose.** Two looks combined, shown as an equation, A + B = C: B gives its chroma, multiplies, or lies over A, everywhere, on the subject or on the background, with a mix α. In chroma mode the A tile shows only A's brightness and the B tile only B's colour, so you see what each one brings (moiré stripes coloured by DINOv2's regions, for example).
+
+![Compose: moiré + features in chroma mode](docs/img/compose.webp)
+
+**Recipe.** Everything needed to redraw the image on any photo, never the photo: as JSON, a link, a short code, or the command line that draws it (`npx depth-atlas render photo.jpg --recipe '<code>'`). Paste takes any of the four; Save keeps one under a name. The address bar follows the editor, and links from the first version still open.
+
+**Models.** A library lists the five models with an example of what each produces, its size, licence and state, to download or delete. Depth, MODNet and TEED download without asking when first needed; DINOv2-small (44.4 MB) and BiRefNet_lite ask first, in the preview.
+
+**Export** saves a square PNG at 1024, 512 or 460 px, named after the look and its preset (`depth-atlas-moire-sunset.png`), with a round preview for avatars.
 
 ### Privacy
 
 - The photo never leaves your device. There is no backend, no upload and no analytics.
-- The first run downloads the model files from Hugging Face (about 70 to 120 MB in total, depending on the backend your device uses, including the ONNX Runtime binary served by this site). The browser caches them, so later visits do not download them again. Hugging Face sees your IP address, as any CDN would.
+- The first photo downloads the depth and mask models from Hugging Face (about 60 to 110 MB, depending on the backend your device uses, plus the ONNX Runtime binary served by this site); other looks add TEED (0.2 MB) or, after you say yes, DINOv2-small (44.4 MB). The browser stores them, so later visits do not download them again, and the Models page deletes them. Hugging Face sees your IP address, as any CDN would.
 - A Content Security Policy limits network access to this site and Hugging Face. A meta tag CSP does not reach a worker, so the model worker also wraps `fetch` with the same allowlist. A CI test on the production build fails on any request to another host.
 
 ## How it works
@@ -40,29 +55,31 @@ flowchart LR
   F[Photo file] --> D[Decode and EXIF orient]
   D --> C[Square crop]
   C --> S
-  subgraph S[Signals worker, transformers.js on WebGPU or WASM]
-    DE[Depth Anything V2 Small at 518 px]
-    MM[MODNet mask at 512 px]
+  subgraph S[Signals workers, ONNX Runtime Web on WebGPU or WASM]
+    DE[Depth Anything V2 Small]
+    MM[MODNet or BiRefNet_lite mask]
+    ED[TEED edges, DINOv2 features: when a look needs them]
   end
-  S -->|RawSignals at 1024| DV[Derive worker, equalised depth, detail, normals, background fields]
-  DV -->|3 float32 textures| R[WebGL2 fragment shader, always 1024 off-screen]
-  P[Effect and params from the UI] --> R
+  S -->|depth, mask at 1024| DV[Derive worker: equalised depth, detail, normals, field groups]
+  DV -->|float32 textures| R[WebGL2 fragment shader, always 1024 off-screen]
+  P[Look, params, blend from the UI] --> R
   R -->|mipmapped downscale| V[Preview]
-  R --> A[Avatar rail]
   R --> X[PNG export]
 ```
 
-The two expensive steps run once per photo, each in its own Web Worker: model inference (WebGPU, with a WASM fallback) and the "derive" step, which needs sorts, blurs and percentiles (about 0.9 s at 1024 on an Apple M3). Every effect is then a per-pixel function of those fields (reading at most a few neighbouring texels), so it is a fragment shader, and a slider change only re-runs the shader (about 1 to 2 ms per frame on an M3).
+The expensive steps run once per photo, in Web Workers: model inference (WebGPU, with a WASM fallback) and the "derive" step, which needs sorts, blurs, percentiles and, for some looks, an FFT or a PCA (about 0.9 s for the base fields at 1024 on an Apple M3). An engine between the UI and the workers knows what each look needs and runs only that, once per photo and subject mode. Every look is then a per-pixel function of those fields, so it is a fragment shader, and a slider change only re-runs the shader (about 1 to 2 ms per frame on an M3).
 
 | Folder (`app/src/`) | Role |
 |---|---|
-| `core/` | The contracts between modules: `RawSignals`, `EffectInfo`, `Renderer`, `SignalsApi`, URL params |
-| `signals/` | Decode, crop, the model worker (`worker.ts`), backend choice and fallback |
-| `render/` | Derive step (`derive.ts`, `derive.worker.ts`) and the WebGL2 renderer (`renderer.ts`) |
-| `effects/` | Effect metadata (`meta.ts`: params and presets as data), params to uniforms, GLSL shaders |
-| `ui/` | Screens, controls generated from the effect metadata, avatar rail, export dialog |
+| `core/` | The contracts between modules: `LookInfo`, `Engine`, `Renderer`, `SignalsApi`, `ModelStore`, params and the recipe codec |
+| `signals/` | Decode, crop, the model workers, backend choice and fallback |
+| `engine/` | What each look needs, model runs and field groups once per photo and mode, readiness |
+| `models/` | The model catalogue (pinned files, sizes, licences) and the browser's model store |
+| `render/` | Derive step (`derive.ts`, `derive.worker.ts`, `fields/`) and the WebGL2 renderer (`renderer.ts`) |
+| `effects/` | Look metadata (`meta.ts` and `families/`: params, presets, formulas as data), params to uniforms, GLSL shaders |
+| `ui/` | Home, crop, first run, editor, compose, recipe panel, model library; controls generated from the look metadata |
 
-Data flows one way: `signals` produces `RawSignals`, `render` and `effects` turn them into pixels, `ui` holds the state and calls both through the small interfaces in `core/`. The full spec is in [docs/spec/](docs/spec/README.md); the renderer has its own map in [app/src/render/README.md](app/src/render/README.md).
+Data flows one way: `signals` produces depth and masks, the `engine` turns them into fields through `render`, `effects` turn fields into pixels, and `ui` holds the state and calls the engine through the interfaces in `core/`. The full spec is in [docs/spec/](docs/spec/README.md); the renderer has its own map in [app/src/render/README.md](app/src/render/README.md).
 
 ## Decisions and trade-offs
 
@@ -80,7 +97,7 @@ Every effect amplifies small local errors in the depth map: the moiré phase spa
 | **Fallback by replacing the worker** | transformers.js 4.3.2 chains session creation and inference on promises with no rejection handler. After one WebGPU failure, any later WASM use in the same worker fails too (tested for both a failed load and a failed inference). So on any WebGPU error the app terminates the worker and starts a fresh one in WASM mode. |
 | **MODNet with `preferredLayout: 'NCHW'` on WebGPU** | Under the default layout, onnxruntime-web computes one 3x3 convolution with 99 input channels wrong, and the mask drops to IoU 0.64 to 0.80. Bisected to that single layer and reproduced with a one-layer model. |
 | **Single-threaded WASM** | GitHub Pages cannot send the COOP/COEP headers that WASM threads need. Warm signals take about 4 s on the fallback instead of about 1 s: acceptable for a fallback, and no extra service worker to maintain. |
-| **Always render at 1024**, then downscale | The preview, the avatar rail and the export are all downscales of one image, so they can never disagree, and no shader needs scaling maths. |
+| **Always render at 1024**, then downscale | The preview, the compose tiles and the export are all downscales of one image, so they can never disagree, and no shader needs scaling maths. |
 | **float32 textures**, read with `texelFetch` | With half floats, the equalised depth near 1 moves in steps of about 0.0005, which is 0.03 contour cycles at 60 lines and visibly wobbles topo lines. |
 | **A Python reference and golden images** | `explore/appref/` ports the original Python lab code (regression-tested against it on private photos that are not in the repo), with the browser's model recipe, and renders golden images from the quantised fixture data (the test portraits stored as depth and mask files). Playwright compares each shader path with its golden. Observed: blurred mean error at most 0.003/255 per channel (0.013 for the 30 degree grating); in the unblurred 512 px renders, at most 44 of 262,144 pixels differ by more than 8 levels. The limits (mean 0.25/255, p99 2/255, 200 pixels) were tightened from the first draft because one wrong constant (moiré detail at 0.10 instead of 0.12) still passed at 3/255. |
 | **Exact maths where the lab sits on a boundary** | At a wavelength of 5 px, whole sub-pixel rows fall exactly on a grating edge, where float64 `sin` returns ±1e-16 with a random sign (on one fixture, 205 of 1024 pixel rows were decided at random). Both the shader and the reference test gratings with `0 < fract(x) < 0.5` instead, so the goldens test the port, not rounding luck. |
@@ -90,8 +107,8 @@ Every effect amplifies small local errors in the depth map: the moiré phase spa
 | What | Tool | Where it runs |
 |---|---|---|
 | Typecheck, lint (no warnings allowed), Prettier | `tsc`, ESLint, Prettier | CI (pushes to `main` and pull requests) |
-| Unit tests: derive maths against vectors exported from Python, params and URL encoding, image preprocessing, effect metadata, UI components and reducer | Vitest | CI |
-| WebGL2 smoke test, parity against the Python goldens (17 goldens over 2 fixtures), all 16 presets, WebGL context loss, editor end to end | Playwright, headless Chromium with SwiftShader WebGL2 | CI |
+| Unit tests: derive maths against vectors exported from Python, params, recipes and links, image preprocessing, look metadata, the engine, the model store, UI components, session and reducer | Vitest | CI |
+| WebGL2 smoke test, parity against the Python goldens, the engine on every look, WebGL context loss, the app end to end (home, first run, every look and preset, field tabs, compose, recipes, the download question, export, 360 px) | Playwright, headless Chromium with SwiftShader WebGL2 | CI |
 | Production build with its CSP, Hugging Face stubbed: CSP present, no request to another host, the worker allowlist, the error path | Playwright | CI |
 | `render()` timing and parity on a real GPU | Playwright with installed Chrome (`app/tests/parity/gpu.config.ts`) | locally |
 | Real models with WebGPU (`npm run test:real`), and the `?dev=signals` page (depth and mask with timings on any device; depth r and mask IoU against the fixtures on the dev server) | Playwright, browser | locally |
@@ -99,7 +116,7 @@ Every effect amplifies small local errors in the depth map: the moiré phase spa
 
 Deploy: `deploy.yml` runs after CI passes for a push to `main` (or by hand), builds the exact commit CI tested and publishes it to GitHub Pages. Actions are pinned to commit SHAs.
 
-Lighthouse 12.8 (2026-11-30): the live start screen scores 98 performance and 100 for accessibility, best practices and SEO; the editor (on the fixture route, mobile and desktop) scores 100 for accessibility. Cold start with empty caches at 50 Mbit/s, from opening the site to the first rendered look: 25 s on WebGPU (about 120 MB downloaded); about 10 s on a fast connection, about 2 s once the models are cached.
+Lighthouse 12.8 (2026-12-02, the production build served locally): the home page scores 89 for performance on mobile (simulated slow 4G) and 100 on desktop, and 100 for accessibility, best practices and SEO on both; the editor (a snapshot on the fixture route, mobile and desktop) scores 100 for accessibility and best practices. In installed Chrome on WebGPU (Apple M3), from Continue on the crop to the drawn editor (the first-run screen included): 10.9 s with empty caches on a fast connection (about 120 MB downloaded), 3.3 s for another photo in the same session, 4.9 s after a reload with the models cached. Switching looks takes about 90 ms; redrawing a compose, 31 ms.
 
 Browsers checked on the live site (upload, every effect, export), all with no errors: Chrome 158 and WebKit 27.2 (the engine behind Safari, run headless through Playwright) on WebGPU; Firefox 161 on WebGPU with a window and on WASM headless (headless Firefox has no GPU adapter, so the app falls back as designed). Their exports of the same look match Chrome's apart from scattered pixels on stripe edges (GPU rounding). Edge shares Chrome's engine. On a phone: Brave on an iPhone (every iOS browser runs on Apple's WebKit) worked end to end. Android is not checked yet.
 
@@ -203,7 +220,9 @@ npm run check                    # typecheck, lint, unit tests, build, Playwrigh
 ```
 
 URL routes:
-- `?fixture=a` or `?fixture=b` (dev server only) skips upload and the models and opens the editor on a stored test portrait.
+- `?fixture=a` or `?fixture=b` (dev server only): "Open a photo" opens a stored test portrait, with no upload and no models. `&delay=1500` slows each step (to see the first-run screen); `&models=none` starts with DINOv2 and BiRefNet absent (to see the download question).
+- `?object=1` offers object mode (BiRefNet_lite, desktop only) for one page load; `OBJECT_MODE` in `app/src/main.tsx` turns it on for good.
+- `?dev=looks` runs every look on the engine with timings (also on the live site, to try looks on a phone).
 - `?parity=1` (dev server only) is the page the parity tests drive.
 - `?dev=signals` shows depth and mask with timings and the backend used. It also works on the live site, as the check for a new device.
 
@@ -220,7 +239,7 @@ HF_HUB_DISABLE_XET=1 uv run --project explore python tools/export_fixtures.py to
 
 `tools/export_fixtures.py` rebuilds a fixture and its goldens with the same models and revisions as the browser (see [app/fixtures/README.md](app/fixtures/README.md)).
 
-The original lab scripts use larger models locally, and **not all of them are licensed for commercial use**. They are for exploration only; the app ships only Depth Anything V2 Small and MODNet.
+The original lab scripts use larger models locally, and **not all of them are licensed for commercial use**. They are for exploration only; the app ships only the five models listed under Licences below.
 
 | Lab model | Used for | Licence |
 |---|---|---|
@@ -238,10 +257,12 @@ A few scripts (`fal_*.py`, `moire_fal*.py`) call hosted models on fal.ai with yo
 |---|---|---|
 | Depth Anything V2 Small (ONNX) | Apache-2.0 | [onnx-community/depth-anything-v2-small](https://huggingface.co/onnx-community/depth-anything-v2-small) |
 | MODNet (ONNX) | Apache-2.0 | [Xenova/modnet](https://huggingface.co/Xenova/modnet) |
-| transformers.js 4.3.2 | Apache-2.0 | [huggingface/transformers.js](https://github.com/huggingface/transformers.js) |
+| TEED (ONNX) | MIT | [Shaboomi/teed-onnx](https://huggingface.co/Shaboomi/teed-onnx) |
+| DINOv2-small (ONNX) | Apache-2.0 | [onnx-community/dinov2-small](https://huggingface.co/onnx-community/dinov2-small) |
+| BiRefNet_lite (ONNX, object mode) | MIT | [jiabins0303/birefnet-lite-1024-webgpu](https://huggingface.co/jiabins0303/birefnet-lite-1024-webgpu), [studioludens/birefnet-lite-512](https://huggingface.co/studioludens/birefnet-lite-512) |
 | onnxruntime-web | MIT | [onnxruntime-web on npm](https://www.npmjs.com/package/onnxruntime-web) |
 
-Model revisions are pinned by commit hash ([docs/spec/signals.md](docs/spec/signals.md)). Every build also writes [licences.txt](https://luclacombe.github.io/depth-atlas/licences.txt) (linked from the start screen): the model licences and the licence text of each of the 51 npm packages bundled into the site.
+Model revisions are pinned by commit hash ([app/src/models/catalogue.ts](app/src/models/catalogue.ts)). Every build also writes [licences.txt](https://luclacombe.github.io/depth-atlas/licences.txt) (linked from the home page): the model licences and the licence text of each of the 45 npm packages bundled into the site.
 
 ## Credits
 

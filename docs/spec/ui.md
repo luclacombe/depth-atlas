@@ -143,12 +143,12 @@ v0's `e=<look>&p=<base64url>` plus `&s=scene|object`, as engine.md 6.4. Compose 
 
 ## 7. Acceptance
 
-- [ ] Home browses every look on the sample photo with no download.
-- [ ] First run shows the step list and the fields as they arrive; cached runs open the editor directly.
-- [ ] Editor: field tabs, formula, presets, main params, all parameters, randomise with seed, subject mode with download confirm.
-- [ ] Compose: A + B = C with the three modes, where and α; the recipe reproduces it from a link.
-- [ ] No per-look knowledge in `app/src/ui/` beyond `MAIN_MAX`; no imports from engine, signals or render internals.
-- [ ] Works at 360 px with no horizontal scroll; tests above pass; Lighthouse accessibility >= 95.
+- [x] Home browses every look on the sample photo with no download.
+- [x] First run shows the step list and the fields as they arrive; cached runs open the editor directly.
+- [x] Editor: field tabs, formula, presets, main params, all parameters, randomise with seed, subject mode with download confirm.
+- [x] Compose: A + B = C with the three modes, where and α; the recipe reproduces it from a link.
+- [x] No per-look knowledge in `app/src/ui/` beyond `MAIN_MAX`; no imports from engine, signals or render internals.
+- [x] Works at 360 px with no horizontal scroll; tests above pass; Lighthouse accessibility >= 95.
 
 ## Decisions the engine depends on
 
