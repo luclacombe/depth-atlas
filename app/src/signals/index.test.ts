@@ -3,7 +3,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { ModelState, ModelStore, VariantRef } from '@/core/models';
 import { REF_SIZE } from '@/core/signals';
-import { Cancelled, ModelNotInstalled, type Progress, type Task } from '@/core/signals-api';
+import { Cancelled, ModelLoadFailed, ModelNotInstalled, type Progress, type Task } from '@/core/signals-api';
 import { CATALOGUE } from '@/models/catalogue';
 import { createSignalsApi, type SignalsOptions, type WorkerPort } from './index';
 import type { FromWorker, ToWorker } from './protocol';
@@ -123,7 +123,7 @@ describe('session policy', () => {
     ]);
   });
 
-  it('runs BiRefNet in its own worker; object mode releases MODNet, person mode terminates the object worker', async () => {
+  it('runs BiRefNet in its own worker; object mode releases MODNet, and the object worker ends after each mask', async () => {
     const { signals } = api();
     await run(signals, 'mask-person');
     await run(signals, 'mask-object');
@@ -134,7 +134,7 @@ describe('session policy', () => {
       'main:webgpu release mask-person',
       'object:webgpu load mask-object',
       'object:webgpu run mask-object',
-      'object:webgpu terminate', // idle, so at once; a run in flight would finish first
+      'object:webgpu terminate', // right after the mask
       'main:webgpu load mask-person',
       'main:webgpu run mask-person',
     ]);
@@ -215,8 +215,10 @@ describe('fallbacks', () => {
       'main:webgpu run depth',
       'object:webgpu load mask-object',
       'object:webgpu terminate',
+      'object:wasm terminate', // the refused run (consent needed) still ends the worker it had started
       'object:wasm load mask-object',
       'object:wasm run mask-object',
+      'object:wasm terminate',
       'main:webgpu run depth',
     ]);
     expect(await signals.backend()).toBe('webgpu');
@@ -278,14 +280,22 @@ describe('fallbacks', () => {
     await run(signals, 'depth');
     failWhen = () => undefined;
     await run(signals, 'mask-object');
-    expect(log.slice(-2)).toEqual(['object:webgpu load mask-object', 'object:webgpu run mask-object']);
+    expect(log.slice(-3)).toEqual([
+      'object:webgpu load mask-object',
+      'object:webgpu run mask-object',
+      'object:webgpu terminate',
+    ]);
   });
 
   it('without shader-f16 the object worker starts in WASM', async () => {
     vi.stubGlobal('navigator', { gpu: { requestAdapter: async () => ({ features: new Set() }) } });
     const { signals } = api();
     await run(signals, 'mask-object');
-    expect(log).toEqual(['object:wasm load mask-object', 'object:wasm run mask-object']);
+    expect(log).toEqual([
+      'object:wasm load mask-object',
+      'object:wasm run mask-object',
+      'object:wasm terminate',
+    ]);
     expect(signals.fallbacks()).toEqual([]);
   });
 });
@@ -352,18 +362,59 @@ describe('cancellation', () => {
     expect(log).toEqual(['main:webgpu load depth', 'main:webgpu run depth', 'main:webgpu run depth']);
   });
 
-  it('leaving object mode lets a BiRefNet run in flight finish before the object worker goes', async () => {
+  it('a BiRefNet run in flight finishes before the object worker goes', async () => {
     const { signals } = api();
     let release = noop;
     hold = new Promise((r) => (release = r));
     const object = run(signals, 'mask-object');
     await vi.waitFor(() => expect(log).toContain('object:webgpu run mask-object'));
-    const person = run(signals, 'mask-person');
     expect(log).not.toContain('object:webgpu terminate');
     release();
     await expect(object).resolves.toBeInstanceOf(Float32Array);
-    await person;
     expect(log).toContain('object:webgpu terminate');
+  });
+
+  it('a second object run starts a fresh worker, and the main worker is untouched', async () => {
+    const { signals } = api();
+    await run(signals, 'depth');
+    await run(signals, 'mask-object');
+    await run(signals, 'mask-object');
+    await run(signals, 'depth');
+    expect(log).toEqual([
+      'main:webgpu load depth',
+      'main:webgpu run depth',
+      'object:webgpu load mask-object',
+      'object:webgpu run mask-object',
+      'object:webgpu terminate',
+      'object:webgpu load mask-object',
+      'object:webgpu run mask-object',
+      'object:webgpu terminate',
+      'main:webgpu run depth',
+    ]);
+  });
+
+  it('an aborted object run ends the object worker once its job is done', async () => {
+    const { signals } = api();
+    let release = noop;
+    hold = new Promise((r) => (release = r));
+    const ac = new AbortController();
+    const object = signals.run('mask-object', image, noop, ac.signal);
+    await vi.waitFor(() => expect(log).toContain('object:webgpu run mask-object'));
+    ac.abort();
+    await expect(object).rejects.toBeInstanceOf(Cancelled);
+    expect(log).not.toContain('object:webgpu terminate');
+    release();
+    await vi.waitFor(() => expect(log).toContain('object:webgpu terminate'));
+  });
+
+  it('a failed object run ends the object worker too (WASM failure reaches the caller)', async () => {
+    const { signals } = api({ backend: 'wasm' });
+    failWhen = (who, m) => (who === 'object:wasm' && m.type === 'run' ? 'InferenceFailed' : undefined);
+    await expect(run(signals, 'mask-object')).rejects.toBeInstanceOf(ModelLoadFailed);
+    expect(log.filter((l) => l.includes('terminate'))).toEqual(['object:wasm terminate']);
+    failWhen = () => undefined;
+    await run(signals, 'mask-object');
+    expect(log.at(-2)).toBe('object:wasm run mask-object');
   });
 
   it('after dispose() a run rejects with Cancelled', async () => {

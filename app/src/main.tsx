@@ -4,7 +4,7 @@
 //   ?fixture=<name> dev/test only: skip upload, crop and compute, load app/fixtures/<name>
 //   ?parity=1       dev/test only: the page Playwright drives for the parity tests
 //   ?dev=signals    depth + mask viewer with timings (also in production: it is the on-device check)
-//                   &fixture=a|b (dev only) &backend=webgpu|wasm &fail=load|infer
+//                   &fixture=a|b|c (dev only) &backend=webgpu|wasm &fail=load|infer|object
 //   ?dev=looks      every look on the engine (M5; also in production, to try looks on a phone)
 //   ?cli=1          the page the local CLI drives in headless Chrome (M7)
 //   ?looks=all      the app with every look that needs no field group, not only v0's four (M5 dev flag, until M8)
@@ -26,7 +26,7 @@ const LooksDev = lazy(() => import('@/dev/LooksDev'));
 const CliPage = lazy(() => import('@/cli-page'));
 
 const DEV = import.meta.env.DEV;
-const FIXTURES = ['a', 'b'];
+const FIXTURES = ['a', 'b', 'c'];
 const pick = <T extends string>(v: string | null, ok: readonly T[]): T | undefined =>
   ok.includes(v as T) ? (v as T) : undefined;
 
@@ -41,7 +41,7 @@ function route(q: URLSearchParams) {
   if (q.get('dev') === 'signals') {
     const signals = createSignalsApi({
       backend: pick<Backend>(q.get('backend'), ['webgpu', 'wasm']),
-      failWebGPU: pick<FailMode>(q.get('fail'), ['load', 'infer']),
+      failWebGPU: pick<FailMode>(q.get('fail'), ['load', 'infer', 'object']),
     });
     return (
       <SignalsDev

@@ -1,7 +1,7 @@
 // The browser ModelStore (docs/spec/engine.md §7.2): model files in the Cache API, keyed by their Hugging Face URL.
 // Whether a file is installed is never stored, always asked of the cache, so it cannot drift from what is really
 // there; only `downloading` and `failed` live in memory, for this page.
-import type { ModelState, ModelStore, VariantRef } from '../core/models';
+import { StorageUnavailable, type ModelState, type ModelStore, type VariantRef } from '../core/models';
 import { Cancelled, ModelLoadFailed, ModelNotInstalled } from '../core/signals-api';
 import { CATALOGUE, fileUrl, type ModelEntry, type ModelFile } from './catalogue';
 
@@ -123,7 +123,7 @@ export function createBrowserStore(deps: StoreDeps): ModelStore {
   }
 
   async function start(): Promise<Cache> {
-    if (!deps.caches) throw new Error('the Cache API is unavailable here (it needs HTTPS or localhost)');
+    if (!deps.caches) throw new StorageUnavailable();
     const c = await deps.caches.open(CACHE);
     await migrate(c);
     // Sweep: a revision bump or a move to the mirror would otherwise leave old files behind, invisible and

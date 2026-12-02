@@ -27,7 +27,8 @@ export interface ModelStore {
   ): Promise<void>;
   /** Stops the shared download (the library's cancel button only). */
   cancel(ref: VariantRef): void;
-  /** Rejects with ModelNotInstalled (core/signals-api.ts) if absent; never downloads. */
+  /** Rejects with ModelNotInstalled (core/signals-api.ts) if absent; never downloads. The buffer is fresh on every
+   * call, so the caller may transfer it (to a worker) without copying. */
   read(ref: VariantRef): Promise<Uint8Array>;
   /** Deletes every variant's file. */
   remove(model: string): Promise<void>;
@@ -38,4 +39,14 @@ export interface ModelStore {
   usedBytes(): Promise<number>;
   /** The library screen follows downloads the engine starts. Returns the unsubscribe function. */
   onChange(listener: (model: string) => void): () => void;
+}
+
+/** The browser has no Cache API here (some private windows, plain HTTP), so models cannot be stored. */
+export class StorageUnavailable extends Error {
+  override name = 'StorageUnavailable';
+  constructor() {
+    super(
+      'Model storage is unavailable here: the Cache API needs HTTPS or localhost and a non-private window',
+    );
+  }
 }
