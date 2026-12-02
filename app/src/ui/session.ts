@@ -46,6 +46,8 @@ export class Session {
   private want: Want | undefined;
   private readyKey: string | undefined;
   private photoArgs: { bitmap: ImageBitmap; crop: CropBox } | undefined;
+  /** The engine does not hold photoArgs yet (a new photo, or its setPhoto failed): every job starts with it. */
+  private photoPending = false;
   private answer: ((yes: boolean) => void) | undefined;
   private readonly listeners = new Set<() => void>();
 
@@ -70,13 +72,16 @@ export class Session {
   /** A new photo (or crop), then the wanted mode and looks. */
   photo(bitmap: ImageBitmap, crop: CropBox, want: Want): Promise<PhotoResult> {
     this.photoArgs = { bitmap, crop };
+    this.photoPending = true;
     return this.start(want, true);
   }
 
   /** Bring the engine to this mode and these looks, unless it is there or on its way. */
   update(want: Want): void {
-    if (!this.photoArgs || this.status.kind === 'error') return;
+    if (!this.photoArgs) return;
     const key = wantKey(want);
+    // after a failure the same want waits for Retry; another look or mode tries again
+    if (this.status.kind === 'error' && this.want && wantKey(this.want) === key) return;
     if (this.job && this.want && wantKey(this.want) === key) return; // on its way
     if (this.readyKey === key && this.status.kind === 'ready') return;
     void this.start(want, false);
@@ -98,7 +103,7 @@ export class Session {
   /** Try the failed job again (Retry). */
   retry(): Promise<PhotoResult> | undefined {
     if (!this.want || this.status.kind !== 'error') return undefined;
-    return this.start(this.want, this.status.photo);
+    return this.start(this.want, this.photoPending);
   }
 
   /** Stop waiting (Cancel on the first-run screen). The engine finishes what it started, unseen. */
@@ -169,6 +174,7 @@ export class Session {
         });
         busy();
         this.subjectFound = (await engine.setPhoto(bitmap, crop, subject, progress, signal)).subjectFound;
+        this.photoPending = false;
       }
 
       // What the looks still need in the wanted mode (its mask model included, when the mode changes).

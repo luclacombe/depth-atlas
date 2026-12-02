@@ -521,6 +521,7 @@ export function App({ deps }: { deps: AppDeps }) {
           onDone={() => dispatch({ type: 'photoReady' })}
           onCancel={() => {
             kit.session.cancel();
+            setOpening(false);
             dispatch({ type: 'go', stage: state.source ? 'crop' : 'home' });
           }}
           onRetry={() => {

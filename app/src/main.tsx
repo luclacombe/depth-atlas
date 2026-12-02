@@ -15,7 +15,10 @@ import '@fontsource/ibm-plex-sans/500.css';
 import '@fontsource/ibm-plex-sans/600.css';
 import '@fontsource/ibm-plex-mono/400.css';
 import '@fontsource/ibm-plex-mono/500.css';
-import '@fontsource/stix-two-text/400-italic.css';
+// The formula font sets Latin and Greek symbols only. Its other subsets include files under Vite's 4 KB inline
+// limit, which would become data: fonts that the CSP (default-src 'self') blocks.
+import '@fontsource/stix-two-text/latin-400-italic.css';
+import '@fontsource/stix-two-text/greek-400-italic.css';
 import './index.css';
 import '@/ui/theme.css';
 import { StrictMode, Suspense, lazy, useState } from 'react';

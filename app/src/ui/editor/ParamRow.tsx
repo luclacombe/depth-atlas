@@ -46,9 +46,16 @@ function Head({
 }) {
   return (
     <div className="flex min-h-7 items-center gap-2">
-      <span id={labelId} className="flex min-w-0 flex-1 items-baseline gap-2" title={param.hint}>
-        {param.symbol && <MathText text={param.symbol} className="min-w-[22px] text-[15px]" />}
-        <span className="truncate">{param.label}</span>
+      <span className="flex min-w-0 flex-1 items-baseline gap-2" title={param.hint}>
+        {/* the name is the label; the symbol is read from the description, in words */}
+        {param.symbol && (
+          <span aria-hidden>
+            <MathText text={param.symbol} className="min-w-[22px] text-[15px]" />
+          </span>
+        )}
+        <span id={labelId} className="truncate">
+          {param.label}
+        </span>
       </span>
       <span id={descId} className="sr-only">
         {[param.symbol && `Symbol ${spokenSymbol(param.symbol)}.`, param.hint].filter(Boolean).join(' ')}

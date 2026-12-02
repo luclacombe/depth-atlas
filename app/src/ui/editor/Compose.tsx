@@ -128,7 +128,7 @@ export function ComposeRow({ engine, scene, looks, families, dispatch, drawnAt }
     );
     return (
       <figure
-        className="flex w-[min(110px,28vw)] shrink-0 flex-col gap-1 lg:w-auto lg:flex-1"
+        className="flex w-[min(110px,26vw)] shrink-0 flex-col gap-1 lg:w-auto lg:flex-1"
         data-tile={layer ?? 'c'}
       >
         {layer ? (
