@@ -32,8 +32,11 @@ const declared = (src: string) =>
 /** A valid value for the param that differs from `v`. */
 function other(p: Param, v: ParamValue): ParamValue {
   switch (p.kind) {
-    case 'number':
-      return v === p.min ? p.max : p.min;
+    case 'number': {
+      // The grid value nearest the middle, else min: not max, since an angle's max (az 180) is its min (-180).
+      const mid = p.min + Math.round((p.max - p.min) / 2 / p.step) * p.step;
+      return v === mid ? p.min : mid;
+    }
     case 'color':
       return v === '#123456' ? '#654321' : '#123456';
     case 'select':
