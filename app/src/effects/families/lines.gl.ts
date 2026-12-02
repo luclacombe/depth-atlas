@@ -1,8 +1,10 @@
 // Lines family programs (docs/spec/looks.md §3.2; v0's three: docs/spec/effects.md §4.2-4.4). v0's looks keep
 // their hand-written uniforms and style defines; looks after v0 use lookProgram (effects/program-kit.ts).
 import bandsSrc from '../shaders/bands.frag.glsl?raw';
+import moireEngravedSrc from '../shaders/moire-engraved.frag.glsl?raw';
 import moireSrc from '../shaders/moire.frag.glsl?raw';
 import terrainSrc from '../shaders/terrain.frag.glsl?raw';
+import topoEngravingSrc from '../shaders/topo-engraving.frag.glsl?raw';
 import topoSrc from '../shaders/topo.frag.glsl?raw';
 import {
   col,
@@ -15,9 +17,9 @@ import {
   str,
   type EffectProgram,
 } from '../program-kit';
-import { BANDS, MOIRE, TERRAIN, TOPO } from './lines';
+import { BANDS, MOIRE, MOIRE_ENGRAVED, TERRAIN, TOPO, TOPO_ENGRAVING } from './lines';
 
-const MOIRE_STYLES = ['classic', 'radial', 'rgb', 'dots', 'woven'] as const;
+const MOIRE_STYLES = ['classic', 'radial', 'rgb', 'dots', 'woven', 'fringes'] as const;
 
 const moire: EffectProgram = {
   info: MOIRE,
@@ -103,4 +105,11 @@ const topo: EffectProgram = {
   },
 };
 
-export const LINES_PROGRAMS: EffectProgram[] = [moire, bands, topo, lookProgram(TERRAIN, terrainSrc)];
+export const LINES_PROGRAMS: EffectProgram[] = [
+  moire,
+  bands,
+  topo,
+  lookProgram(TERRAIN, terrainSrc),
+  lookProgram(MOIRE_ENGRAVED, moireEngravedSrc),
+  lookProgram(TOPO_ENGRAVING, topoEngravingSrc),
+];
