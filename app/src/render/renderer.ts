@@ -109,7 +109,7 @@ type Target = { tex: WebGLTexture; fbo: WebGLFramebuffer };
 /** What the render target holds: one look, or C of a compose (replayed after a context loss). */
 type Drawn = { a: Layer; b?: undefined } | { a: Layer; b: Layer; blend: Blend };
 /** The images toBitmap can read: C (the render target) or, after render2, a layer target. */
-type Image = 'c' | 'a' | 'b';
+type Plane = 'c' | 'a' | 'b';
 
 interface Program {
   prog: WebGLProgram;
@@ -287,7 +287,7 @@ class GLRenderer implements EngineRenderer {
   private last: Drawn | undefined;
   private rendered = false;
   /** y-down RGBA of the last render's images (lazy); kept through a context loss so export still works. */
-  private pixels: Partial<Record<Image, Uint8ClampedArray>> = {};
+  private pixels: Partial<Record<Plane, Uint8ClampedArray>> = {};
   private lost = false;
   private disposed = false;
   readonly stats: RenderStats = {};
@@ -598,7 +598,7 @@ class GLRenderer implements EngineRenderer {
   }
 
   /** RGBA8 of one image of the last render, rows top-down (image order). */
-  private readPixels(image: Image): Uint8ClampedArray {
+  private readPixels(image: Plane): Uint8ClampedArray {
     if (this.disposed) throw new Error('renderer disposed');
     const cached = this.pixels[image];
     if (cached) return cached; // read back from the current render, before any loss

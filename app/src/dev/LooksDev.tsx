@@ -153,6 +153,7 @@ export default function LooksDev() {
   const op = useRef<AbortController>(undefined); // the running action
   const hasPhoto = useRef(false);
   const readinessCall = useRef(0);
+  const filePick = useRef(0);
   const [timer] = useState(stepTimer);
 
   const [look, setLook] = useState<LookInfo>(LOOKS[0]);
@@ -224,10 +225,13 @@ export default function LooksDev() {
   /** A and B of the compose, small, beside the canvas. */
   async function drawTiles(e: Engine) {
     try {
-      for (const k of ['a', 'b'] as const) {
-        const bmp = await e.toBitmap(160, k);
-        tiles[k].current?.getContext('bitmaprenderer')?.transferFromImageBitmap(bmp);
-      }
+      // both asked at once: toBitmap reads the pixels when called, so A and B come from the same render2
+      const bitmaps = await Promise.all([e.toBitmap(160, 'a'), e.toBitmap(160, 'b')]);
+      (['a', 'b'] as const).forEach((k, i) => {
+        const ctx = tiles[k].current?.getContext('bitmaprenderer');
+        if (ctx) ctx.transferFromImageBitmap(bitmaps[i]);
+        else bitmaps[i].close(); // compose was turned off meanwhile
+      });
     } catch {
       // a newer render that is not a compose: the tiles are hidden anyway
     }
@@ -270,8 +274,10 @@ export default function LooksDev() {
   async function openFile(file: File | undefined) {
     const e = engine.current;
     if (!file || !e) return;
+    const pick = ++filePick.current;
     try {
       const bmp = await decode(file);
+      if (pick !== filePick.current) return bmp.close(); // a newer file was picked while this one decoded
       openPhoto(file.name, bmp, defaultCrop(bmp.width, bmp.height));
     } catch (err) {
       setStatus({ state: 'error', text: errorText(err) });
@@ -625,11 +631,25 @@ function ModelList({
       setRows(next);
       setUsed(bytes);
     }
-    void refresh().catch((e: unknown) => live && setError(errorText(e)));
-    const off = store.onChange(() => {
-      void refresh().catch(() => {});
-      onChange();
-    });
+    // The store emits on every downloaded chunk: refreshes run one at a time (so an older snapshot can never land
+    // after a newer one) and changes that arrive meanwhile fold into one more pass.
+    let running = false;
+    let again = false;
+    function schedule() {
+      if (running) return void (again = true);
+      running = true;
+      void (async () => {
+        do {
+          again = false;
+          await refresh();
+        } while (again && live);
+        if (live) onChange();
+      })()
+        .catch((e: unknown) => live && setError(errorText(e)))
+        .finally(() => (running = false));
+    }
+    schedule();
+    const off = store.onChange(schedule);
     return () => {
       live = false;
       off();

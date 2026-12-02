@@ -147,3 +147,39 @@ test('compose through the page: B prepared, tiles drawn, a blend change redraws'
   const tile = await page.getByLabel('Layer B').screenshot();
   expect(tile.length).toBeGreaterThan(1000);
 });
+
+test('a compose comes back after a context loss; views draw nothing while it is lost', async ({ page }) => {
+  await page.goto('/?dev=looks&fixture=a');
+  await drawn(page, 'depth');
+  const blend = { mode: 'chroma', where: 'subject', mix: 0.6 };
+  await page.evaluate(async (b) => {
+    const e = window.__looksDev!.engine!;
+    await e.prepare('moire', () => {});
+    await e.prepare('bands', () => {});
+    e.render2({ look: 'moire', params: {} }, { look: 'bands', params: {} }, b);
+  }, blend);
+  const before = { a: await bitmap(page, 'a'), c: await bitmap(page) };
+
+  /** Loses or restores the canvas's context, waits until the renderer has handled it, and asks for a view. */
+  const context = (what: 'lose' | 'restore') =>
+    page.evaluate(async (w) => {
+      const canvas = document.querySelector('canvas')!;
+      // a lost context returns no extensions: keep the one that lost it for the restore
+      const kept = window as { loseExt?: WEBGL_lose_context };
+      const ext = (kept.loseExt ??= canvas.getContext('webgl2')!.getExtension('WEBGL_lose_context')!);
+      const type = w === 'lose' ? 'webglcontextlost' : 'webglcontextrestored';
+      await new Promise<void>((resolve) => {
+        canvas.addEventListener(type, () => setTimeout(resolve, 0), { once: true });
+        if (w === 'lose') ext.loseContext();
+        else ext.restoreContext();
+      });
+      const e = window.__looksDev!.engine!;
+      return { views: e.fieldViews(), depth: e.renderField('depth') };
+    }, what);
+
+  expect(await context('lose')).toEqual({ views: [], depth: false });
+  // the restored renderer redraws the compose from its kept base fields (v0 looks read no group)
+  expect(await context('restore')).toEqual({ views: ['depth', 'eq', 'mask', 'normals'], depth: true });
+  expect(diff(await bitmap(page, 'a'), before.a)).toBe(0);
+  expect(diff(await bitmap(page), before.c)).toBe(0);
+});

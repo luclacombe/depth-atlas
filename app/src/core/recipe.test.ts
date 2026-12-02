@@ -154,7 +154,8 @@ describe('v0 links decode as before', () => {
       expect(() => parseRecipe(link), link).toThrow(RecipeInvalid);
       expect(asV0(link), link).toEqual(decodeParams(link, EFFECTS));
     }
-    expect(asV0('e=topo')).toEqual(decodeParams('e=topo', EFFECTS)); // no p: the defaults, no problem
+    // no p, or an empty one: the defaults, no problem
+    for (const link of ['e=topo', 'e=topo&p=']) expect(asV0(link)).toEqual(decodeParams(link, EFFECTS));
     // an unknown look has nothing to repair, as v0 returned null
     expect(asV0('e=nope&p=e30')).toBeNull();
     expect(decodeParams('e=nope&p=e30', EFFECTS)).toBeNull();
@@ -185,6 +186,7 @@ describe('RecipeInvalid', () => {
       'b.look: unknown look "sparkle"',
       'subject: expected one of person, scene, object, got "pets"',
       'mix: expected a number in 0..1, got 2',
+      'mode: expected one of chroma, multiply, over, got "screen"',
     ]);
   });
 

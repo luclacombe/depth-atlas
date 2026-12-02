@@ -421,6 +421,9 @@ describe('prepare', () => {
   });
 });
 
+// The engine passes these straight to the renderer (§5): the fake stands in for the renderer's contract, so these
+// tests check what the engine adds (prepare both looks, never prepare for a view); the real listing and drawing are
+// tested in Playwright (tests/engine/views-compose.spec.ts).
 describe('compose and field views (M8)', () => {
   const layer = (look: string): Layer => ({ look, params: {} });
   const blend: Blend = { mode: 'multiply', where: 'background', mix: 0.5 };

@@ -184,17 +184,12 @@ function assemble(
       if (v !== undefined) problems.push(`${name}: only with a second look (${at.b})`);
     return parts.a && { v: 1, subject, a: parts.a };
   }
-  if (!parts.a) return undefined;
-  const r: Recipe = { v: 1, subject, a: parts.a };
+  // every blend value is checked, whatever else is wrong, so RecipeInvalid lists all problems at once
   let mixOk = false;
   if (parts.mix === undefined)
     problems.push(`${at.mix}: required with a second look (${at.b}), a number in 0..1`);
   else if (typeof parts.mix === 'number' && parts.mix >= 0 && parts.mix <= 1) mixOk = true;
   else problems.push(`${at.mix}: expected a number in 0..1, got ${show(parts.mix)}`);
-  // repaired: without a usable mix, B has no defined weight, so only A is kept
-  if (!parts.b || !mixOk) return r;
-  r.b = parts.b;
-  r.mix = parts.mix as number;
   const pick = <T extends string>(name: string, v: unknown, ok: readonly T[], dflt: T): T | undefined => {
     if (v === undefined || v === dflt) return undefined;
     if (ok.includes(v as T)) return v as T;
@@ -203,6 +198,12 @@ function assemble(
   };
   const mode = pick(at.mode, parts.mode, BLEND_MODES, DEFAULT_MODE);
   const where = pick(at.where, parts.where, BLEND_WHERE, DEFAULT_WHERE);
+  if (!parts.a) return undefined;
+  const r: Recipe = { v: 1, subject, a: parts.a };
+  // repaired: without B or a usable mix, B has no defined weight, so only A is kept
+  if (!parts.b || !mixOk) return r;
+  r.b = parts.b;
+  r.mix = parts.mix as number;
   if (mode) r.mode = mode;
   if (where) r.where = where;
   return r;
@@ -258,7 +259,7 @@ function fromHash(hash: string, problems: string[]): Recipe | undefined {
     if (!HASH_KEYS.includes(k)) problems.push(`${k}: unknown key (known: ${HASH_KEYS.join(', ')})`);
   const params = (key: string): unknown => {
     const p = q.get(key);
-    if (p === null) return undefined;
+    if (!p) return undefined; // absent or empty: no params, as v0 read it
     try {
       return JSON.parse(fromBase64Url(p));
     } catch {
@@ -296,6 +297,8 @@ function fromHash(hash: string, problems: string[]): Recipe | undefined {
  * A recipe from any of its four forms: JSON, a link, a hash (with or without '#') or a code. Throws RecipeInvalid
  * listing every problem (unknown keys, looks or presets, params as checkParams reports them, blend values).
  * The result is canonical: params only where they differ from the preset, defaults left out.
+ * Strict on purpose (the CLI exits 2 naming each problem); a page opening its own URL hash falls back to the
+ * error's `repaired` recipe, as v0 silently dropped or snapped bad values.
  */
 export function parseRecipe(text: string): Recipe {
   const t = text.trim();
