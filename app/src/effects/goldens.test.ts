@@ -8,8 +8,11 @@ import type { LookInfo } from '@/core/effects';
 import type { SubjectMode } from '@/core/engine';
 import { isActive, resolveParams } from '@/core/params';
 import type { Params } from '@/core/renderer';
-import { EFFECTS, LOOKS } from './meta';
+import { BANDS, DEPTH, LOOKS, MOIRE, TOPO } from './meta';
 import { shaderInputs, shaderParams } from './programs';
+
+/** The four looks v0 shipped. */
+const V0_LOOKS = [DEPTH, MOIRE, BANDS, TOPO];
 
 interface Golden {
   file: string;
@@ -112,7 +115,7 @@ describe('parity goldens', () => {
     const missing: string[] = [];
     for (const e of LOOKS)
       for (const p of e.params) {
-        if (p.kind === 'select' && p.palette && !EFFECTS.includes(e)) continue;
+        if (p.kind === 'select' && p.palette && !V0_LOOKS.includes(e)) continue;
         if (`${e.id}.${p.id}` in NO_GOLDEN) continue;
         for (const v of values(p)) {
           const key = `${e.id}.${p.id}=${String(v)}`;
@@ -137,7 +140,7 @@ describe('parity goldens', () => {
 
   it('b: v0 keeps its three main paths, and every family with looks has a golden', () => {
     const b = goldens('b');
-    expect(b.filter((g) => EFFECTS.some((e) => e.id === g.effect)).map((g) => g.file)).toEqual([
+    expect(b.filter((g) => V0_LOOKS.some((e) => e.id === g.effect)).map((g) => g.file)).toEqual([
       'moire__classic.png',
       'bands__k3.png',
       'topo__two-tone.png',

@@ -71,8 +71,3 @@ export interface LookInfo {
   /** M8: one or two display lines of the look's maths (Unicode, `_x` is a subscript). Display text, not code. */
   formula?: string[];
 }
-
-/** @deprecated M5 transition only, removed in M8 when the UI moves to the engine. */
-export type EffectInfo = LookInfo;
-/** @deprecated M5 transition only, removed in M8 when the UI moves to the engine. */
-export type EffectId = LookId;

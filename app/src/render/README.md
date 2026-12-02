@@ -34,7 +34,7 @@ flowchart LR
 | `render/fields/` | The field groups: `types.ts` (`GroupFields`, `GroupTexture`, `GroupFn`), `index.ts` (`GROUPS`), one file per group (`edges.ts` built; `relief`, `tone`, `fourier` by U4b and `dino` by U4c, stubs until then) |
 | `render/renderer.ts` | The `Renderer` contract: WebGL2 context, textures (base and groups, fixed texture units), program cache, off-screen target, export, context loss |
 | `render/shaders/` | Full-screen triangle, the blit to the canvas, the field view and compose passes (M8) |
-| `effects/meta.ts` | `EFFECTS`: params, presets and `when` for the UI (pure data) |
+| `effects/meta.ts` | `LOOKS` and `FAMILIES`: params, presets and `when` for the UI (pure data) |
 | `effects/programs.ts` | Params -> (program variant, uniforms) per effect |
 | `effects/shaders/common.glsl` | Pixel coordinates, texel reads, sub-sample interpolation, `comp`, `ramp3`, `finish`, `shade`, grating tests, `lines`, scene lines |
 | `effects/shaders/*.frag.glsl` | One file per effect; styles are `#if` branches (`STYLE_*`, `INK_*`) |

@@ -1,0 +1,77 @@
+/* The M8 look (docs/spec/ui.md §4): dark only, IBM Plex Sans / Mono, STIX Two Text italic for formulas. Loaded after
+ * index.css, so these tokens replace its v0 palette for every page (the dev pages included). Utilities read the
+ * extra tokens as `text-(--text-2)`, `bg-(--panel)` and so on. Fonts are self-hosted (@fontsource): no third-party
+ * request, which the privacy line and the CSP (`default-src 'self'`) both need. Each @font-face carries a
+ * unicode-range, so the browser fetches only the subsets a page uses. The @font-face rules are imported in main.tsx,
+ * from JS, so the build's licence notices (vite.config.ts) see the font packages. */
+
+:root {
+  --radius: 4px;
+  --background: #0f1012;
+  --foreground: #e4e6e9;
+  --card: #15171a;
+  --card-foreground: #e4e6e9;
+  --popover: #15171a;
+  --popover-foreground: #e4e6e9;
+  --primary: #e4e6e9;
+  --primary-foreground: #0f1012;
+  --secondary: #25282d;
+  --secondary-foreground: #e4e6e9;
+  --muted: #15171a;
+  --muted-foreground: #8e949c;
+  --accent: #1b1e22;
+  --accent-foreground: #e4e6e9;
+  --destructive: #f28b82;
+  --border: #25282d;
+  --input: #25282d;
+  --ring: #8ab4f8;
+
+  /* ui.md §4 names */
+  --panel: #15171a;
+  --line: #25282d;
+  --text-2: #b8bdc4; /* secondary */
+  --faint: #5f656d; /* pending steps only */
+  --hi: #8ab4f8; /* the accent: selection, focus, primary outline */
+  --hover: #1b1e22;
+
+  --font-sans: 'IBM Plex Sans', system-ui, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, monospace;
+}
+
+body {
+  font-family: var(--font-sans);
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+/* Formulas and param symbols. */
+.formula {
+  font-family: 'STIX Two Text', 'Times New Roman', serif;
+  font-style: italic;
+  font-feature-settings: normal;
+}
+
+/* Readouts line up as they change. */
+.mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Keyboard focus: the accent ring everywhere (ui.md §5). */
+:focus-visible {
+  outline: 2px solid var(--hi);
+  outline-offset: 2px;
+}
+
+/* First-run crossfade (ui.md §2.3); none with reduced motion (index.css shortens transitions to 0.01 ms). */
+.fade {
+  transition: opacity 240ms ease;
+}
+
+/* Horizontal strips (home families on phones, field tabs) scroll without a visible bar. */
+.strip {
+  scrollbar-width: none;
+}
+.strip::-webkit-scrollbar {
+  display: none;
+}

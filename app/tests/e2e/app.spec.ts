@@ -1,10 +1,16 @@
-// End to end (docs/spec/foundation.md §5). M1: the bare app. ?fixture=a skips upload, crop and compute; the test
-// renders, exports a 1024 PNG and fails on any request to a host outside the allowlist (backs the privacy claim).
-// The editor itself (effects, presets, sliders, Shuffle, Copy link, export dialog, 360 px) is in editor.spec.ts.
+// End to end (docs/spec/foundation.md §5). ?fixture=a makes "Open a photo" open the fixture (no upload, crop or
+// models); the test renders, exports a 1024 PNG and fails on any request to a host outside the allowlist (backs the
+// privacy claim). The editor itself is in editor.spec.ts, compose and recipes in compose.spec.ts.
 import { resolve } from 'node:path';
-import { expect, test, type BrowserContext } from '@playwright/test';
+import { expect, test, type BrowserContext, type Page } from '@playwright/test';
+import { readdirSync } from 'node:fs';
 import { decodePng } from '../lib/png';
-import { exportPng } from './helpers';
+import { exportPng, openEditor } from './helpers';
+
+/** One 256 px image per look (U7), so the home page has one tile per file. */
+const LOOK_COUNT = readdirSync(resolve(import.meta.dirname, '../../public/looks')).filter((f) =>
+  /^[a-z0-9-]+(?<!-768)\.webp$/.test(f),
+).length;
 
 const PORTRAIT = resolve(import.meta.dirname, '../../../tools/portraits/plain-lindgren.jpg');
 
@@ -34,11 +40,8 @@ test('fixture a: renders the sunset moiré and exports a 1024 PNG, no foreign ho
   const bad = watchHosts(context, baseURL!);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.goto('/?fixture=a');
-
-  const preview = page.getByTestId('preview');
-  await expect(preview).toBeVisible({ timeout: 30_000 });
-  await expect(preview).toHaveAttribute('aria-label', /Moiré, Sunset/);
+  const preview = await openEditor(page);
+  await expect(preview).toHaveAttribute('aria-label', /Moiré · Sunset/);
 
   const { name, buf } = await exportPng(page);
   expect(name).toBe('depth-atlas-moire-sunset.png');
@@ -54,13 +57,25 @@ test('fixture a: renders the sunset moiré and exports a 1024 PNG, no foreign ho
   expect(bad, 'requests to hosts outside the allowlist').toEqual([]);
 });
 
-test('fixture a: survives a WebGL context loss', async ({ page }) => {
-  await page.goto('/?fixture=a');
-  await expect(page.getByTestId('preview')).toBeVisible({ timeout: 30_000 });
+// Clay needs a field group beyond the base fields: after the loss render() throws FieldsMissing and the App prepares
+// again (the one context-loss path), so the frame comes back the same.
+for (const [what, hash] of [
+  ['the start look', ''],
+  ['a look with a field group (clay)', '#e=clay'],
+] as const)
+  test(`fixture a: ${what} survives a WebGL context loss`, async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await openEditor(page, hash);
+    await contextLoss(page);
+    expect(errors).toEqual([]);
+  });
+
+async function contextLoss(page: Page) {
   const before = decodePng((await exportPng(page)).buf);
 
   await page.evaluate(async () => {
-    const c = document.querySelector<HTMLCanvasElement>('[data-testid=preview]')!;
+    const c = document.querySelector<HTMLCanvasElement>('[data-testid=preview] canvas')!;
     const ext = c.getContext('webgl2')!.getExtension('WEBGL_lose_context')!;
     // Restoring is allowed only once the lost event's dispatch has finished: wait a task, not a microtask.
     await new Promise<void>((r) => {
@@ -76,27 +91,32 @@ test('fixture a: survives a WebGL context loss', async ({ page }) => {
   const after = decodePng((await exportPng(page)).buf);
   expect([after.width, after.height]).toEqual([1024, 1024]);
   expect(Buffer.from(after.data).equals(Buffer.from(before.data))).toBe(true);
-});
+}
 
-test('start screen: upload a photo, crop screen appears, back to start', async ({
+test('home: every look on the sample photo, no download; a photo opens the crop, Back returns', async ({
   page,
   context,
   baseURL,
 }) => {
   const bad = watchHosts(context, baseURL!);
+  const models: string[] = [];
+  context.on('request', (r) => r.url().includes('huggingface') && models.push(r.url()));
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Depth Atlas' })).toBeVisible();
-  await expect(page.getByText('your photo never leaves your device')).toBeVisible();
-  const examples = page.getByRole('list', { name: 'Examples' }).getByRole('img');
-  await expect(examples).toHaveCount(3);
-  for (const img of await examples.all()) {
-    await img.scrollIntoViewIfNeeded();
-    await expect.poll(() => img.evaluate((e: HTMLImageElement) => e.complete && e.naturalWidth)).toBe(512);
+  await expect(page.getByRole('heading', { name: 'Depth Atlas', level: 1 })).toBeVisible();
+  const tiles = page.locator('#looks [data-look]');
+  await expect(tiles).toHaveCount(LOOK_COUNT);
+  for (const tile of await tiles.all()) {
+    await tile.scrollIntoViewIfNeeded();
+    const img = tile.locator('img');
+    await expect.poll(() => img.evaluate((e: HTMLImageElement) => e.complete && e.naturalWidth)).toBe(256);
   }
+  await page.locator('#looks [data-look="topo"]').click();
+  await expect(page.getByTestId('hero-label')).toHaveText('Topo');
 
   await page.getByLabel('Choose a photo').setInputFiles(PORTRAIT);
   await expect(page.getByRole('button', { name: 'Continue' })).toBeVisible({ timeout: 20_000 });
-  await page.getByRole('button', { name: 'New photo' }).click();
-  await expect(page.getByRole('heading', { name: 'Depth Atlas' })).toBeVisible();
+  await page.getByRole('button', { name: 'Back' }).click();
+  await expect(page.getByTestId('hero-label')).toHaveText('Topo');
   expect(bad).toEqual([]);
+  expect(models, 'browsing downloads no model').toEqual([]);
 });

@@ -1,81 +1,72 @@
-// The "look" (effect + params + preset) as pure functions: presets, Custom, Shuffle, control grouping and number
-// formatting (docs/spec/ui.md §2). Everything here works from EffectInfo data; MAIN_PARAMS is the only per-effect
-// knowledge in the UI.
-import type { EffectInfo, Param } from '@/core/effects';
+// A look's controls as pure functions of its LookInfo data (docs/spec/ui.md §2.4, §3.2): which params show first,
+// presets and the "edited" mark, seeded randomise, number readouts, formula text. MAIN_MAX is the only number the
+// UI knows about looks; everything else comes from the data (engine.md §6.2).
+import type { LookInfo, Param } from '@/core/effects';
+import type { SubjectMode } from '@/core/engine';
 import { decimals, isActive, resolveParams, snapToStep, validateValue } from '@/core/params';
-import type { EffectId, Params } from '@/core/renderer';
+import type { Params } from '@/core/renderer';
 
-export const CUSTOM = 'custom';
+/** How many of a look's `main` params show open (UX decision 2); the rest go under "All parameters". */
+export const MAIN_MAX = 3;
 
-/**
- * The 3-4 most important params per effect (style, main colours, wavelength / count), shown first; every other
- * visible param goes under "Advanced". Ids hidden by `when` are skipped and the first four visible ones are used,
- * so a list may name more than four (topo: two-tone vs ramp inks; moiré: depth cycles fills in when the inks are
- * hidden). An effect missing here shows its first four params.
- */
-export const MAIN_PARAMS: Partial<Record<EffectId, string[]>> = {
-  depth: ['style', 'palette', 'invert'],
-  moire: ['style', 'lambda', 'ink0', 'ink1', 'Ks'],
-  bands: ['n', 'k', 'c1', 'c2'],
-  topo: ['inkMode', 'n', 'majorInk', 'minorInk', 'ink0', 'ink1'],
-};
-
-/** At most this many params come first; the rest of a MAIN_PARAMS list fills in when some are hidden. */
-const MAIN_MAX = 4;
-
-/** Visible params split into the main group and "Advanced", each in display order. */
-export function groupParams(info: EffectInfo, params: Params): { main: Param[]; advanced: Param[] } {
-  const visible = info.params.filter((p) => isActive(info, p, params));
-  const ids = MAIN_PARAMS[info.id] ?? info.params.slice(0, 4).map((p) => p.id);
-  const main = ids
+/** Visible params (their `when` holds for these values and this mode), split into main and the rest. */
+export function groupParams(
+  info: LookInfo,
+  params: Params,
+  subject: SubjectMode,
+): { main: Param[]; rest: Param[] } {
+  const visible = info.params.filter((p) => isActive(info, p, params, subject));
+  const main = info.main
     .map((id) => visible.find((p) => p.id === id))
     .filter((p): p is Param => !!p)
     .slice(0, MAIN_MAX);
-  return { main, advanced: visible.filter((p) => !main.includes(p)) };
-}
-
-type NumberParam = Extract<Param, { kind: 'number' }>;
-
-export function formatNumber(p: NumberParam, v: number): string {
-  return v.toFixed(decimals(p.step));
-}
-
-/** Slider readout with the param's unit, short ("5.0 px") or for screen readers ("5.0 pixels"). */
-export function readout(p: NumberParam, v: number, long = false): string {
-  return formatNumber(p, v) + (p.unit ? (long ? p.unit.long : p.unit.short) : '');
+  return { main, rest: visible.filter((p) => !main.includes(p)) };
 }
 
 /** The full params of a preset (defaults <- preset). */
-export const presetParams = (info: EffectInfo, presetId: string): Params => resolveParams(info, presetId);
+export const presetParams = (info: LookInfo, presetId: string): Params => resolveParams(info, presetId);
 
-/** The preset whose full params equal these, if any (a restored link shows its preset instead of "Custom"). */
-export function matchPreset(info: EffectInfo, params: Params): string | undefined {
-  return info.presets.find((pr) => {
-    const full = resolveParams(info, pr.id);
-    return info.params.every((p) => full[p.id] === params[p.id]);
-  })?.id;
+/** Do these params differ from the preset's (the inspector's "edited" mark, the file name's `custom`)? */
+export function isEdited(info: LookInfo, presetId: string, params: Params): boolean {
+  const base = presetParams(info, presetId);
+  return info.params.some((p) => base[p.id] !== params[p.id]);
 }
 
-/** A param edit, validated like any other input; undefined if the value is not usable. */
-export function withParam(info: EffectInfo, params: Params, id: string, value: unknown): Params | undefined {
+/** The preset whose full params equal these, if any (a v0 link names no preset, but may be one exactly). */
+export function matchPreset(info: LookInfo, params: Params): string | undefined {
+  return info.presets.find((pr) => !isEdited(info, pr.id, params))?.id;
+}
+
+/** A param edit, validated like any other input (numbers snapped and clamped); undefined if unusable. */
+export function withParam(info: LookInfo, params: Params, id: string, value: unknown): Params | undefined {
   const p = info.params.find((q) => q.id === id);
   if (!p) return undefined;
   const v = validateValue(p, value);
-  if (v === undefined) return undefined;
-  return { ...params, [id]: v };
+  return v === undefined ? undefined : { ...params, [id]: v };
 }
 
+/** mulberry32: a small seeded PRNG, so a seed repeats its draw exactly (ui.md §3.2). */
+export function mulberry32(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** A new seed: a 4-digit integer, short enough to read and type. */
+export const newSeed = (rng: () => number = Math.random) => 1000 + Math.floor(rng() * 9000);
+
 /**
- * Shuffle (ui.md §2): a random preset, then each number param moved to a random value within +-25% of its range
- * around the preset's value (clamped to the range, snapped to the step). Colours, selects and booleans keep the
- * preset's values.
+ * Randomise (ui.md §3.2): each number param drawn within ±25% of its range around the preset's value (clamped,
+ * snapped to its step), in `params` order; colours, selects and booleans keep the preset's values.
  */
-export function shuffle(
-  info: EffectInfo,
-  rng: () => number = Math.random,
-): { presetId: string; params: Params } {
-  const preset = info.presets[Math.min(info.presets.length - 1, Math.floor(rng() * info.presets.length))];
-  const base = resolveParams(info, preset.id);
+export function randomise(info: LookInfo, presetId: string, seed: number): Params {
+  const rng = mulberry32(seed);
+  const base = presetParams(info, presetId);
   const out: Params = { ...base };
   for (const p of info.params) {
     if (p.kind !== 'number') continue;
@@ -85,7 +76,16 @@ export function shuffle(
     const hi = Math.min(p.max, v + span);
     out[p.id] = snapToStep(p, lo + rng() * (hi - lo));
   }
-  return { presetId: preset.id, params: out };
+  return out;
+}
+
+type NumberParam = Extract<Param, { kind: 'number' }>;
+
+export const formatNumber = (p: NumberParam, v: number) => v.toFixed(decimals(p.step));
+
+/** Readout with the unit: short for the eye ("5.0 px"), long for screen readers ("5.0 pixels"). */
+export function readout(p: NumberParam, v: number, long = false): string {
+  return formatNumber(p, v) + (p.unit ? (long ? p.unit.long : p.unit.short) : '');
 }
 
 /** '#abc', 'abc', '#AABBCC' -> '#aabbcc'; undefined if it is not a colour. */
@@ -96,11 +96,57 @@ export function parseHex(input: string): string | undefined {
   return /^#[0-9a-f]{6}$/.test(s) ? s : undefined;
 }
 
-/** Download name (ui.md §3): depth-atlas-<effect>-<preset>.png, "custom" once a param was edited. */
-export const fileName = (effect: EffectId, presetId: string) => `depth-atlas-${effect}-${presetId}.png`;
+/** Export name (ui.md §2.9): depth-atlas-<look>-<preset>.png, `custom` once a param differs from the preset. */
+export const fileName = (look: string, preset: string, edited: boolean) =>
+  `depth-atlas-${look}-${edited ? 'custom' : preset}.png`;
 
-/** "Sunset", or "Custom (from Sunset)" once edited. */
-export function lookLabel(info: EffectInfo | undefined, presetId: string, basePreset: string): string {
-  const name = (id: string) => info?.presets.find((p) => p.id === id)?.label ?? id;
-  return presetId === CUSTOM ? `Custom (from ${name(basePreset)})` : name(presetId);
+/** One run of formula text: plain, a subscript (`_x`) or a superscript (`^x`). */
+export interface Run {
+  text: string;
+  kind?: 'sub' | 'sup';
+}
+
+/**
+ * Display text of a formula line or symbol as runs: `K_s` -> K, sub s; `n_z)^2.5` -> n, sub z, ), sup 2.5.
+ * A script is the word right after the mark (letters, digits, dots; `^` also takes one other character, as in
+ * `x^γ`). Formulas are display text (engine.md §6.2), so anything else stays as written.
+ */
+export function formulaRuns(text: string): Run[] {
+  const runs: Run[] = [];
+  const re = /([_^])([\p{L}\p{N}.]+|\S)/gu;
+  let at = 0;
+  for (const m of text.matchAll(re)) {
+    if (m.index > at) runs.push({ text: text.slice(at, m.index) });
+    runs.push({ text: m[2], kind: m[1] === '_' ? 'sub' : 'sup' });
+    at = m.index + m[0].length;
+  }
+  if (at < text.length) runs.push({ text: text.slice(at) });
+  return runs;
+}
+
+const GREEK: Record<string, string> = {
+  α: 'alpha',
+  β: 'beta',
+  γ: 'gamma',
+  δ: 'delta',
+  ε: 'epsilon',
+  θ: 'theta',
+  κ: 'kappa',
+  λ: 'lambda',
+  μ: 'mu',
+  ρ: 'rho',
+  σ: 'sigma',
+  τ: 'tau',
+  φ: 'phi',
+  ω: 'omega',
+};
+
+/** A symbol as words for screen readers (ui.md §5): 'λ' -> 'lambda', 'K_s' -> 'K sub s'. */
+export function spokenSymbol(symbol: string): string {
+  return formulaRuns(symbol)
+    .map((r) => {
+      const words = [...r.text].map((c) => GREEK[c] ?? c).join(' ');
+      return r.kind === 'sub' ? `sub ${words}` : r.kind === 'sup' ? `to the ${words}` : words;
+    })
+    .join(' ');
 }

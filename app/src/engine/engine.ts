@@ -19,15 +19,7 @@
 //   - Renderer steps run one at a time, in the order they are queued (gpu); prepare() calls one after another.
 import type { CreateEngine, Engine, EngineDeps, EngineProgress, Readiness, SubjectMode } from '@/core/engine';
 import type { LookId, LookInfo } from '@/core/effects';
-import type {
-  Blend,
-  EngineRenderer,
-  FieldGroup,
-  FieldInputs,
-  FieldView,
-  Layer,
-  Params,
-} from '@/core/renderer';
+import type { Blend, Renderer, FieldGroup, FieldInputs, FieldView, Layer, Params } from '@/core/renderer';
 import { REF_SIZE, type CropBox } from '@/core/signals';
 import { Cancelled, type Task, type TaskOutputs } from '@/core/signals-api';
 import { LOOKS } from '@/effects/meta';
@@ -125,7 +117,7 @@ function lookInfo(id: LookId): LookInfo {
 
 class EngineImpl implements Engine {
   subject: SubjectMode = 'person';
-  private readonly renderer: EngineRenderer;
+  private readonly renderer: Renderer;
   private photo: Photo | undefined;
   private base: Base | undefined;
   private basing: Promise<Base> | undefined; // the base for the photo and mode last asked for, until it fails

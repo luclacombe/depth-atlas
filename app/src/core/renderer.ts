@@ -50,17 +50,9 @@ export interface Renderer {
   hasFields(group: FieldGroup): boolean;
   /** Renders at REF_SIZE, draws a downscale into the canvas. M5: throws FieldsMissing if a group was not added. */
   render(look: LookId, params: Params): void;
-  /** Downscale of the last render or render2 (avatar rail). M8: after render2, `layer` gives A or B alone. */
+  /** Downscale of the last render or render2 (compose tiles, export preview). After render2, `layer` gives A or B alone. */
   toBitmap(size: number, layer?: 'a' | 'b'): Promise<ImageBitmap>;
   exportPNG(size: number): Promise<Blob>; // last render (or render2) as PNG, size <= REF_SIZE
-  dispose(): void;
-}
-
-/**
- * Renderer with the M8 additions (engine.md §4.4, §6.5), which the engine needs. Apart from Renderer only while the
- * v0 UI draws without the engine: its test fake implements Renderer, and the M8 UI unit folds the two together.
- */
-export interface EngineRenderer extends Renderer {
   /** A and B into two layer targets, then C = lerp(A, X, α·m) into the render target. Throws FieldsMissing for the
    * first look (A, then B) that reads a group not added. */
   render2(a: Layer, b: Layer, blend: Blend): void;
@@ -69,8 +61,8 @@ export interface EngineRenderer extends Renderer {
   drawField(view: FieldView): boolean;
   /** Exactly the views drawField would draw now. */
   fieldViews(): FieldView[];
+  dispose(): void;
 }
-export type CreateEngineRenderer = (canvas: HTMLCanvasElement) => EngineRenderer; // throws WebGL2Unavailable
 
 /** Thrown by CreateRenderer when the browser has no WebGL2. The UI shows a plain message instead of the drop zone. */
 export class WebGL2Unavailable extends Error {
@@ -90,5 +82,3 @@ export class FieldsMissing extends Error {
     super(`${look} needs ${groups.join(', ')}`);
   }
 }
-
-export type { EffectId } from './effects'; // kept: the v0 UI imports EffectId from here until M8

@@ -1,7 +1,8 @@
+// Crop (ui.md §2.2, kept from v0, changed): a square, no round overlay. Pan and zoom by pointer, touch and keyboard.
 import { useState } from 'react';
 import Cropper, { type Area } from 'react-easy-crop';
-import { Button } from '@/ui/components/ui/button';
 import type { CropBox } from '@/core/signals';
+import { Button } from '@/ui/components/ui/button';
 
 interface Props {
   imageUrl: string;
@@ -10,10 +11,11 @@ interface Props {
   onChange: (crop: CropBox) => void;
   onContinue: () => void;
   onBack: () => void;
+  /** The photo is being read (Continue was pressed; the first-run screen follows after about a second). */
+  busy?: boolean;
 }
 
-/** Square crop with a round overlay (what an avatar shows). Pan + zoom by pointer, touch and keyboard. */
-export function CropScreen({ imageUrl, imageSize, initial, onChange, onContinue, onBack }: Props) {
+export function Crop({ imageUrl, imageSize, initial, onChange, onContinue, onBack, busy }: Props) {
   const [crop, setCrop] = useState({ x: 0, y: 0 });
   const [zoom, setZoom] = useState(1);
 
@@ -29,15 +31,18 @@ export function CropScreen({ imageUrl, imageSize, initial, onChange, onContinue,
   };
 
   return (
-    <section className="flex flex-col gap-4">
-      <h2 className="text-lg font-semibold">Crop</h2>
-      <div className="relative aspect-square w-full overflow-hidden rounded-lg border bg-card">
+    <main className="mx-auto flex w-full max-w-xl flex-col gap-4 px-4 py-5">
+      <header className="flex items-center gap-3">
+        <h1 className="mr-auto text-[15px] font-semibold">Depth Atlas</h1>
+        <span className="font-mono text-xs text-muted-foreground">crop</span>
+      </header>
+      <div className="relative aspect-square w-full overflow-hidden rounded-[2px] border bg-(--panel)">
         <Cropper
           image={imageUrl}
           crop={crop}
           zoom={zoom}
           aspect={1}
-          cropShape="round"
+          cropShape="rect"
           showGrid={false}
           objectFit="contain"
           initialCroppedAreaPixels={{ x: initial.x, y: initial.y, width: initial.size, height: initial.size }}
@@ -46,7 +51,7 @@ export function CropScreen({ imageUrl, imageSize, initial, onChange, onContinue,
           onCropComplete={(_, px) => onChange(toBox(px))}
         />
       </div>
-      <label className="flex items-center gap-3 text-sm text-muted-foreground">
+      <label className="flex items-center gap-3 text-[13px] text-muted-foreground">
         Zoom
         <input
           type="range"
@@ -55,18 +60,18 @@ export function CropScreen({ imageUrl, imageSize, initial, onChange, onContinue,
           step={0.01}
           value={zoom}
           onChange={(e) => setZoom(Number(e.target.value))}
-          className="w-full accent-gh-blue"
+          className="w-full accent-(--hi)"
           aria-valuetext={`${zoom.toFixed(2)} times`}
         />
       </label>
       <div className="flex gap-2">
         <Button variant="outline" onClick={onBack}>
-          New photo
+          Back
         </Button>
-        <Button onClick={onContinue} className="ml-auto">
-          Continue
+        <Button onClick={onContinue} disabled={busy} className="ml-auto">
+          {busy ? 'Reading the photo…' : 'Continue'}
         </Button>
       </div>
-    </section>
+    </main>
   );
 }

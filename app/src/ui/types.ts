@@ -1,22 +1,35 @@
-// Everything the UI gets from outside, passed in as props by main.tsx (it never imports signals/, render/ or
-// effects/ internals; docs/spec/ui.md).
-import type { EffectInfo } from '@/core/effects';
-import type { CreateRenderer } from '@/core/renderer';
-import type { RawSignals } from '@/core/signals';
-import type { SignalsApi } from '@/core/signals-api';
+// Everything the UI gets from outside, passed in by main.tsx (docs/spec/ui.md: the UI uses only the contracts and
+// data; it never imports engine/, signals/ or render/).
+import type { Family, LookInfo } from '@/core/effects';
+import type { Engine } from '@/core/engine';
+import type { ModelStore } from '@/core/models';
+import type { CropBox } from '@/core/signals';
+import type { ModelEntry } from '@/models/catalogue';
 
-export interface Example {
-  src: string;
-  alt: string;
+/** The engine's code, loaded after the first screen (a lazy chunk): the home page needs none of it. */
+export interface EngineKit {
+  /** Binds an engine to the preview canvas. Throws WebGL2Unavailable without WebGL2. */
+  createEngine: (canvas: HTMLCanvasElement) => Engine;
+  /** EXIF-oriented, long side <= 2048. Rejects with UnsupportedFormat. */
+  decode: (file: File) => Promise<ImageBitmap>;
 }
 
 export interface AppDeps {
-  signals: SignalsApi;
-  createRenderer: CreateRenderer;
-  effects: EffectInfo[];
-  examples: Example[];
-  /** The build's licence notices (third-party packages and models), linked from the start screen. */
+  /** The looks (data, effects/meta.ts) in display order, and their families. */
+  looks: LookInfo[];
+  families: Family[];
+  /** The look the home page and a first photo start with. */
+  start: LookInfo;
+  loadEngine: () => Promise<EngineKit>;
+  store: ModelStore;
+  /** The model catalogue (data) and the variant this device would download of each entry. */
+  models: { entries: readonly ModelEntry[]; variant: (entry: ModelEntry) => Promise<number> };
+  /** Object mode is offered (engine.md Owner action 1: off until the catalogue points at the project's mirror). */
+  objectMode: boolean;
+  /** Where public/ is served (Vite's BASE_URL): the static look and model images. */
+  assets: string;
+  /** The build's licence notices (packages and models). */
   licencesUrl?: string;
-  /** Dev/test only: skip upload, crop and compute and load this fixture. */
-  fixture?: { name: string; load: (name: string) => Promise<RawSignals> };
+  /** Dev/test only: "Open a photo" opens this fixture, with no file picker and no crop. */
+  fixture?: () => Promise<{ bitmap: ImageBitmap; crop: CropBox }>;
 }

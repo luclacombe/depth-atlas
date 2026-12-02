@@ -6,7 +6,7 @@ import type { ModelState, ModelStore, VariantRef } from '@/core/models';
 import {
   FieldsMissing,
   type Blend,
-  type EngineRenderer,
+  type Renderer,
   type FieldGroup,
   type FieldView,
   type Layer,
@@ -96,7 +96,7 @@ class FakeSignals implements SignalsApi {
   }
 }
 
-class FakeRenderer implements EngineRenderer {
+class FakeRenderer implements Renderer {
   log: string[] = [];
   raw: RawSignals | undefined;
   groups = new Set<FieldGroup>();
