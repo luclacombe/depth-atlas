@@ -1,0 +1,9 @@
+[
+  {
+    "file": "normals__default.png",
+    "effect": "normals",
+    "preset": "default",
+    "overrides": {},
+    "size": 512
+  }
+]

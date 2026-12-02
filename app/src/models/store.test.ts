@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
-import type { ModelStore } from '@/core/models';
+import { StorageUnavailable, type ModelStore } from '@/core/models';
 import { Cancelled, ModelLoadFailed, ModelNotInstalled } from '@/core/signals-api';
 import { fileUrl, type ModelEntry, type ModelFile } from './catalogue';
 import { CACHE, LEGACY_CACHE, SEEN_KEY, createBrowserStore } from './store';
@@ -420,6 +420,18 @@ describe('browser model store', () => {
     await store.remove('big');
     await store.download(bigC, () => {});
     expect(persist).toHaveBeenCalledTimes(1);
+  });
+
+  it('without a Cache API every call rejects with StorageUnavailable, not a TypeError', async () => {
+    const store = createBrowserStore({
+      caches: undefined as unknown as CacheStorage,
+      fetch: serveAll() as unknown as typeof fetch,
+      persist: async () => false,
+      catalogue: CATALOGUE,
+    });
+    await expect(store.state(smallA)).rejects.toBeInstanceOf(StorageUnavailable);
+    await expect(store.read(smallA)).rejects.toBeInstanceOf(StorageUnavailable);
+    await expect(store.download(smallA, () => {})).rejects.toBeInstanceOf(ModelLoadFailed);
   });
 
   it('read never downloads: it rejects with ModelNotInstalled and the size', async () => {

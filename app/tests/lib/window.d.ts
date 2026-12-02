@@ -17,15 +17,39 @@ declare global {
     __signalsDev?: {
       run(fixture: string | null): Promise<SignalsDevResult>;
       runFile(file: File): Promise<SignalsDevResult>;
+      runTask(task: SignalsDevTask, fixture: string): Promise<SignalsDevTaskResult>;
+      install(task: SignalsDevTask): Promise<void>;
       last(): SignalsDevResult | undefined;
     };
+  }
+  type SignalsDevTask = 'depth' | 'mask-person' | 'mask-object' | 'edges' | 'features';
+  interface SignalsDevTiming {
+    model: string;
+    backend: string;
+    downloadMs?: number;
+    loadMs?: number;
+    preMs: number;
+    runMs: number;
+    postMs: number;
+  }
+  interface SignalsDevTaskResult {
+    task: SignalsDevTask;
+    source: string;
+    timing?: SignalsDevTiming;
+    fallbacks: string[];
+    mainBackend: string;
+    wallMs: number;
+    metric?: { name: string; value: number; min: number; gated: boolean };
+    pass?: boolean;
+    missing?: { model: string; bytes: number };
+    error?: string;
   }
   interface SignalsDevResult {
     source: string;
     backend: string;
     fallbacks: string[];
     meta: { depthModel: string; maskModel: string; backend: string; ms: number };
-    timings?: Record<string, number | string | undefined>;
+    timings: Partial<Record<SignalsDevTask, SignalsDevTiming>>;
     wallMs: number;
     depthR?: number;
     depthRMask?: number;
