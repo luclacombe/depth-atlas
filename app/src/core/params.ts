@@ -192,8 +192,8 @@ export function encodeParams(look: LookId, params: Params, subject: SubjectMode 
 /**
  * Parse a hash made by encodeParams (a leading '#' is fine). Returns null if the look is unknown or the hash is
  * not ours; otherwise full params resolved over the look's defaults (bad values dropped, numbers clamped), and the
- * subject mode (person when absent or unknown). The look keeps its v0 key `effect`: no app code reads it any more, only core/recipe.test.ts, which
- * checks that every recipe still decodes as an old v0 link did. Renaming it would touch those tests for no gain.
+ * subject mode (person when absent or unknown). The look keeps its v0 key `effect`: only core/recipe.test.ts reads
+ * it, to check that every recipe still decodes as an old v0 link did, so renaming it would gain nothing.
  */
 export function decodeParams(
   hash: string,
