@@ -273,7 +273,7 @@ depth-atlas serve [--port 5390] [--open]           # the UI
 ```json
 { "schemaVersion": 1, "png": "/abs/path/out.png",
   "recipe": { "v": 1, "subject": "person", "a": { "look": "moire", "preset": "sunset", "params": { "...": "every param, resolved" } } },
-  "subjectFound": true, "size": 1024, "crop": [0, 0, 1024], "models": ["da-v2-small", "modnet"], "backend": "webgpu", "ms": 4120 }
+  "subjectFound": true, "size": 1024, "crop": [0, 0, 1024], "image": [1024, 1365], "models": ["da-v2-small", "modnet"], "backend": "webgpu", "ms": 4120 }
 ```
 
 **M8** (ui.md D5): `--recipe` renders anything the app's recipe panel shows, compose included: a path to a recipe JSON file, an app link, or the panel's code, parsed by `core/recipe.ts` ([engine.md](engine.md) 6.5), the same codec the app uses. It replaces `--look`, `--preset`, `--set`, `--params-json` and `--subject`; combining them exits 2. Those flags build a one-layer recipe, so `render` has one path. `--json` prints that recipe with every param resolved, which `--recipe` and the app's Paste both accept: an agent can repeat or hand back exactly what it rendered.
@@ -339,20 +339,22 @@ Browser for the CLI: installed Chrome or Edge first (`channel: 'chrome'`, which 
 
 ## 12. Acceptance (phase 2, units P1 and P2)
 
+All boxes met on 2026-12-02 (P1: PR #20; P2: PR #27; tests in `local/test/` and `app/tests/cli/`; the by-hand renders and the publish dry run are recorded in `docs/ORCHESTRATION.md`). `image` in the `--json` output (decoded width and height) was added by P2, since `--crop` is in decoded pixels.
+
 P1: server, store, CLI basics ([engine.md](engine.md) section 11).
 
-- [ ] `npx depth-atlas --help` and every command's `--help` list the looks, params (range, step, unit, options, default) and presets from `LOOKS`, with no hand-written look text.
-- [ ] `looks --json` prints one JSON document (`schemaVersion` 1) with every look, family, param and preset; a test compares it with `LOOKS`.
-- [ ] `models list --json` shows each catalogue model with size, licence, tier and its state on disk; `models pull <id>` downloads to `~/.depth-atlas/models/<id>/<revision>/<path>` via `.part`, checks sha256, resumes after a kill (range request, tested with a stub server that drops the connection); `models rm <id>` deletes the folder; `DEPTH_ATLAS_HOME` moves everything.
-- [ ] `serve` starts on `127.0.0.1` only and serves the `VITE_LOCAL` build; the app shows the local store's states and downloads through the server API.
-- [ ] Security tests (each a unit or HTTP test): a wrong `Host` header gets 403; no response carries CORS headers; a state-changing call without the right `Origin` or token gets 403; a request naming a path or URL instead of a model id gets 400; a path that resolves outside `dist/` or the models folder gets 404; downloads go only to the catalogue's Hugging Face URLs (stubbed fetch records them).
-- [ ] Exit codes 0, 2, 3, 4, 5 and 1 each have a test; `--json` keeps stdout to one document and logs to stderr.
+- [x] `npx depth-atlas --help` and every command's `--help` list the looks, params (range, step, unit, options, default) and presets from `LOOKS`, with no hand-written look text.
+- [x] `looks --json` prints one JSON document (`schemaVersion` 1) with every look, family, param and preset; a test compares it with `LOOKS`.
+- [x] `models list --json` shows each catalogue model with size, licence, tier and its state on disk; `models pull <id>` downloads to `~/.depth-atlas/models/<id>/<revision>/<path>` via `.part`, checks sha256, resumes after a kill (range request, tested with a stub server that drops the connection); `models rm <id>` deletes the folder; `DEPTH_ATLAS_HOME` moves everything.
+- [x] `serve` starts on `127.0.0.1` only and serves the `VITE_LOCAL` build; the app shows the local store's states and downloads through the server API.
+- [x] Security tests (each a unit or HTTP test): a wrong `Host` header gets 403; no response carries CORS headers; a state-changing call without the right `Origin` or token gets 403; a request naming a path or URL instead of a model id gets 400; a path that resolves outside `dist/` or the models folder gets 404; downloads go only to the catalogue's Hugging Face URLs (stubbed fetch records them).
+- [x] Exit codes 0, 2, 3, 4, 5 and 1 each have a test; `--json` keeps stdout to one document and logs to stderr.
 
 P2: render and publish.
 
-- [ ] `render photo.jpg -o out.png --look moire --preset sunset --json` on the owner's Mac with Chrome and real models (by hand): the PNG matches an export of the same photo, crop and params from the web app (identical, or within the parity thresholds if headless Chrome picks a different GPU path), and the JSON has the fields of section 9.
-- [ ] `--recipe` with a compose code from the app renders the same image as the app's export (by hand, as above); a recipe with a bad value exits 2 naming it; `--recipe` with `--look` exits 2.
-- [ ] `--set` and `--params-json` out of range or off the step grid exit 2 with the allowed range and the nearest valid value (from `checkParams`); a look or mode whose model is missing exits 3 and names `models pull <id>`; no Chrome or Edge exits 6 with the install hint.
-- [ ] CI smoke on Linux (no GPU, no models; `tests/cli/`): the CLI drives `?cli=1&fixture=a` through `serve`, renders three looks from the fixture signals (`engine/fixture-signals.ts`) on SwiftShader, checks the PNGs are 1024 x 1024 and differ from each other, and checks the `--json` output against its schema.
-- [ ] The publish workflow runs `npm publish --dry-run` with provenance on a tag; the package contains only `dist/`, the CLI bundle, `README`, `LICENSE` and the licence notices.
-- [ ] README "Using it from an agent": three example calls with their JSON output.
+- [x] `render photo.jpg -o out.png --look moire --preset sunset --json` on the owner's Mac with Chrome and real models (by hand): the PNG matches an export of the same photo, crop and params from the web app (identical, or within the parity thresholds if headless Chrome picks a different GPU path), and the JSON has the fields of section 9.
+- [x] `--recipe` with a compose code from the app renders the same image as the app's export (by hand, as above); a recipe with a bad value exits 2 naming it; `--recipe` with `--look` exits 2.
+- [x] `--set` and `--params-json` out of range or off the step grid exit 2 with the allowed range and the nearest valid value (from `checkParams`); a look or mode whose model is missing exits 3 and names `models pull <id>`; no Chrome or Edge exits 6 with the install hint.
+- [x] CI smoke on Linux (no GPU, no models; `tests/cli/`): the CLI drives `?cli=1&fixture=a` through `serve`, renders three looks from the fixture signals (`engine/fixture-signals.ts`) on SwiftShader, checks the PNGs are 1024 x 1024 and differ from each other, and checks the `--json` output against its schema.
+- [x] The publish workflow runs `npm publish --dry-run` with provenance on a tag; the package contains only `dist/`, the CLI bundle, `README`, `LICENSE` and the licence notices.
+- [x] README "Using it from an agent": three example calls with their JSON output.
