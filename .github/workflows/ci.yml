@@ -82,3 +82,40 @@ jobs:
       - run: npm ci
 
       - run: npm run check
+
+  # The CLI end to end on Linux with no GPU and no models (docs/spec/local.md §12): `depth-atlas render` serves the
+  # local build of the app, starts the runner's Chrome on SwiftShader and draws three looks from a fixture's stored
+  # signals (app/tests/cli/render.spec.ts). The page tests of the same folder run in the `check` job.
+  cli-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: |
+            app/package-lock.json
+            local/package-lock.json
+
+      - run: npm ci
+        working-directory: app
+
+      - run: npm ci
+        working-directory: local
+
+      - run: npm run build:app
+        working-directory: local
+
+      # `render` never downloads a browser: it uses this one
+      - run: google-chrome --version
+
+      - run: npx playwright test --project=cli tests/cli/render.spec.ts
+        working-directory: app
+        env:
+          CI: '1'
+          CLI_SMOKE: '1' # a missing local build fails instead of skipping
