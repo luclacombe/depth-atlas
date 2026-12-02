@@ -1,0 +1,23 @@
+{
+  // Type-checks the CLI, its tests and the app modules it imports through the app's '@/' alias. DOM is in `lib`
+  // because those app modules name browser types (the page's model store, the renderer contract).
+  "compilerOptions": {
+    "target": "ES2023",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "types": ["node"],
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "isolatedModules": true,
+    "moduleDetection": "force",
+    "verbatimModuleSyntax": true,
+    "resolveJsonModule": true,
+    "noFallthroughCasesInSwitch": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "paths": { "@/*": ["../app/src/*"] }
+  },
+  "include": ["src", "test", "vitest.config.ts"]
+}

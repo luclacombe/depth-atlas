@@ -59,3 +59,26 @@ jobs:
           name: playwright-report
           path: app/playwright-report
           retention-days: 7
+
+  # The local package (docs/spec/local.md §8): typecheck, lint, CLI bundle, tests (Hugging Face stubbed). It imports
+  # app modules through the '@/' alias but needs none of the app's packages.
+  local:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: local
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: local/package-lock.json
+
+      - run: npm ci
+
+      - run: npm run check
