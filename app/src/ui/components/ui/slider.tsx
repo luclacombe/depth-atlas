@@ -22,13 +22,13 @@ function Slider({
     >
       <SliderPrimitive.Track
         data-slot="slider-track"
-        className="relative h-1.5 w-full grow overflow-hidden rounded-full bg-secondary"
+        className="relative h-1 w-full grow overflow-hidden rounded-full bg-secondary"
       >
-        <SliderPrimitive.Range data-slot="slider-range" className="absolute h-full bg-gh-blue" />
+        <SliderPrimitive.Range data-slot="slider-range" className="absolute h-full bg-(--hi)" />
       </SliderPrimitive.Track>
       <SliderPrimitive.Thumb
         data-slot="slider-thumb"
-        className="block size-4 shrink-0 rounded-full border border-gh-blue bg-foreground shadow-sm transition-[color,box-shadow] outline-none hover:ring-4 hover:ring-ring/40 focus-visible:ring-4 focus-visible:ring-ring"
+        className="block size-3.5 shrink-0 rounded-full border border-(--hi) bg-foreground transition-[color,box-shadow] outline-none hover:ring-4 hover:ring-ring/40 focus-visible:ring-4 focus-visible:ring-ring"
         {...thumbProps}
       />
     </SliderPrimitive.Root>
