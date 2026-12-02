@@ -120,6 +120,9 @@ TOPO_DEFAULTS = dict(n=60, width=1.4, minorWidth=1.2, majorEvery=5, minor=0.6, s
 TOPO_PRESETS = {
     "mono": {},
     "accent": dict(inkMode="ramp", minor=0.6, gain=1.05, bgAlpha=0.45),
+    # looks.md 3.2: an approximation of the lab's topo_hd (no golden, no lab regression)
+    "sunset": dict(inkMode="ramp", n=70, width=1.1, minor=0.6, gain=1.15, ink0="#6e1e5a", ink1="#e65a3c",
+                   ink2="#fff0d2", inkMid=0.55, bg="#0e0c22", bgAlpha=0.0),
 }
 
 DEPTH_DEFAULTS = dict(style="subject", palette="sunset", invert=False)
