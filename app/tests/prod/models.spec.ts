@@ -11,7 +11,7 @@ const HF = /^https:\/\/(huggingface\.co|[a-z0-9.-]+\.hf\.co)\//;
 const FILES: Record<string, { bytes: number; sha256: string }> = JSON.parse(
   readFileSync(resolve(import.meta.dirname, '../../src/models/files.json'), 'utf8'),
 );
-const TEED = Object.keys(FILES).find((url) => url.includes('/teed-onnx/'))!;
+const TEED = Object.keys(FILES).find((url) => url.endsWith('/teed.onnx'))!;
 const CACHE = 'depth-atlas-models-v1';
 
 test('a model downloads and is deleted through ?dev=looks', async ({ page, context, baseURL }) => {

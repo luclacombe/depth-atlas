@@ -42,10 +42,10 @@ export interface ModelEntry {
 
 /**
  * The project's own Hugging Face repo for files from single-person repos, which can disappear or change: both
- * BiRefNet exports and TEED. A placeholder until the owner picks the account (engine.md, Owner action 1); until
- * then those files come from the pinned community repos below, and object mode stays behind the dev flag.
+ * BiRefNet exports and TEED, copied unchanged from jiabins0303/birefnet-lite-1024-webgpu@1ad01ce,
+ * studioludens/birefnet-lite-512@962e679 and Shaboomi/teed-onnx@21b6202 (same sha256), with their licences.
  */
-export const MIRROR = '<account>/depth-atlas-models';
+export const MIRROR = 'depth-atlas/depth-atlas-models';
 
 /** Where a file is downloaded from, and the store's cache key (normalised, as the Cache API returns keys). */
 export function fileUrl(f: Pick<ModelFile, 'repo' | 'revision' | 'path'>): string {
@@ -68,12 +68,7 @@ function pinned(repo: string, revision: string) {
 
 const daV2 = pinned('onnx-community/depth-anything-v2-small', '4472b7362082ad9968fee890ca0f1e5aca36b93d');
 const modnet = pinned('Xenova/modnet', 'fa2fa546052fba4c08921230a26cc69a333fca12');
-const birefnet1024 = pinned(
-  'jiabins0303/birefnet-lite-1024-webgpu',
-  '1ad01cef0f4101a285c5a3e0bd7f15597d93403f',
-);
-const birefnet512 = pinned('studioludens/birefnet-lite-512', '962e67969ec6acec9c19fab76acee4f5e22e990c');
-const teed = pinned('Shaboomi/teed-onnx', '21b62020eba372c54ef1d9c07f9a3eb8adc364ab');
+const mirror = pinned(MIRROR, '5585a5228d478498ff80d8274c1b302eaf0f8b06');
 const dinov2 = pinned('onnx-community/dinov2-small', '8b1f705a3a7f6f062f6bdd21986c1583d3ef105d');
 
 const APACHE = 'https://www.apache.org/licenses/LICENSE-2.0';
@@ -151,9 +146,9 @@ export const CATALOGUE: readonly ModelEntry[] = [
         dtype: 'fp16',
         requires: 'shader-f16',
         inputSize: 1024,
-        file: birefnet1024('onnx/model_fp16.onnx'),
+        file: mirror('birefnet-lite-1024/model_fp16.onnx'),
       },
-      { backend: 'wasm', dtype: 'fp16', inputSize: 512, file: birefnet512('onnx/model_fp16.onnx') },
+      { backend: 'wasm', dtype: 'fp16', inputSize: 512, file: mirror('birefnet-lite-512/model_fp16.onnx') },
     ],
     speed: [
       { device: 'Apple M3, WebGPU (1024)', seconds: 1.8 },
@@ -174,8 +169,8 @@ export const CATALOGUE: readonly ModelEntry[] = [
     upstream: 'https://github.com/xavysp/TEED',
     // one fp32 file for both backends (0.2 MB: no reason for an fp16 copy)
     variants: [
-      { backend: 'webgpu', dtype: 'fp32', file: teed('teed.onnx') },
-      { backend: 'wasm', dtype: 'fp32', file: teed('teed.onnx') },
+      { backend: 'webgpu', dtype: 'fp32', file: mirror('teed/teed.onnx') },
+      { backend: 'wasm', dtype: 'fp32', file: mirror('teed/teed.onnx') },
     ],
     speed: [
       { device: 'Apple M3, WebGPU', seconds: 0.11 },

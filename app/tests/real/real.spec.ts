@@ -354,7 +354,7 @@ test('?dev=signals run(task): TEED, DINOv2 and BiRefNet on both backends, and a 
   report('forced-object-failure', forced);
   expect(forced.mainBackend).toBe('webgpu');
   expect(forced.depth).toMatch(/\(webgpu\)$/);
-  expect(forced.object).toMatch(/birefnet-lite-512.*\(wasm\)$/);
+  expect(forced.object).toMatch(/depth-atlas-models@\w+:fp16 \(wasm\)$/); // the 512 export, BiRefNet's WASM variant
   expect(forced.fallbacks).toEqual([expect.stringMatching(/^object: webgpu failed/)]);
 
   expect(failures).toEqual([]);

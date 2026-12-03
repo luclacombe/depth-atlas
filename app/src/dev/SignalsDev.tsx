@@ -32,7 +32,8 @@ const GATES: Record<Task, { metric: 'r' | 'IoU'; min: number }> = {
   edges: { metric: 'r', min: 0.999 },
   features: { metric: 'r', min: 0.998 },
 };
-const UNGATED = /birefnet-lite-512/;
+/** The 512 export is BiRefNet's only WASM variant (models/catalogue.ts): both exports share the mirror repo. */
+const ungated = (task: Task, t: TaskTiming | undefined) => task === 'mask-object' && t?.backend === 'wasm';
 
 export interface SignalsDevResult {
   source: string;
@@ -254,7 +255,7 @@ export default function SignalsDev(props: {
       if (task !== 'features') grey(taskCv.current, out as Float32Array);
       const value = compare(task, out, await loadFixtureOutputs(fixture));
       const gate = GATES[task];
-      const gated = !UNGATED.test(timing?.model ?? '');
+      const gated = !ungated(task, timing);
       res = {
         ...base,
         timing,
