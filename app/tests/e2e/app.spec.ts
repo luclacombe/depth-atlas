@@ -120,3 +120,53 @@ test('home: every look on the sample photo, no download; a photo opens the crop,
   expect(bad).toEqual([]);
   expect(models, 'browsing downloads no model').toEqual([]);
 });
+
+test('home: the strip shows the field the picked look reads, and the bar follows the pick', async ({
+  page,
+}) => {
+  await page.goto('/?fixture=a');
+  const strip = page.getByRole('figure');
+  await expect(strip.locator('img[src*="fields/depth"]')).toBeVisible();
+  await page.locator('#looks [data-look="dino"]').click();
+  await expect(page.getByTestId('hero-label')).toHaveText('Features');
+  await expect(page.getByTestId('bar-label')).toHaveText('Features');
+  await expect(strip.locator('img[src*="fields/features"]').first()).toBeVisible();
+  await expect(page.locator('#looks [data-look="dino"]')).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('#looks [data-look="fourier-swap"]').click();
+  await expect(strip.locator('img[src*="fields/spectrum"]').first()).toBeVisible();
+});
+
+/** Automated browsers get no tour (App.tsx), so the tour tests pretend not to be one. */
+const notAutomated = (page: Page) =>
+  page.addInitScript(() => Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false }));
+
+test('home tour: steps through the looks on a fresh visit, stops at the first interaction', async ({
+  page,
+}) => {
+  await notAutomated(page);
+  await page.goto('/');
+  const label = page.getByTestId('hero-label');
+  const stop = page.getByRole('button', { name: 'Stop the tour' });
+  await expect(label).toHaveText('Moiré');
+  await expect(stop).toBeVisible();
+  await expect(label).not.toHaveText('Moiré', { timeout: 15_000 });
+  await expect(page.getByTestId('bar-label')).toHaveText((await label.textContent())!);
+  await page.keyboard.press('Shift');
+  await expect(stop).toHaveCount(0);
+  const held = await label.textContent();
+  await page.waitForTimeout(4_000); // longer than a step (TOUR_MS)
+  await expect(label).toHaveText(held!);
+});
+
+test('home tour: none with reduced motion, or after a link', async ({ page }) => {
+  await notAutomated(page);
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.goto('/');
+  await expect(page.getByTestId('hero-label')).toHaveText('Moiré');
+  await expect(page.getByRole('button', { name: 'Stop the tour' })).toHaveCount(0);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('/#e=topo');
+  await page.reload(); // a hash change alone does not reload
+  await expect(page.getByTestId('hero-label')).toHaveText('Topo');
+  await expect(page.getByRole('button', { name: 'Stop the tour' })).toHaveCount(0);
+});

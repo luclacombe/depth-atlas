@@ -104,6 +104,11 @@ export function App({ deps }: { deps: AppDeps }) {
   });
   const [state, dispatch] = useReducer(reducer, undefined, () => initialState(deps.start, boot?.scene));
   const [note, setNote] = useState(boot?.note);
+  // The home tour (ui.md §2.1): a fresh visit only, not under reduced motion or in an automated browser (the e2e
+  // specs, Lighthouse), whose clicks must find the selection they left. Stops for good at the first interaction.
+  const [touring, setTouring] = useState(
+    () => !boot && !navigator.webdriver && !matchMedia('(prefers-reduced-motion: reduce)').matches,
+  );
   // A note says what the app chose for the user; it leaves after a while in the editor, so it never hides the
   // editor's own lines (no subject found) for long.
   useEffect(() => {
@@ -355,6 +360,7 @@ export function App({ deps }: { deps: AppDeps }) {
   const lastSource = useRef<State['source']>(undefined);
   const onFile = async (file: File) => {
     const n = ++fileSeq.current;
+    setTouring(false);
     setOpenError(undefined);
     setOpening(true);
     try {
@@ -393,6 +399,7 @@ export function App({ deps }: { deps: AppDeps }) {
 
   const open = () => {
     setOpenError(undefined);
+    setTouring(false);
     if (deps.fixture) {
       setOpening(true);
       void deps.fixture().then(({ bitmap, crop }) => openPhoto(bitmap, crop), setOpenError);
@@ -520,15 +527,20 @@ export function App({ deps }: { deps: AppDeps }) {
           looks={looks}
           families={families}
           selected={a}
-          onPick={(info) => dispatch({ type: 'pickLook', info, layer: 'a' })}
+          onPick={(info, tour) => {
+            if (!tour) setTouring(false);
+            dispatch({ type: 'pickLook', info, layer: 'a' });
+          }}
           onOpen={open}
           onModels={() => dispatch({ type: 'go', stage: 'library' })}
           onEditor={goEditor}
           assets={deps.assets}
           models={{
-            depth: { id: model('depth')?.id ?? '', label: depthModel },
-            mask: { id: model('mask-person')?.id ?? '', label: model('mask-person')?.label ?? '' },
+            depth: depthModel,
+            edges: model('edges')?.label ?? 'edges',
+            features: model('features')?.label ?? 'features',
           }}
+          onStopTour={touring && !state.hasPhoto ? () => setTouring(false) : undefined}
           licencesUrl={deps.licencesUrl}
           notice={homeNotice || undefined}
           linkNote={boot && !state.hasPhoto ? `This link opens ${title} on your photo.` : undefined}

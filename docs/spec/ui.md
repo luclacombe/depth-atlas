@@ -18,14 +18,17 @@ Tone: calm and precise. Name the models and algorithms, show the formula and the
 
 ### 2.1 Home
 
-The home page is the catalogue, usable before any upload. Everything on it is static: thumbnails rendered offline from fixture b.
+Redesigned 2026-12-04 (the owner: on landing you could not tell what the tool does, what you can do or how to start). Show, don't tell: the page answers those three questions with images and layout, not copy. Everything on it is static: images rendered offline from fixture b by `tools/export_images.py` (`looks/`, `fields/`), so browsing downloads no model.
 
-- Header: "Depth Atlas", links Looks, Pipeline, Models, CLI, Source; primary button "Open a photo".
-- Hero: a large render of the selected look on the sample photo with its label; beside it one sentence ("Neural depth maps and real-time shaders that redraw any photo.") and one line ("Runs in your browser. The photo never leaves the device."). No formula here (owner).
-- Pipeline: one card per stage, each an image of the field it produces with the stage name: image (photo, cropped), depth (Depth Anything V2 Small), mask (MODNet), eq (rank equalisation), normals (normals from ∇d), fft (FFT, on demand), output (fragment shader). No sizes or timings.
-- Looks: one row per family, family name on the left, look tiles (thumbnail + label) on the right. Clicking a tile changes the hero. Opening a photo from here keeps the selected look.
+- **Header**: "Depth Atlas" and three plain links: Models (the model library), Command line (the README section) and GitHub, the two that leave the site marked ↗. No in-page anchors.
+- **Lead**: one sentence and one line. "Redraw a photo from what neural networks see in it." / "Depth, subject mask and features are estimated in your browser, then a shader draws a look from them. The photo never leaves the device."
+- **The strip** (the hero, the old pipeline section folded into it): `photo → field → look`, three squares joined by arrows, as a diagram (nodes are data, arrows are steps). Under each a mono caption: `photo`; the field and the model that makes it (`depth`, Depth Anything V2 Small); the look's label and `shader`. The middle square is the field the selected look reads, from `LookInfo.fields` (no per-look code): `dino` features (DINOv2), `fourier` spectrum (FFT), `edges` edges (TEED), `relief` normals (∇ depth), otherwise depth. From 768 px: one row, the squares capped by the viewport height (36, 36 and 42 vh) so the first tiles show above the bar. Phone: photo → field in a row, the look full width under them.
+- **Tour**: on a fresh visit (no recipe link, no photo open, motion allowed, not an automated browser) the selection steps once through one look per family, 3.5 s each, preferring looks that read a field other than depth (so the middle square changes too: edges, features, spectrum, normals), and ends back on the start look. It shows that a look is a choice and that looks read different fields. It stops for good at the first pick, Open, key press, pointer press, wheel or focus anywhere; "Stop the tour" sits on the look square while it runs (WCAG 2.2.2). The tour changes the real selection, so what the strip and the bar show is what Open applies.
+- **Looks**: heading "Pick a look" with the count; one group per family. Tiles are visibly buttons: a panel with a border, hover and focus states; the selected one has the accent border and a check. Phone: a 4-column grid that wraps (no hidden horizontal strips). Picking a tile changes the strip and the bar.
+- **The bar** (all widths, fixed at the bottom; in the DOM right after the strip, so it comes before the catalogue in tab and reading order, and `scroll-padding-bottom` keeps focused tiles clear of it): the selected look's thumbnail, label and family, then "Open a photo" (filled, the page's one primary action; light grey on the background, not a colour) and, with a photo open, "Back to the photo". Desktop adds a muted "or drop or paste an image". The path is: see what it does, pick a look, open a photo, without scrolling back.
+- Footer: source and licences.
 
-Phone: header with the name only; hero image and look label; families as horizontal strips of 76 px tiles; "Open a photo" in a sticky bottom bar. The pipeline section is desktop only.
+Directions considered: (a) a before/after slider on one image: shows the effect but hides the field, which is the point of the tool, and needs a drag to learn anything; (b) a two-column workbench, sticky preview beside the catalogue: an editor before the editor, and at 390 px it falls back to the old layout. Chosen: the strip, because it shows input, model output and result at once at every width, and the bar puts the start next to the choice.
 
 ### 2.2 Open and crop (kept from v0, changed)
 
@@ -76,7 +79,7 @@ Only two layers. More would need a layer list and blend order, for little gain. 
 
 ### 2.6 Phone editor
 
-Header: back, look label · preset, Recipe, Export. Preview full width (about 330 px tall), field tabs scrolling under it, then the inspector as one scrolling column: formula, preset chips, main params, "All parameters +", "Compose +". Looks are picked from the home strips or from a sheet opened by tapping the look label. Compose on phone: the A + B = C row at 110 px per tile above the preview, controls in the sheet.
+Header: back, look label · preset, Recipe, Export. Preview full width (about 330 px tall), field tabs scrolling under it, then the inspector as one scrolling column: formula, preset chips, main params, "All parameters +", "Compose +". Looks are picked from the home catalogue or from a sheet opened by tapping the look label. Compose on phone: the A + B = C row at 110 px per tile above the preview, controls in the sheet.
 
 ### 2.7 Recipe
 
@@ -124,8 +127,8 @@ v0's `e=<look>&p=<base64url>` plus `&s=scene|object`, as engine.md 6.4. Compose 
 
 - Dark only. Tokens: background `#0F1012`, panel `#15171A`, line `#25282D`, text `#E4E6E9`, secondary `#B8BDC4`, muted `#8E949C`, faint `#5F656D`, accent `#8AB4F8` (selection, focus, primary button outline). Muted text on the background is 6.2:1, so it passes AA for small text; faint is for pending steps only.
 - Type: IBM Plex Sans (UI), IBM Plex Mono (ids, fields, steps, numbers), STIX Two Text italic (formulas, symbols). Self-hosted through `@fontsource` packages (no third-party requests, matching the privacy line). Tabular numbers in readouts.
-- Radius 2 to 4 px, 1 px lines, no shadows, no gradients in chrome. The images are the only colour.
-- Motion only on state changes and the first-run crossfade; none with `prefers-reduced-motion`.
+- Radius 2 to 4 px, 1 px lines, no shadows, no gradients in chrome. The images are the only colour (the home's one filled button is light grey, 2.1).
+- Motion only on state changes, the first-run crossfade and the home tour (2.1); none with `prefers-reduced-motion`.
 - Responsive: phone first; the three editor columns from `lg`; no horizontal scroll at 360 px.
 
 ## 5. Accessibility
@@ -138,7 +141,7 @@ v0's `e=<look>&p=<base64url>` plus `&s=scene|object`, as engine.md 6.4. Compose 
 ## 6. Tests
 
 - Vitest + Testing Library: controls from `main` and `MAIN_MAX`, `when` (including subject conditions) hides params; preset apply and the "edited" mark; seeded randomise is deterministic and in range; recipe round trip (json ↔ link ↔ code) including compose fields; hash decode of v0 links; the reducer.
-- Playwright e2e (`?fixture=a`): browse looks on home, open the fixture, switch looks and presets, field tabs, drag a slider, randomise and reset, compose moiré + features in chroma mode, copy a link and reload restores it, export downloads a 1024 x 1024 PNG; a fake store for the download confirm.
+- Playwright e2e (`?fixture=a`): browse looks on home (the strip follows the pick; the tour steps and stops), open the fixture, switch looks and presets, field tabs, drag a slider, randomise and reset, compose moiré + features in chroma mode, copy a link and reload restores it, export downloads a 1024 x 1024 PNG; a fake store for the download confirm.
 - Lighthouse accessibility before release, score in the README.
 
 ## 7. Acceptance
