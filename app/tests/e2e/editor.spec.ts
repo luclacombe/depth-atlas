@@ -175,15 +175,26 @@ test('a link whose look downloads a model: the editor opens at the question, the
 
 test('first run: the step list and each field as it arrives, then the editor', async ({ page }) => {
   await page.goto('/?fixture=a&delay=1200');
+  // Each field holds the square for 300 ms (FirstRun's DWELL_MS), shorter than Playwright's polling interval once it
+  // has waited a while: record every label the square shows instead of polling for one.
+  await page.evaluate(() => {
+    const seen: string[] = [];
+    (window as unknown as { seen: string[] }).seen = seen;
+    new MutationObserver(() => {
+      const label = document.querySelector('[data-testid="showing"]')?.textContent;
+      if (label && seen.at(-1) !== label) seen.push(label);
+    }).observe(document.body, { subtree: true, childList: true, characterData: true });
+  });
   await page.getByRole('button', { name: 'Open a photo' }).first().click();
   const steps = page.getByTestId('steps');
   await expect(steps).toBeVisible();
   await expect(steps).toContainText('depth');
   await expect(steps).toContainText('upload fields');
-  await expect(page.getByTestId('showing')).toHaveText('image');
-  await expect(page.getByTestId('showing')).toHaveText('depth', { timeout: 20_000 });
   await rendered(page);
   await expect(steps).toHaveCount(0);
+  const seen = await page.evaluate(() => (window as unknown as { seen: string[] }).seen);
+  expect(seen.slice(0, 2)).toEqual(['image', 'depth']);
+  expect(seen.at(-1)).toBe('output');
 });
 
 test('the model library lists each model with its example, licence and state', async ({ page }) => {
