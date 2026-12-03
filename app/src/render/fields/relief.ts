@@ -1,22 +1,61 @@
-// Field group `relief` (engine.md 4.2). Port of explore/appref/fourier.py.
-import { blur, std, TINY } from '../derive';
+// Field group `relief` (engine.md 4.2): the lab's relief_depth (round2.py). Port of explore/appref/fourier.py.
+import { blur, normalsFromDs, std, TINY } from '../derive';
 import { clahe16 } from './clahe';
+import { fft2 } from './fft';
 import type { GroupFn } from './types';
 
 const RELIEF_K = 0.08;
 
 /**
- * lab relief_depth (round2.py), simplified: the detail is the high-pass of ds itself (the lab integrates normals
- * derived from that same depth), d = clip(eq + 0.08 det / std(det over the subject)), then CLAHE clip 2.5.
+ * lab integrate_normals: Frankot-Chellappa, the least-squares height Z whose gradients match the normals, solved in
+ * Fourier space (so periodic at the borders). The slopes are -nx / nz, with nz clipped at 0.25 so that a
+ * near-vertical normal (a steep silhouette) cannot send a slope to infinity; the clip is part of the lab's look.
+ */
+function integrateNormals(nx: Float32Array, ny: Float32Array, nz: Float32Array, n: number): Float64Array {
+  const pRe = new Float64Array(n * n);
+  const qRe = new Float64Array(n * n);
+  for (let i = 0; i < pRe.length; i++) {
+    const z = Math.min(Math.max(nz[i], 0.25), 1);
+    pRe[i] = -nx[i] / z;
+    qRe[i] = -ny[i] / z;
+  }
+  const pIm = new Float64Array(n * n);
+  const qIm = new Float64Array(n * n);
+  fft2(pRe, pIm, n);
+  fft2(qRe, qIm, n);
+  // Z = (-i wx P - i wy Q) / (wx^2 + wy^2 + 1e-9), w = 2 pi fftfreq; reuses pRe / pIm for Z
+  const w = (k: number) => (2 * Math.PI * (k < n / 2 ? k : k - n)) / n;
+  for (let y = 0; y < n; y++) {
+    const wy = w(y);
+    for (let x = 0; x < n; x++) {
+      const i = y * n + x;
+      const wx = w(x);
+      const d = wx * wx + wy * wy + 1e-9;
+      const re = (wx * pIm[i] + wy * qIm[i]) / d;
+      pIm[i] = -(wx * pRe[i] + wy * qRe[i]) / d;
+      pRe[i] = re;
+    }
+  }
+  pRe[0] = 0;
+  pIm[0] = 0;
+  fft2(pRe, pIm, n, true);
+  return pRe;
+}
+
+/**
+ * lab relief_depth: the detail is the high-pass of the integrated normals, d = clip(eq + 0.08 det / std(det over
+ * the subject)), then CLAHE clip 2.5. The worker keeps ds, not the whole normal map, so the normals are derived
+ * from it again (the base fields' normalsFromDs).
  */
 export const relief: GroupFn<'relief'> = (f) => {
   const n = f.size;
-  const ds = Float64Array.from(f.ds);
-  const low = blur(ds, n, 10);
+  const [nx, ny, nz] = normalsFromDs(Float64Array.from(f.ds), n);
+  const z = integrateNormals(nx, ny, nz, n);
+  const low = blur(z, n, 10);
   const det = new Float64Array(n * n);
   let k = 0;
   for (let i = 0; i < det.length; i++) {
-    det[i] = ds[i] - low[i];
+    det[i] = z[i] - low[i];
     if (f.mask[i] > 0.5) k++;
   }
   const subject = new Float64Array(k);

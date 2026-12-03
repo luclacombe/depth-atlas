@@ -96,11 +96,11 @@ def test_tone_matches_the_lab(fx):
     np.testing.assert_array_equal(tb, gaussian_filter(t, 1.0))
 
 
-def test_relief_is_close_to_the_lab(fx):
-    """Approximate by design (engine.md 4.2): the lab integrates the normals (clipped nz, periodic borders)."""
+def test_relief_matches_the_lab(fx):
+    """The same recipe as the lab's relief_depth; the browser derives the normals again from its float32 ds."""
     import round2
 
     f, s = fx
     diff = np.abs(F.relief(f.ds, f.eq, f.mask) - round2.relief_depth(s))
     print(f"relief vs lab: MAE {diff.mean():.4f}, subject MAE {diff[f.mask > 0.5].mean():.4f}")
-    assert diff[f.mask > 0.5].mean() < 0.05
+    assert diff[f.mask > 0.5].mean() < 1e-3  # measured 3.6e-4
