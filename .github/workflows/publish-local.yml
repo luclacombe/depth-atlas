@@ -1,8 +1,9 @@
-# The npm package `depth-atlas` (local/, docs/spec/local.md §8, §9), built and packed on a tag `local-v<version>`.
-# For now it ends in `npm publish --dry-run --provenance`: everything a release does except uploading, so the
-# pipeline is proven before the first real one. To release, drop --dry-run once npm trusted publishing is set up
-# for this repository (docs/spec/engine.md, Owner action 2: no token is stored, the workflow's OIDC identity signs
-# the provenance). Can also be started by hand for a dry run on a branch.
+# The npm package `depth-atlas` (local/, docs/spec/local.md §8, §9), built, checked and published on a tag
+# `local-v<version>`; started by hand it runs everything but the upload (a dry run), on any branch.
+# The workflow's OIDC identity signs the provenance. npm trusted publishing needs the package to exist first, so the
+# first release (0.2.0) authenticates with a short-lived token in the NPM_TOKEN secret; after it, the owner adds this
+# workflow as the package's trusted publisher, deletes the token and the secret, and the env line below goes
+# (docs/spec/engine.md, Owner action 2).
 # Actions are pinned to commit SHAs (tag in the comment).
 name: Publish local
 
@@ -55,6 +56,9 @@ jobs:
         working-directory: local
         run: npm pack --dry-run
 
-      - name: Publish (dry run)
+      - name: Publish (a dry run unless started by a tag)
         working-directory: local
-        run: npm publish --dry-run --provenance --access public
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }} # first release only; empty once trusted publishing is set up
+          DRY_RUN: ${{ github.ref_type != 'tag' && '--dry-run' || '' }}
+        run: npm publish $DRY_RUN --provenance --access public
