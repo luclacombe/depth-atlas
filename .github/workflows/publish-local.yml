@@ -1,9 +1,9 @@
 # The npm package `depth-atlas` (local/, docs/spec/local.md §8, §9), built, checked and published on a tag
 # `local-v<version>`; started by hand it runs everything but the upload (a dry run), on any branch.
-# The workflow's OIDC identity signs the provenance. npm trusted publishing needs the package to exist first, so the
-# first release (0.2.0) authenticates with a short-lived token in the NPM_TOKEN secret; after it, the owner adds this
-# workflow as the package's trusted publisher, deletes the token and the secret, and the env line below goes
-# (docs/spec/engine.md, Owner action 2).
+# npm trusted publishing: the package's settings on npmjs.com name this workflow, so the upload authenticates with the
+# workflow's OIDC identity and no npm token is stored; the same identity signs the provenance. 0.2.0 went out with a
+# short-lived token because trusted publishing needs the package to exist (docs/spec/engine.md, Owner action 2).
+# Trusted publishing needs npm 11.5.1 or later (Node 24 ships it).
 # Actions are pinned to commit SHAs (tag in the comment).
 name: Publish local
 
@@ -59,6 +59,5 @@ jobs:
       - name: Publish (a dry run unless started by a tag)
         working-directory: local
         env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }} # first release only; empty once trusted publishing is set up
           DRY_RUN: ${{ github.ref_type != 'tag' && '--dry-run' || '' }}
         run: npm publish $DRY_RUN --provenance --access public
