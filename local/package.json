@@ -1,6 +1,6 @@
 {
   "name": "depth-atlas",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Depth Atlas on your own machine: the app served locally with models on disk, and a CLI.",
   "type": "module",
   "license": "MIT",
