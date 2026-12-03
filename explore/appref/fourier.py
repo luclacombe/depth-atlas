@@ -15,7 +15,7 @@ import cv2
 import numpy as np
 from scipy.ndimage import gaussian_filter
 
-from .derive import safe_div
+from .derive import normals_from_ds, safe_div
 
 # (f0, f1) cycles per pixel: one octave below the lab's band, the lab's (round2.fourier_bandpass), one above
 BANDS = ((0.0175, 0.035), (0.035, 0.07), (0.07, 0.14))
@@ -27,10 +27,26 @@ def clahe16(u16, clip, tiles=8):
     return cv2.createCLAHE(clipLimit=clip, tileGridSize=(tiles, tiles)).apply(u16)
 
 
+def integrate_normals(n):
+    """lab integrate_normals (round2.py): Frankot-Chellappa, the least-squares height whose gradients match the
+    normals, solved in Fourier space (periodic). nz is clipped at 0.25 so a near-vertical normal (a steep silhouette)
+    cannot send the slope -nx / nz to infinity."""
+    N = n.shape[0]
+    nz = np.clip(n[..., 2], 0.25, 1)
+    P, Q = np.fft.fft2(-n[..., 0] / nz), np.fft.fft2(-n[..., 1] / nz)
+    wy, wx = np.meshgrid(np.fft.fftfreq(N) * 2 * np.pi, np.fft.fftfreq(N) * 2 * np.pi, indexing="ij")
+    Z = (-1j * wx * P - 1j * wy * Q) / (wx**2 + wy**2 + 1e-9)
+    Z[0, 0] = 0
+    return np.real(np.fft.ifft2(Z))
+
+
 def relief(ds, eq, mask):
-    """lab relief_depth, simplified (engine.md 4.2): the high-pass of ds replaces that of the integrated normals."""
-    ds = ds.astype(np.float64)
-    det = ds - gaussian_filter(ds, 10)
+    """lab relief_depth (engine.md 4.2): the high-pass of the integrated normals, over the subject std, added to eq,
+    then CLAHE. The browser keeps ds, not the full normal map, so the normals are derived from it again, as
+    float32 like the base fields."""
+    n = normals_from_ds(ds.astype(np.float64)).astype(np.float32)
+    Z = integrate_normals(n.astype(np.float64))
+    det = Z - gaussian_filter(Z, 10)
     sub = det[mask > 0.5]
     det = safe_div(det, sub.std() if sub.size else 0.0)
     d = np.clip(eq + RELIEF_K * det, 0, 1)

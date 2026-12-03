@@ -70,13 +70,13 @@ def test_fourier_rgb_order_permutes_the_channels(fields):
     np.testing.assert_array_equal(twin("fourier-rgb", f, order="brg"), rgb[..., [2, 0, 1]])
 
 
-def test_relief_vs_round2_raw_relief_is_approximate(fields):
-    """Recorded, not gated (looks.md 5). Measured on a and b (L3): MAE 4.2 and 6.7/255 over the frame (9.9 and 12.5
-    inside the subject, p99 about 68), max 188 and 161. Almost all of it is the lab clipping nz at 0.25 before it
-    integrates the normals (3% and 7% of the subject's pixels): that changes the std the detail is divided by. With
-    no clip the gap inside the subject drops to 3.1 and 2.4/255. The bound only catches a broken field."""
+def test_relief_matches_round2_raw_relief(fields):
+    """Measured on a and b: MAE 0.039 and 0.005/255 over the frame (0.091 and 0.010 inside the subject), max 3.96 and
+    0.09/255; it was 4.2 and 6.7 (max 188, 161) before the field integrated the normals with the nz clip. What is left
+    on a is a few CLAHE bins flipped by the float32 ds the browser derives its normals from (with the lab's own
+    normals the max is 0.03/255)."""
     import round2
 
     f, s = fields
-    mae, _ = gap(looks_depth.render("relief", "default", {}, f, {}), round2.raw_relief(s))
-    assert mae.max() <= 10, mae
+    mae, mx = gap(looks_depth.render("relief", "default", {}, f, {}), round2.raw_relief(s))
+    assert mae.max() <= 1 and mx.max() <= 4, (mae, mx)
