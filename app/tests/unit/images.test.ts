@@ -1,6 +1,6 @@
 // @vitest-environment node
 // The static images tools/export_images.py writes (engine.md section 11, U7): every look has its 256 px thumbnail and
-// 768 px hero, every catalogue model its 256 px example, and the home page's pipeline cards their 256 px stage. Re-run the script when this fails after a new look or model.
+// 768 px hero, every catalogue model its 256 px example, and the home page's strip its 512 px fields. Re-run the script when this fails after a new look or model.
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { LOOKS } from '@/effects/meta';
@@ -41,8 +41,8 @@ describe('static images', () => {
     expectSquare(`models/${id}.webp`, 256);
   });
 
-  // The stages Home draws from pipeline/ (depth, mask and the output reuse models/ and looks/).
-  it.each(['image', 'eq', 'normals', 'fft'])('pipeline %s: 256 px stage', (stage) => {
-    expectSquare(`pipeline/${stage}.webp`, 256);
+  // The fields Home's strip draws (ui.md §2.1): the photo and every field fieldOf() can pick.
+  it.each(['photo', 'depth', 'normals', 'edges', 'features', 'spectrum'])('field %s: 512 px', (field) => {
+    expectSquare(`fields/${field}.webp`, 512);
   });
 });

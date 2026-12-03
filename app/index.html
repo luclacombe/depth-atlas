@@ -10,6 +10,8 @@
       content="Neural depth maps and real-time shaders redraw your photo in the browser, and the photo never leaves your device."
     />
     <link rel="icon" href="data:," />
+    <!-- The home page's largest image (its LCP): the start look, moire (main.tsx), fetched before the script runs. -->
+    <link rel="preload" as="image" href="/looks/moire-768.webp" fetchpriority="high" />
     <title>Depth Atlas</title>
   </head>
   <body>
