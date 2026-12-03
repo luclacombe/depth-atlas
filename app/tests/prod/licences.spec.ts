@@ -24,9 +24,7 @@ test('the start screen links to the licence notices, which cover the models and 
   for (const repo of [
     'onnx-community/depth-anything-v2-small',
     'Xenova/modnet',
-    'jiabins0303/birefnet-lite-1024-webgpu',
-    'studioludens/birefnet-lite-512',
-    'Shaboomi/teed-onnx',
+    'depth-atlas/depth-atlas-models', // BiRefNet_lite and TEED, mirrored
     'onnx-community/dinov2-small',
   ])
     expect(text).toContain(`Files: https://huggingface.co/${repo}\n`);

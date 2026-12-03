@@ -24,7 +24,7 @@ export interface AppDeps {
   store: ModelStore;
   /** The model catalogue (data) and the variant this device would download of each entry. */
   models: { entries: readonly ModelEntry[]; variant: (entry: ModelEntry) => Promise<number> };
-  /** Object mode is offered (engine.md Owner action 1: off until the catalogue points at the project's mirror). */
+  /** Object mode is offered (`OBJECT_MODE` in main.tsx; its models come from the project's mirror, engine.md §7.1). */
   objectMode: boolean;
   /** Where public/ is served (Vite's BASE_URL): the static look and model images. */
   assets: string;

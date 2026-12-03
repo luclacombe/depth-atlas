@@ -30,7 +30,7 @@ Built with TypeScript, React, Vite and Tailwind; ML inference with ONNX Runtime 
 
 **The editor.** Field tabs over the preview show what the look reads (`depth`, `eq`, `mask`, `normals`, and `edges`, `dino` or `spectrum` once computed), each named with the model it came from. The inspector shows the look's formula, with every slider labelled by the symbol it sets in it; its presets; the main parameters, with the rest one click away; **Randomise**, which draws from a 4-digit seed so a draw can be repeated; and Reset. Hold to compare shows the crop.
 
-**Subject mode.** `person` (MODNet), `scene` (no mask: the whole frame) and, on desktops, `object` (BiRefNet_lite, which cuts out the main object of any photo; behind a flag until the models are mirrored). When a mode finds no subject, the editor says so and offers the others.
+**Subject mode.** `person` (MODNet), `scene` (no mask: the whole frame) and, on desktops, `object` (BiRefNet_lite, which cuts out the main object of any photo). When a mode finds no subject, the editor says so and offers the others.
 
 **Compose.** Two looks combined, shown as an equation, A + B = C: B gives its chroma, multiplies, or lies over A, everywhere, on the subject or on the background, with a mix α. In chroma mode the A tile shows only A's brightness and the B tile only B's colour, so you see what each one brings (moiré stripes coloured by DINOv2's regions, for example).
 
@@ -221,7 +221,7 @@ npm run check                    # typecheck, lint, unit tests, build, Playwrigh
 
 URL routes:
 - `?fixture=a` or `?fixture=b` (dev server only): "Open a photo" opens a stored test portrait, with no upload and no models. `&delay=1500` slows each step (to see the first-run screen); `&models=none` starts with DINOv2 and BiRefNet absent (to see the download question).
-- `?object=1` offers object mode (BiRefNet_lite, desktop only) for one page load; `OBJECT_MODE` in `app/src/main.tsx` turns it on for good.
+- `?object=1` offers object mode (BiRefNet_lite, desktop only) for one page load when `OBJECT_MODE` in `app/src/main.tsx` is off (it is on).
 - `?dev=looks` runs every look on the engine with timings (also on the live site, to try looks on a phone).
 - `?parity=1` (dev server only) is the page the parity tests drive.
 - `?dev=signals` shows depth and mask with timings and the backend used. It also works on the live site, as the check for a new device.
@@ -257,9 +257,9 @@ A few scripts (`fal_*.py`, `moire_fal*.py`) call hosted models on fal.ai with yo
 |---|---|---|
 | Depth Anything V2 Small (ONNX) | Apache-2.0 | [onnx-community/depth-anything-v2-small](https://huggingface.co/onnx-community/depth-anything-v2-small) |
 | MODNet (ONNX) | Apache-2.0 | [Xenova/modnet](https://huggingface.co/Xenova/modnet) |
-| TEED (ONNX) | MIT | [Shaboomi/teed-onnx](https://huggingface.co/Shaboomi/teed-onnx) |
+| TEED (ONNX) | MIT | [Shaboomi/teed-onnx](https://huggingface.co/Shaboomi/teed-onnx), served from the project's mirror [depth-atlas/depth-atlas-models](https://huggingface.co/depth-atlas/depth-atlas-models) |
 | DINOv2-small (ONNX) | Apache-2.0 | [onnx-community/dinov2-small](https://huggingface.co/onnx-community/dinov2-small) |
-| BiRefNet_lite (ONNX, object mode) | MIT | [jiabins0303/birefnet-lite-1024-webgpu](https://huggingface.co/jiabins0303/birefnet-lite-1024-webgpu), [studioludens/birefnet-lite-512](https://huggingface.co/studioludens/birefnet-lite-512) |
+| BiRefNet_lite (ONNX, object mode) | MIT | [jiabins0303/birefnet-lite-1024-webgpu](https://huggingface.co/jiabins0303/birefnet-lite-1024-webgpu), [studioludens/birefnet-lite-512](https://huggingface.co/studioludens/birefnet-lite-512), served from the project's mirror [depth-atlas/depth-atlas-models](https://huggingface.co/depth-atlas/depth-atlas-models) |
 | onnxruntime-web | MIT | [onnxruntime-web on npm](https://www.npmjs.com/package/onnxruntime-web) |
 
 Model revisions are pinned by commit hash ([app/src/models/catalogue.ts](app/src/models/catalogue.ts)). Every build also writes [licences.txt](https://luclacombe.github.io/depth-atlas/licences.txt) (linked from the home page): the model licences and the licence text of each of the 45 npm packages bundled into the site.

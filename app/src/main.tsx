@@ -33,10 +33,10 @@ import { ErrorBoundary } from '@/ui/ErrorBoundary';
 import type { AppDeps, EngineKit } from '@/ui/types';
 
 /**
- * Object mode (BiRefNet) is off until the catalogue points at the project's own model mirror (engine.md, Owner
- * action 1). Turning it on is this one line; `?object=1` turns it on for one page load.
+ * Object mode (BiRefNet) is offered on desktops: its files come from the project's own model mirror (engine.md,
+ * Owner action 1). Setting this to false hides it again; `?object=1` then still offers it for one page load.
  */
-const OBJECT_MODE = false;
+const OBJECT_MODE = true;
 
 const DEV = import.meta.env.DEV;
 const FIXTURES = ['a', 'b', 'c'];
