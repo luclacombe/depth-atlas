@@ -14,6 +14,7 @@ import { Inspector } from '@/ui/editor/Inspector';
 import { LookRail } from '@/ui/editor/LookRail';
 import { Preview, type Ask } from '@/ui/editor/Preview';
 import { DESKTOP, useMedia } from '@/ui/lib/media';
+import { useShrink } from '@/ui/lib/shrink';
 import type { Saved } from '@/ui/lib/saved';
 import { isEdited } from '@/ui/look';
 import type { Status } from '@/ui/session';
@@ -67,6 +68,7 @@ const info = (looks: LookInfo[], id: string) => looks.find((l) => l.id === id)!;
 export function Editor(p: EditorProps) {
   const { state: s, dispatch } = p;
   const desktop = useMedia(DESKTOP);
+  const { markRef: shrinkMark, blockRef: shrinkBlock, spacerRef: shrinkSpacer } = useShrink(!desktop, 49);
   const [recipeOpen, setRecipeOpen] = useState(false);
   const [sheet, setSheet] = useState(false);
   const layer = selectedLayer(s);
@@ -178,6 +180,63 @@ export function Editor(p: EditorProps) {
     </div>
   );
 
+  const composeRow = composing && (
+    <div className="w-full px-3 pt-3 lg:max-w-[620px] lg:px-0 lg:pt-0">
+      <Suspense fallback={null}>
+        <ComposeRow
+          engine={p.engine}
+          scene={s}
+          looks={p.looks}
+          families={p.families}
+          dispatch={dispatch}
+          drawnAt={p.drawnAt}
+        />
+      </Suspense>
+    </div>
+  );
+  const preview = (
+    <Preview
+      className="lg:max-w-[620px] [&>p]:px-3 lg:[&>p]:px-0"
+      canvas={p.canvas}
+      label={`${title}, ${fieldName}`}
+      field={s.field}
+      views={p.views}
+      onField={(field) => dispatch({ type: 'field', field })}
+      caption={p.caption}
+      original={p.original}
+      status={p.status}
+      ask={p.ask}
+      onAnswer={p.onAnswer}
+      onRetry={p.onRetry}
+      drawn={p.drawn}
+      notice={notice}
+    />
+  );
+  const inspector = (
+    <>
+      {!desktop && subject}
+      <Inspector
+        key={`${s.selected}-${layer.look}`}
+        info={look}
+        layer={layer}
+        subject={s.subject}
+        seed={s.seed}
+        dispatch={dispatch}
+        prefix={composing ? `${s.selected.toUpperCase()} · ` : undefined}
+        hideTitle={!composing}
+      />
+      {composing && (
+        <Suspense fallback={null}>
+          <div className="border-t pt-4">
+            <ComposeControls scene={s} dispatch={dispatch} />
+          </div>
+        </Suspense>
+      )}
+      {!desktop && <div className="border-t pt-3">{composeButton}</div>}
+      {desktop && (composing || recipeOpen) && <div className="border-t pt-4">{recipePanel}</div>}
+    </>
+  );
+
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="sticky top-0 z-10 flex items-center gap-2 border-b bg-background px-3 py-2 lg:gap-3 lg:px-4">
@@ -243,61 +302,29 @@ export function Editor(p: EditorProps) {
 
         <main className="flex min-w-0 flex-col gap-3 px-0 pb-3 lg:items-center lg:px-6 lg:py-5">
           <h1 className="sr-only">Depth Atlas editor</h1>
-          {composing && (
-            <div className="w-full px-3 pt-3 lg:max-w-[620px] lg:px-0 lg:pt-0">
-              <Suspense fallback={null}>
-                <ComposeRow
-                  engine={p.engine}
-                  scene={s}
-                  looks={p.looks}
-                  families={p.families}
-                  dispatch={dispatch}
-                  drawnAt={p.drawnAt}
-                />
-              </Suspense>
-            </div>
+          {composeRow}
+          {desktop ? (
+            preview
+          ) : (
+            // Phone: the preview sticks under the header and shrinks as the controls scroll up (lib/shrink.ts); the
+            // inspector lives in <main> here so the sticky block stays for its whole length.
+            <>
+              <div ref={shrinkMark} aria-hidden className="-mb-3" />
+              <div ref={shrinkBlock} className="sticky top-[49px] z-[5] bg-background pb-1">
+                {preview}
+              </div>
+              <div ref={shrinkSpacer} aria-hidden className="-mt-3" />
+            </>
           )}
-          <Preview
-            className="lg:max-w-[620px] [&>p]:px-3 lg:[&>p]:px-0"
-            canvas={p.canvas}
-            label={`${title}, ${fieldName}`}
-            field={s.field}
-            views={p.views}
-            onField={(field) => dispatch({ type: 'field', field })}
-            caption={p.caption}
-            original={p.original}
-            status={p.status}
-            ask={p.ask}
-            onAnswer={p.onAnswer}
-            onRetry={p.onRetry}
-            drawn={p.drawn}
-            notice={notice}
-          />
           <div className="w-full px-3 lg:max-w-[620px] lg:px-0">{photoButtons}</div>
+          {!desktop && <div className="flex flex-col gap-5 border-t px-4 py-4">{inspector}</div>}
         </main>
 
-        <aside className="flex flex-col gap-5 border-t px-4 py-4 lg:sticky lg:top-[49px] lg:h-[calc(100dvh-49px)] lg:overflow-y-auto lg:border-t-0 lg:border-l">
-          {!desktop && subject}
-          <Inspector
-            key={`${s.selected}-${layer.look}`}
-            info={look}
-            layer={layer}
-            subject={s.subject}
-            seed={s.seed}
-            dispatch={dispatch}
-            prefix={composing ? `${s.selected.toUpperCase()} · ` : undefined}
-            hideTitle={!composing}
-          />
-          {composing && (
-            <Suspense fallback={null}>
-              <div className="border-t pt-4">
-                <ComposeControls scene={s} dispatch={dispatch} />
-              </div>
-            </Suspense>
-          )}
-          {!desktop && <div className="border-t pt-3">{composeButton}</div>}
-          {desktop && (composing || recipeOpen) && <div className="border-t pt-4">{recipePanel}</div>}
-        </aside>
+        {desktop && (
+          <aside className="flex flex-col gap-5 border-t px-4 py-4 lg:sticky lg:top-[49px] lg:h-[calc(100dvh-49px)] lg:overflow-y-auto lg:border-t-0 lg:border-l">
+            {inspector}
+          </aside>
+        )}
       </div>
 
       {!desktop && (

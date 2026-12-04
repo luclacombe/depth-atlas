@@ -114,22 +114,39 @@ export function Preview(p: Props) {
       <div className="order-2 lg:order-1">
         <FieldTabs field={p.field} views={p.views} onField={p.onField} />
       </div>
-      <div className="relative order-1 mx-auto aspect-square w-full lg:order-2">
-        <div
-          id="preview"
-          role="img"
-          aria-label={`Preview: ${p.label}`}
-          data-testid="preview"
-          data-rendered={p.drawn ? 'true' : undefined}
-          className="size-full bg-(--panel)"
-        >
-          <CanvasSlot canvas={p.canvas} />
+      {/* The phone editor shrinks this square as the page scrolls (lib/shrink.ts): the box takes --pv-s, and the
+          picture inside keeps its full size (no canvas resize, no redraw) and is scaled down to fit. Without the
+          variables (desktop) both are simply the full square. */}
+      <div
+        className="relative order-1 mx-auto aspect-square w-full lg:order-2"
+        style={{ width: 'var(--pv-s, 100%)', height: 'var(--pv-s, auto)' }}
+      >
+        <div className="absolute inset-0 overflow-hidden">
+          <div
+            className="relative origin-top-left"
+            style={{
+              width: 'var(--pv-full, 100%)',
+              height: 'var(--pv-full, 100%)',
+              transform: 'scale(var(--pv-k, 1))',
+            }}
+          >
+            <div
+              id="preview"
+              role="img"
+              aria-label={`Preview: ${p.label}`}
+              data-testid="preview"
+              data-rendered={p.drawn ? 'true' : undefined}
+              className="size-full bg-(--panel)"
+            >
+              <CanvasSlot canvas={p.canvas} />
+            </div>
+            <canvas
+              ref={crop}
+              aria-hidden
+              className={cn('pointer-events-none absolute inset-0 size-full', !showCrop && 'invisible')}
+            />
+          </div>
         </div>
-        <canvas
-          ref={crop}
-          aria-hidden
-          className={cn('pointer-events-none absolute inset-0 size-full', !showCrop && 'invisible')}
-        />
         {comparing && (
           <span className="pointer-events-none absolute top-2 left-2 rounded-[2px] bg-background/85 px-1.5 py-0.5 font-mono text-[11px]">
             image
@@ -149,7 +166,7 @@ export function Preview(p: Props) {
             data-testid="preview-overlay"
           >
             <div
-              className="flex w-full max-w-[340px] flex-col gap-3 rounded-[4px] border bg-(--panel) p-4"
+              className="flex max-h-full w-full max-w-[340px] flex-col gap-3 overflow-y-auto rounded-[4px] border bg-(--panel) p-4"
               {...(p.ask && { role: 'alertdialog', 'aria-label': 'Download a model' })}
             >
               {p.ask ? (

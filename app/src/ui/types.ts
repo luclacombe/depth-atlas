@@ -30,6 +30,6 @@ export interface AppDeps {
   assets: string;
   /** The build's licence notices (packages and models). */
   licencesUrl?: string;
-  /** Dev/test only: "Open a photo" opens this fixture, with no file picker and no crop. */
+  /** Dev/test only: "Try it with your photo" opens this fixture, with no file picker and no crop. */
   fixture?: () => Promise<{ bitmap: ImageBitmap; crop: CropBox }>;
 }

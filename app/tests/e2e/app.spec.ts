@@ -1,11 +1,11 @@
-// End to end (docs/spec/foundation.md §5). ?fixture=a makes "Open a photo" open the fixture (no upload, crop or
+// End to end (docs/spec/foundation.md §5). ?fixture=a makes "Try it with your photo" open the fixture (no upload, crop or
 // models); the test renders, exports a 1024 PNG and fails on any request to a host outside the allowlist (backs the
 // privacy claim). The editor itself is in editor.spec.ts, compose and recipes in compose.spec.ts.
 import { resolve } from 'node:path';
 import { expect, test, type BrowserContext, type Page } from '@playwright/test';
 import { readdirSync } from 'node:fs';
 import { decodePng } from '../lib/png';
-import { exportPng, openEditor } from './helpers';
+import { exportPng, openEditor, rendered } from './helpers';
 
 /** One 256 px image per look (U7), so the home page has one tile per file. */
 const LOOK_COUNT = readdirSync(resolve(import.meta.dirname, '../../public/looks')).filter((f) =>
@@ -93,7 +93,7 @@ async function contextLoss(page: Page) {
   expect(Buffer.from(after.data).equals(Buffer.from(before.data))).toBe(true);
 }
 
-test('home: every look on the sample photo, no download; a photo opens the crop, Back returns', async ({
+test('home: every look on the sample photo, no download; the arrows step the slideshow', async ({
   page,
   context,
   baseURL,
@@ -110,63 +110,68 @@ test('home: every look on the sample photo, no download; a photo opens the crop,
     const img = tile.locator('img');
     await expect.poll(() => img.evaluate((e: HTMLImageElement) => e.complete && e.naturalWidth)).toBe(256);
   }
-  await page.locator('#looks [data-look="topo"]').click();
-  await expect(page.getByTestId('hero-label')).toHaveText('Topo');
+  const label = page.getByTestId('hero-label');
+  await expect(label).toHaveText('Moiré');
+  // automated browsers get no autoplay (App.tsx): the slideshow waits on its arrows
+  await expect(page.getByRole('button', { name: 'Play the slideshow' })).toBeVisible();
+  await page.getByRole('button', { name: 'Next look' }).click();
+  await expect(label).toHaveText('Bands');
+  await page.getByRole('button', { name: 'Previous look' }).click();
+  await page.getByRole('button', { name: 'Previous look' }).click();
+  await expect(label).toHaveText('Relief');
+  // relief reads the normals: the strip's middle square follows the look on screen
+  await expect(page.getByRole('figure').locator('img[src*="fields/normals"]').first()).toBeVisible();
 
   await page.getByLabel('Choose a photo').setInputFiles(PORTRAIT);
   await expect(page.getByRole('button', { name: 'Continue' })).toBeVisible({ timeout: 20_000 });
   await page.getByRole('button', { name: 'Back' }).click();
-  await expect(page.getByTestId('hero-label')).toHaveText('Topo');
+  await expect(label).toBeVisible();
   expect(bad).toEqual([]);
   expect(models, 'browsing downloads no model').toEqual([]);
 });
 
-test('home: the strip shows the field the picked look reads, and the bar follows the pick', async ({
+test('home: "Try it with your photo" opens the look on screen; a tile opens its own look', async ({
   page,
 }) => {
   await page.goto('/?fixture=a');
-  const strip = page.getByRole('figure');
-  await expect(strip.locator('img[src*="fields/depth"]')).toBeVisible();
+  await page.getByRole('button', { name: 'Next look' }).click();
+  await expect(page.getByTestId('hero-label')).toHaveText('Bands');
+  await page.getByRole('button', { name: 'Try it with your photo' }).click();
+  await rendered(page);
+  await expect(page.getByTestId('preview')).toHaveAttribute('aria-label', /^Preview: Bands/);
+
+  await page.goto('/?fixture=a');
   await page.locator('#looks [data-look="dino"]').click();
-  await expect(page.getByTestId('hero-label')).toHaveText('Features');
-  await expect(page.getByTestId('bar-label')).toHaveText('Features');
-  await expect(strip.locator('img[src*="fields/features"]').first()).toBeVisible();
-  await expect(page.locator('#looks [data-look="dino"]')).toHaveAttribute('aria-pressed', 'true');
-  await page.locator('#looks [data-look="fourier-swap"]').click();
-  await expect(strip.locator('img[src*="fields/spectrum"]').first()).toBeVisible();
+  await rendered(page);
+  await expect(page.getByTestId('preview')).toHaveAttribute('aria-label', /^Preview: Features/);
 });
 
-/** Automated browsers get no tour (App.tsx), so the tour tests pretend not to be one. */
+/** Automated browsers get no autoplay (App.tsx), so these tests pretend not to be one. */
 const notAutomated = (page: Page) =>
   page.addInitScript(() => Object.defineProperty(Navigator.prototype, 'webdriver', { get: () => false }));
 
-test('home tour: steps through the looks on a fresh visit, stops at the first interaction', async ({
-  page,
-}) => {
+test('home slideshow: plays on a fresh visit, pauses on its button', async ({ page }) => {
   await notAutomated(page);
   await page.goto('/');
   const label = page.getByTestId('hero-label');
-  const stop = page.getByRole('button', { name: 'Stop the tour' });
   await expect(label).toHaveText('Moiré');
-  await expect(stop).toBeVisible();
-  await expect(label).not.toHaveText('Moiré', { timeout: 15_000 });
-  await expect(page.getByTestId('bar-label')).toHaveText((await label.textContent())!);
-  await page.keyboard.press('Shift');
-  await expect(stop).toHaveCount(0);
+  await expect(label).not.toHaveText('Moiré', { timeout: 10_000 });
+  await page.getByRole('button', { name: 'Pause the slideshow' }).click();
   const held = await label.textContent();
-  await page.waitForTimeout(4_000); // longer than a step (TOUR_MS)
+  await page.waitForTimeout(2_500); // two slides' time (SLIDE_MS)
   await expect(label).toHaveText(held!);
+  await expect(page.getByRole('button', { name: 'Play the slideshow' })).toBeVisible();
 });
 
-test('home tour: none with reduced motion, or after a link', async ({ page }) => {
+test("home slideshow: still with reduced motion, and on a link's look", async ({ page }) => {
   await notAutomated(page);
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.goto('/');
   await expect(page.getByTestId('hero-label')).toHaveText('Moiré');
-  await expect(page.getByRole('button', { name: 'Stop the tour' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Play the slideshow' })).toBeVisible();
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto('/#e=topo');
   await page.reload(); // a hash change alone does not reload
   await expect(page.getByTestId('hero-label')).toHaveText('Topo');
-  await expect(page.getByRole('button', { name: 'Stop the tour' })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Play the slideshow' })).toBeVisible();
 });

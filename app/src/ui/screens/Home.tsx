@@ -1,10 +1,10 @@
-// The home page (docs/spec/ui.md §2.1): it shows what the tool does, what you can pick and how to start, with images
-// rather than copy. The strip draws the pipeline for the selected look (photo → the field it reads → the look); the
-// catalogue's tiles are buttons; the bar at the bottom holds the selection and "Open a photo" at every width. On a
-// fresh visit a tour steps the selection through the catalogue until the first interaction. Everything here is
-// static (tools/export_images.py renders it from fixture b), so browsing downloads no model.
+// The home page (docs/spec/ui.md §2.1): what the tool does, shown rather than told. The strip draws the pipeline,
+// photo → the field a look reads → the look, and the look square is a fast slideshow of every look, with one button
+// under it: "Try it with your photo", which opens the photo with the look on screen. Below, every look as a tile that
+// does the same for its look. Nothing is "selected" here: the editor switches looks instantly once a photo is open.
+// Everything is static (tools/export_images.py renders it from fixture b), so browsing downloads no model.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
-import { ArrowUpRight, Check, Pause } from 'lucide-react';
+import { ArrowUpRight, ChevronLeft, ChevronRight, Pause, Play } from 'lucide-react';
 import type { Family, LookInfo } from '@/core/effects';
 import { Button } from '@/ui/components/ui/button';
 import { Thumb } from '@/ui/components/Thumb';
@@ -13,8 +13,8 @@ import { cn } from '@/ui/lib/utils';
 
 export const REPO = 'https://github.com/luclacombe/depth-atlas';
 const CLI_DOCS = `${REPO}#using-it-from-an-agent`;
-/** How long the tour holds each of its looks. */
-export const TOUR_MS = 3500;
+/** How long the slideshow holds each look. */
+export const SLIDE_MS = 1200;
 
 /** Labels of the catalogue models the strip names. */
 export interface StripModels {
@@ -26,17 +26,19 @@ export interface StripModels {
 interface Props {
   looks: LookInfo[];
   families: Family[];
-  selected: LookInfo;
-  /** `tour`: the tour's step, not the user's pick. */
-  onPick: (look: LookInfo, tour?: boolean) => void;
-  onOpen: () => void;
+  /** The look the slideshow starts on (a recipe link's look, or the default). */
+  start: LookInfo;
+  /** Open a photo with this look (the one on screen, or a tile's). */
+  onOpen: (look: LookInfo) => void;
+  /** The look on screen, each time it changes: a dropped or pasted photo opens with it. */
+  onShow?: (look: LookInfo) => void;
   onModels: () => void;
   /** Set once a photo is open: a way back to it. */
   onEditor?: () => void;
   assets: string;
   models: StripModels;
-  /** The tour runs while this is set (App decides: a fresh visit, motion allowed); it calls this to stop it. */
-  onStopTour?: () => void;
+  /** The slideshow plays on its own (App: a fresh visit, motion allowed); otherwise it waits on the arrows. */
+  autoplay: boolean;
   licencesUrl?: string;
   /** A message in place of the opening flow (no WebGL2, a failed engine), or an opening error. */
   notice?: ReactNode;
@@ -56,16 +58,15 @@ function fieldOf(look: LookInfo, m: StripModels): { id: string; by: string } {
 }
 
 export function Home(p: Props) {
-  const field = fieldOf(p.selected, p.models);
-  const family = p.families.find((f) => f.id === p.selected.family)?.label;
-  useTour(p);
-  // Keyboard focus never lands under the fixed bar (WCAG 2.4.11).
-  useEffect(() => {
-    const html = document.documentElement;
-    html.style.scrollPaddingBottom = '6rem';
-    return () => void (html.style.scrollPaddingBottom = '');
-  }, []);
+  const show = useSlideshow(p);
+  const look = show.look;
+  const { onShow } = p;
+  useEffect(() => onShow?.(look), [onShow, look]);
+  const field = fieldOf(look, p.models);
+  const family = p.families.find((f) => f.id === look.family)?.label ?? '';
   const out = <ArrowUpRight aria-hidden className="mb-0.5 inline size-3.5" />;
+  const control =
+    'flex size-9 items-center justify-center rounded-[3px] text-(--text-2) hover:bg-(--hover) hover:text-foreground';
 
   return (
     <div className="mx-auto flex min-h-dvh w-full max-w-[1280px] flex-col px-4 lg:px-10">
@@ -105,96 +106,119 @@ export function Home(p: Props) {
           </p>
         )}
 
-        <figure
-          aria-label={`How ${p.selected.label} is made: the photo, its ${field.id}, then the look`}
-          className="m-0 grid grid-cols-[1fr_28px_1fr] items-center gap-x-2 gap-y-1 [grid-template-areas:'photo_a1_field'_'a2_a2_a2'_'look_look_look'] md:grid-cols-[minmax(0,36vh)_40px_minmax(0,36vh)_40px_minmax(0,42vh)] md:gap-x-3 md:[grid-template-areas:'photo_a1_field_a2_look']"
+        {/* Hovering any of this with a mouse holds the slideshow; a touch or keyboard focus in it stops it, so the
+            button opens the look that was on screen. On phones the button stays at the bottom of the screen until
+            its place under the slideshow scrolls into view. */}
+        <div
+          className="flex flex-col"
+          onPointerEnter={(e) => e.pointerType === 'mouse' && show.hold(true)}
+          onPointerLeave={(e) => e.pointerType === 'mouse' && show.hold(false)}
+          onPointerDown={(e) => e.pointerType !== 'mouse' && show.stop()}
+          onFocus={(e) => e.target.matches(':focus-visible') && show.stop()}
         >
-          <Panel
-            area="photo"
-            src={fieldImage(p.assets, 'photo')}
-            alt="The sample photo"
-            name="photo"
-            title="photo"
-            sub="Sample photo (CC0)"
-          />
-          <Arrow area="a1" />
-          <Panel
-            area="field"
-            src={fieldImage(p.assets, field.id)}
-            alt={`Its ${field.id}: ${field.by}`}
-            name={field.id}
-            title={field.id}
-            sub={field.by}
-          />
-          <Arrow area="a2" down />
-          <div className="flex min-w-0 flex-col gap-2 [grid-area:look]">
-            <div className="relative">
+          <figure
+            aria-label="The photo, the field a look reads, then the look"
+            className="m-0 grid grid-cols-[1fr_28px_1fr] items-center gap-x-2 gap-y-1 [grid-template-areas:'photo_a1_field'_'a2_a2_a2'_'look_look_look'] md:grid-cols-[minmax(0,36vh)_40px_minmax(0,36vh)_40px_minmax(0,42vh)] md:gap-x-3 md:[grid-template-areas:'photo_a1_field_a2_look']"
+          >
+            <Panel
+              area="photo"
+              src={fieldImage(p.assets, 'photo')}
+              alt="The sample photo"
+              title="photo"
+              sub="Sample photo (CC0)"
+            />
+            <Arrow area="a1" />
+            <Panel
+              area="field"
+              src={fieldImage(p.assets, field.id)}
+              alt={`Its ${field.id}: ${field.by}`}
+              title={field.id}
+              sub={field.by}
+            />
+            <Arrow area="a2" down />
+            <div
+              role="group"
+              aria-roledescription="slideshow"
+              aria-label="Every look"
+              className="flex min-w-0 flex-col gap-2 [grid-area:look]"
+            >
               <Fade
-                src={lookImage(p.assets, p.selected.id, true)}
-                alt={`${p.selected.label}, drawn on the sample photo`}
+                src={lookImage(p.assets, look.id, true)}
+                alt={`${look.label}, drawn on the sample photo`}
               />
-              {p.onStopTour && (
+              <div className="flex h-10 items-start gap-0.5">
+                {/* announced when stepped by hand, not while it plays */}
+                <div
+                  className="mr-auto flex min-w-0 flex-col leading-tight"
+                  aria-live={show.playing ? 'off' : 'polite'}
+                >
+                  <span className="truncate text-[15px] font-medium" data-testid="hero-label">
+                    {look.label}
+                  </span>
+                  <span className="truncate font-mono text-xs text-muted-foreground">
+                    {family} · {show.index + 1}/{p.looks.length}
+                  </span>
+                </div>
                 <button
                   type="button"
-                  onClick={p.onStopTour}
-                  className="absolute top-2 right-2 flex h-8 items-center gap-1.5 rounded-[3px] border border-border bg-background/85 px-2.5 text-xs text-(--text-2) hover:text-foreground"
+                  className={control}
+                  aria-label="Previous look"
+                  onClick={() => show.step(-1)}
                 >
-                  <Pause className="size-3.5" aria-hidden />
-                  Stop the tour
+                  <ChevronLeft className="size-4" aria-hidden />
                 </button>
-              )}
+                <button
+                  type="button"
+                  className={control}
+                  aria-label={show.playing ? 'Pause the slideshow' : 'Play the slideshow'}
+                  onClick={show.toggle}
+                >
+                  {show.playing ? (
+                    <Pause className="size-4" aria-hidden />
+                  ) : (
+                    <Play className="size-4" aria-hidden />
+                  )}
+                </button>
+                <button type="button" className={control} aria-label="Next look" onClick={() => show.step(1)}>
+                  <ChevronRight className="size-4" aria-hidden />
+                </button>
+              </div>
             </div>
-            <div className="flex h-10 flex-col justify-start leading-tight">
-              <span className="text-[15px] font-medium" data-testid="hero-label">
-                {p.selected.label}
-              </span>
-              <span className="font-mono text-xs text-muted-foreground">shader · {family}</span>
-            </div>
-          </div>
-        </figure>
+          </figure>
 
-        {/* The bar: fixed at the bottom, but right after the strip in reading and tab order. */}
-        <div className="fixed inset-x-0 bottom-0 z-10 border-t bg-(--panel)">
-          <div className="mx-auto flex w-full max-w-[1280px] items-center gap-3 px-4 py-3 lg:px-10">
-            <Thumb
-              src={lookImage(p.assets, p.selected.id)}
-              alt=""
-              name={p.selected.label}
-              size={44}
-              loading="eager"
-              className="size-11 shrink-0 rounded-[2px]"
-            />
-            <div className="mr-auto flex min-w-0 flex-col leading-tight">
-              <span className="truncate text-sm font-medium" data-testid="bar-label">
-                {p.selected.label}
-              </span>
-              <span className="truncate font-mono text-xs text-muted-foreground">{family}</span>
-            </div>
-            <span className="hidden text-xs text-muted-foreground lg:inline">or drop or paste an image</span>
+          <div className="sticky bottom-0 z-10 -mx-4 flex flex-wrap items-center gap-x-4 gap-y-2 bg-background px-4 py-3 md:static md:mx-0 md:px-0 md:pt-6 md:pb-0">
+            <Button
+              onClick={() => p.onOpen(look)}
+              disabled={p.busy}
+              className="h-12 w-full border-foreground bg-foreground px-6 text-[15px] text-background hover:bg-(--text-2) md:w-auto"
+            >
+              {p.busy ? 'Opening…' : 'Try it with your photo'}
+            </Button>
             {p.onEditor && (
-              <Button variant="outline" onClick={p.onEditor} className="h-11">
-                Back<span className="sr-only sm:not-sr-only"> to the photo</span>
+              <Button variant="outline" onClick={p.onEditor} className="h-12 w-full md:w-auto">
+                Back to the photo
               </Button>
             )}
-            <Button
-              onClick={p.onOpen}
-              disabled={p.busy}
-              className="h-11 border-foreground bg-foreground px-5 text-background hover:bg-(--text-2)"
-            >
-              {p.busy ? 'Opening…' : 'Open a photo'}
-            </Button>
+            <span className="hidden text-xs text-muted-foreground md:inline">
+              or drop or paste an image anywhere
+            </span>
           </div>
         </div>
 
         <section
           id="looks"
           aria-labelledby="looks-h"
-          className="mt-6 flex flex-col gap-5 border-t pt-6 pb-10 lg:mt-6 lg:gap-6 lg:pt-6"
+          className="mt-10 flex flex-col gap-5 border-t pt-6 pb-10 lg:gap-6"
         >
-          <h2 id="looks-h" className="flex items-baseline gap-2 text-lg font-medium">
-            Pick a look{' '}
-            <span className="font-mono text-xs font-normal text-muted-foreground">{p.looks.length}</span>
-          </h2>
+          <div className="flex flex-col gap-1">
+            <h2 id="looks-h" className="flex items-baseline gap-2 text-lg font-medium">
+              All looks{' '}
+              <span className="font-mono text-xs font-normal text-muted-foreground">{p.looks.length}</span>
+            </h2>
+            <p className="m-0 text-[13px] text-(--text-2)">
+              Choose one to try it with your photo. Once it is open, you switch looks in the editor.
+            </p>
+          </div>
           {p.families.map((f) => {
             const looks = p.looks.filter((l) => l.family === f.id);
             if (!looks.length) return null;
@@ -209,38 +233,25 @@ export function Home(p: Props) {
                   {f.label}
                 </h3>
                 <div className="grid flex-1 grid-cols-4 gap-1.5 sm:grid-cols-[repeat(auto-fill,minmax(112px,1fr))] lg:gap-2.5">
-                  {looks.map((l) => {
-                    const on = l.id === p.selected.id;
-                    return (
-                      <button
-                        key={l.id}
-                        type="button"
-                        aria-pressed={on}
-                        data-look={l.id}
-                        onClick={() => p.onPick(l)}
-                        className={cn(
-                          'flex min-w-0 flex-col gap-1.5 rounded-[4px] border bg-(--panel) p-1 text-left transition-colors hover:border-(--text-2) hover:bg-(--hover) lg:p-1.5',
-                          on ? 'border-(--hi)' : 'border-border',
-                        )}
-                      >
-                        <span className="relative block">
-                          <Thumb
-                            src={lookImage(p.assets, l.id)}
-                            alt=""
-                            name={l.label}
-                            className="w-full rounded-[2px]"
-                          />
-                          {on && (
-                            <Check
-                              aria-hidden
-                              className="absolute top-1 right-1 size-4 rounded-full bg-(--hi) p-0.5 text-background"
-                            />
-                          )}
-                        </span>
-                        <span className="px-0.5 pb-0.5 text-[11px] leading-tight lg:text-xs">{l.label}</span>
-                      </button>
-                    );
-                  })}
+                  {looks.map((l) => (
+                    <button
+                      key={l.id}
+                      type="button"
+                      data-look={l.id}
+                      title={`Try ${l.label} with your photo`}
+                      onClick={() => p.onOpen(l)}
+                      disabled={p.busy}
+                      className="flex min-w-0 flex-col gap-1.5 rounded-[4px] border border-border bg-(--panel) p-1 text-left transition-colors hover:border-(--text-2) hover:bg-(--hover) lg:p-1.5"
+                    >
+                      <Thumb
+                        src={lookImage(p.assets, l.id)}
+                        alt=""
+                        name={l.label}
+                        className="w-full rounded-[2px]"
+                      />
+                      <span className="px-0.5 pb-0.5 text-[11px] leading-tight lg:text-xs">{l.label}</span>
+                    </button>
+                  ))}
                 </div>
               </div>
             );
@@ -248,7 +259,7 @@ export function Home(p: Props) {
         </section>
       </main>
 
-      <footer className="mt-auto flex flex-wrap gap-x-5 gap-y-1 border-t py-4 pb-28 text-xs text-muted-foreground">
+      <footer className="mt-auto flex flex-wrap gap-x-5 gap-y-1 border-t py-4 text-xs text-muted-foreground">
         <a className="hover:text-foreground" href={REPO}>
           Source code (MIT)
         </a>
@@ -263,7 +274,7 @@ export function Home(p: Props) {
 }
 
 /** One square of the strip with its two-line caption (the same height for each, so the arrows line up). */
-function Panel(p: { area: string; src: string; alt: string; name: string; title: string; sub: string }) {
+function Panel(p: { area: string; src: string; alt: string; title: string; sub: string }) {
   return (
     <div className="flex min-w-0 flex-col gap-2" style={{ gridArea: p.area }}>
       <Fade src={p.src} alt={p.alt} size={512} />
@@ -279,7 +290,6 @@ function Panel(p: { area: string; src: string; alt: string; name: string; title:
 
 /** A step of the strip, centred on the squares (mb-12: the caption's height and gap); `down` points down on phones. */
 function Arrow({ area, down }: { area: string; down?: boolean }) {
-  const right = <path d="M0 6h37M32 1l5 5-5 5" fill="none" stroke="currentColor" strokeWidth="1.2" />;
   return (
     <div
       aria-hidden
@@ -292,13 +302,13 @@ function Arrow({ area, down }: { area: string; down?: boolean }) {
         </svg>
       )}
       <svg viewBox="0 0 40 12" className={cn('w-full', down && 'hidden md:block')}>
-        {right}
+        <path d="M0 6h37M32 1l5 5-5 5" fill="none" stroke="currentColor" strokeWidth="1.2" />
       </svg>
     </div>
   );
 }
 
-/** A square image that crossfades to a new `src` once it has loaded (instant with reduced motion, index.css). */
+/** A square image that crossfades to a new `src` once it has loaded (instant with reduced motion). */
 function Fade({ src, alt, size = 768 }: { src: string; alt: string; size?: number }) {
   const [under, setUnder] = useState(src);
   return (
@@ -327,7 +337,7 @@ function Layer(p: { src: string; alt: string; size: number; onShown: () => void 
       onLoad={(e) => {
         const instant = matchMedia('(prefers-reduced-motion: reduce)').matches;
         const fade = e.currentTarget.animate([{ opacity: 0 }, { opacity: 1 }], {
-          duration: instant ? 0 : 240,
+          duration: instant ? 0 : 160,
           fill: 'forwards',
         });
         fade.finished.then(p.onShown, p.onShown); // cancelled (unmounted): onShown is harmless
@@ -339,61 +349,62 @@ function Layer(p: { src: string; alt: string; size: number; onShown: () => void 
 }
 
 /**
- * The tour's looks: one per family, from the family after the start's, each the first that reads a field other
- * than depth when one does (so the strip's middle square changes too), and back to the start look to finish.
+ * The slideshow (ui.md §2.1): every look in catalogue order, SLIDE_MS each, once round, then it rests on the look it
+ * started on. The clock starts once the look on screen has loaded (on landing it is the LCP image: the next one's
+ * preload must not compete with it) and moves on once the next look's images have loaded. Plays when `autoplay`;
+ * the pause button and `stop` stop it, `hold` holds it, the arrows step.
  */
-function tourStops(p: Props): LookInfo[] {
-  const at = p.families.findIndex((f) => f.id === p.selected.family);
-  const order = [...p.families.slice(at + 1), ...p.families.slice(0, Math.max(at, 0))];
-  const stops = order.flatMap((f) => {
-    const looks = p.looks.filter((l) => l.family === f.id);
-    const pick = looks.find((l) => fieldOf(l, p.models).id !== 'depth') ?? looks[0];
-    return pick ? [pick] : [];
-  });
-  return [...stops, p.selected];
-}
-
-/**
- * The tour (ui.md §2.1): while `onStopTour` is set, step through tourStops() once, holding each look TOUR_MS and
- * switching only when the next look's images have loaded, then stop. Any key, pointer press, wheel or focus stops it.
- */
-function useTour(p: Props) {
+function useSlideshow(p: Props) {
+  const [first] = useState(() =>
+    Math.max(
+      0,
+      p.looks.findIndex((l) => l.id === p.start.id),
+    ),
+  );
+  const [index, setIndex] = useState(first);
+  const [playing, setPlaying] = useState(p.autoplay);
+  const [held, hold] = useState(false);
+  const n = p.looks.length;
   const latest = useRef(p);
   useEffect(() => {
     latest.current = p;
   });
-  const touring = !!p.onStopTour;
-  const stops = useRef<LookInfo[]>([]);
   useEffect(() => {
-    if (!touring) return;
-    stops.current = tourStops(latest.current);
-    const stop = () => latest.current.onStopTour?.();
-    const events = ['pointerdown', 'keydown', 'wheel', 'focusin'] as const;
-    for (const e of events) window.addEventListener(e, stop, { capture: true, passive: true });
-    return () => {
-      for (const e of events) window.removeEventListener(e, stop, { capture: true });
-    };
-  }, [touring]);
-  const shown = p.selected.id;
-  useEffect(() => {
-    if (!touring) return;
+    if (!playing || held || !n) return;
     let live = true;
-    const t = setTimeout(() => {
-      const { assets, models, onPick, onStopTour } = latest.current;
-      const next = stops.current.shift();
-      if (!next) return onStopTour?.();
-      const srcs = [
-        lookImage(assets, next.id, true),
-        lookImage(assets, next.id),
-        fieldImage(assets, fieldOf(next, models).id),
-      ];
-      void Promise.all(srcs.map(preload)).then(() => live && onPick(next, true));
-    }, TOUR_MS);
+    let t = 0;
+    const { looks, assets } = latest.current;
+    void preload(lookImage(assets, looks[index]!.id, true)).then(() => {
+      if (!live) return;
+      t = window.setTimeout(() => {
+        const { looks, assets, models } = latest.current;
+        const j = (index + 1) % n;
+        const next = looks[j]!;
+        const srcs = [lookImage(assets, next.id, true), fieldImage(assets, fieldOf(next, models).id)];
+        void Promise.all(srcs.map(preload)).then(() => {
+          if (!live) return;
+          setIndex(j);
+          if (j === first) setPlaying(false);
+        });
+      }, SLIDE_MS);
+    });
     return () => {
       live = false;
       clearTimeout(t);
     };
-  }, [touring, shown]);
+  }, [playing, held, index, n, first]);
+  return {
+    look: p.looks[index] ?? p.start,
+    index,
+    playing,
+    hold,
+    toggle: () => setPlaying((on) => !on),
+    stop: () => setPlaying(false),
+    step: (d: number) => {
+      setPlaying(false);
+      setIndex((i) => (i + d + n) % n);
+    },
+  };
 }
 
 const preload = (src: string) =>

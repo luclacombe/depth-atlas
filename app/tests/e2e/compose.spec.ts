@@ -91,7 +91,7 @@ test('the recipe link reproduces a compose exactly; the address bar carries it t
   await expect(
     page.getByRole('status').filter({ hasText: 'This link opens Moiré + Features' }),
   ).toBeVisible();
-  await page.getByRole('button', { name: 'Open a photo' }).first().click();
+  await page.getByRole('button', { name: 'Try it with your photo' }).first().click();
   await rendered(page);
   await expect(page.getByRole('radio', { name: 'multiply' })).toHaveAttribute('aria-checked', 'true');
   expect(meanDiff(look.buf, (await exportPng(page)).buf)).toBe(0);

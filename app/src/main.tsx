@@ -1,7 +1,7 @@
 // Composition root (docs/spec/README.md §3): the only place that wires the concrete signals, renderer, engine and
 // store into the UI. Routes (query parameters, chosen once per page load):
 //   (none)          the app
-//   ?fixture=<name> dev/test only: "Open a photo" opens app/fixtures/<name>, no models
+//   ?fixture=<name> dev/test only: "Try it with your photo" opens app/fixtures/<name>, no models
 //                   &delay=<ms> each fixture step waits this long (the first-run screen)
 //                   &models=none the web-optional models start absent (the download question)
 //   ?object=1       object mode offered (see OBJECT_MODE)

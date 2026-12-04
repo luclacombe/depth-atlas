@@ -116,7 +116,7 @@ Every effect amplifies small local errors in the depth map: the moiré phase spa
 
 Deploy: `deploy.yml` runs after CI passes for a push to `main` (or by hand), builds the exact commit CI tested and publishes it to GitHub Pages. Actions are pinned to commit SHAs.
 
-Lighthouse 13.1 (2026-12-04, the production build served locally): the home page scores 85 to 86 for performance on mobile (simulated slow 4G; three runs; the previous home scored 86 to 88 in the same runs) and 99 on desktop, and 100 for accessibility and best practices on both; the editor (a snapshot on the fixture route, mobile and desktop) scores 100 for accessibility and best practices. In installed Chrome on WebGPU (Apple M3), from Continue on the crop to the drawn editor (the first-run screen included): 7 to 11 s with empty caches on a fast connection (about 120 MB downloaded), 3.3 s for another photo in the same session, 4.4 to 4.9 s after a reload with the models cached (two runs). Switching looks takes 90 to 240 ms; changing the compose mode redraws in 36 ms.
+Lighthouse 13.1 (2026-12-04, the production build served locally): the home page scores 88 to 91 for performance on mobile (simulated slow 4G; five runs; LCP 3.2 to 3.6 s) and 100 on desktop, and 100 for accessibility and best practices on both; the editor (a snapshot on the fixture route, mobile and desktop) scores 100 for accessibility and best practices. In installed Chrome on WebGPU (Apple M3), from Continue on the crop to the drawn editor (the first-run screen included): 7 to 11 s with empty caches on a fast connection (about 120 MB downloaded), 3.3 s for another photo in the same session, 4.4 to 4.9 s after a reload with the models cached (two runs). Switching looks takes 90 to 240 ms; changing the compose mode redraws in 36 ms.
 
 Browsers checked on the live site (upload, every effect, export), all with no errors: Chrome 158 and WebKit 27.2 (the engine behind Safari, run headless through Playwright) on WebGPU; Firefox 161 on WebGPU with a window and on WASM headless (headless Firefox has no GPU adapter, so the app falls back as designed). Their exports of the same look match Chrome's apart from scattered pixels on stripe edges (GPU rounding). Edge shares Chrome's engine. On a phone: Brave on an iPhone (every iOS browser runs on Apple's WebKit) worked end to end. Android is not checked yet.
 
@@ -220,7 +220,7 @@ npm run check                    # typecheck, lint, unit tests, build, Playwrigh
 ```
 
 URL routes:
-- `?fixture=a` or `?fixture=b` (dev server only): "Open a photo" opens a stored test portrait, with no upload and no models. `&delay=1500` slows each step (to see the first-run screen); `&models=none` starts with DINOv2 and BiRefNet absent (to see the download question).
+- `?fixture=a` or `?fixture=b` (dev server only): "Try it with your photo" opens a stored test portrait, with no upload and no models. `&delay=1500` slows each step (to see the first-run screen); `&models=none` starts with DINOv2 and BiRefNet absent (to see the download question).
 - `?object=1` offers object mode (BiRefNet_lite, desktop only) for one page load when `OBJECT_MODE` in `app/src/main.tsx` is off (it is on).
 - `?dev=looks` runs every look on the engine with timings (also on the live site, to try looks on a phone).
 - `?parity=1` (dev server only) is the page the parity tests drive.

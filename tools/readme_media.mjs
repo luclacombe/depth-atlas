@@ -99,7 +99,7 @@ async function looksSheet() {
 async function editorStills() {
   const page = await browser.newPage({ viewport: { width: 1280, height: 860 }, deviceScaleFactor: 1 });
   await page.goto(`${BASE}/?fixture=${FIXTURE}`);
-  await page.getByRole('button', { name: 'Open a photo' }).first().click();
+  await page.getByRole('button', { name: 'Try it with your photo' }).first().click();
   const drawn = () =>
     page.waitForSelector('[data-testid="preview"][data-rendered="true"]', { timeout: 60_000 });
   const shot = async (name) => {
