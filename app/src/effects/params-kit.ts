@@ -2,7 +2,7 @@
 // 20 looks repeat these exact params, and the auto-uniform rule (effects/program-kit.ts) gives several of them a
 // special uniform (`az` + `el` -> uLight, a palette select -> uRamp / uRampN, `hue` -> uHue). Pure data, DOM-free.
 import type { Condition, Param, Unit } from '@/core/effects';
-import { PALETTES } from './palettes';
+import { PALETTES, sampleStops } from './palettes';
 
 export const PX: Unit = { short: ' px', long: ' pixels' };
 export const DEG: Unit = { short: '°', long: ' degrees' };
@@ -60,17 +60,42 @@ export function bgParam(def: string): Param {
   });
 }
 
-export function paletteParam(ids: string[], def: string): Param {
+/** The custom palette's three colours, evenly spaced (positions 0, 0.5, 1); shown when the palette is `custom`. */
+export const RAMP_STOPS = ['rampStart', 'rampMid', 'rampEnd'] as const;
+export const CUSTOM = 'custom';
+
+/**
+ * A palette select over these PALETTES ids plus "Custom", and the custom palette's three colours (looks.md §2.3).
+ * The colours start as the default palette's own colours at 0, 0.5 and 1.
+ */
+export function paletteParams(
+  ids: string[],
+  def: string,
+  hint = 'Colour ramp the look maps its values through.',
+): Param[] {
   for (const id of ids) if (!PALETTES[id]) throw new Error(`unknown palette ${id}`);
-  return {
-    id: 'palette',
-    label: 'Palette',
-    kind: 'select',
-    options: ids.map((value) => ({ value, label: PALETTES[value].label })),
-    default: def,
-    palette: true,
-    hint: 'Colour ramp the look maps its values through.',
-  };
+  const when: Condition[] = [{ param: 'palette', in: [CUSTOM] }];
+  const names = ['Palette start', 'Palette middle', 'Palette end'];
+  return [
+    {
+      id: 'palette',
+      label: 'Palette',
+      kind: 'select',
+      options: [
+        ...ids.map((value) => ({ value, label: PALETTES[value].label })),
+        { value: CUSTOM, label: 'Custom' },
+      ],
+      default: def,
+      palette: true,
+      hint,
+    },
+    ...RAMP_STOPS.map((id, i) =>
+      colorParam(id, names[i], sampleStops(PALETTES[def].stops, i / 2), {
+        when,
+        hint: `The custom palette's colour at ${['its start', 'its middle', 'its end'][i]}.`,
+      }),
+    ),
+  ];
 }
 
 export function hueParam(): Param {

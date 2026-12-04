@@ -9,27 +9,44 @@ import type { Params } from '@/core/renderer';
 /** How many of a look's `main` params show open (UX decision 2); the rest go under "All parameters". */
 export const MAIN_MAX = 3;
 
-/** Visible params (their `when` holds for these values and this mode), split into main and the rest. */
+/** A colour of the picture: a colour param, or a palette (with its custom colours, which are colour params). */
+export const isColour = (p: Param) => p.kind === 'color' || (p.kind === 'select' && p.palette === true);
+
+/**
+ * Visible params (their `when` holds for these values and this mode) in three groups: `main`, the first MAIN_MAX
+ * ids of the look's `main` that are not colours; `colours`, every colour of the picture (palette first, then in
+ * `params` order: background, paper and inks are never folded away, owner 2026-12-04); `rest`, the others.
+ * A look whose `main` is all colours (studio) shows its first other params instead.
+ */
 export function groupParams(
   info: LookInfo,
   params: Params,
   subject: SubjectMode,
-): { main: Param[]; rest: Param[] } {
+): { main: Param[]; colours: Param[]; rest: Param[] } {
   const visible = info.params.filter((p) => isActive(info, p, params, subject));
-  const main = info.main
-    .map((id) => visible.find((p) => p.id === id))
+  const colours = [
+    ...visible.filter((p) => p.kind === 'select'),
+    ...visible.filter((p) => p.kind !== 'select'),
+  ].filter(isColour);
+  const others = visible.filter((p) => !isColour(p));
+  let main = info.main
+    .map((id) => others.find((p) => p.id === id))
     .filter((p): p is Param => !!p)
     .slice(0, MAIN_MAX);
-  return { main, rest: visible.filter((p) => !main.includes(p)) };
+  if (!main.length) main = others.slice(0, MAIN_MAX);
+  return { main, colours, rest: others.filter((p) => !main.includes(p)) };
 }
 
 /** The full params of a preset (defaults <- preset). */
 export const presetParams = (info: LookInfo, presetId: string): Params => resolveParams(info, presetId);
 
-/** Do these params differ from the preset's (the inspector's "edited" mark, the file name's `custom`)? */
+/**
+ * Do these params differ from the preset's (the inspector's "edited" mark, the file name's `custom`)? Params their
+ * `when` hides do not count: the custom palette's colours, kept after going back to a named palette, draw nothing.
+ */
 export function isEdited(info: LookInfo, presetId: string, params: Params): boolean {
   const base = presetParams(info, presetId);
-  return info.params.some((p) => base[p.id] !== params[p.id]);
+  return info.params.some((p) => base[p.id] !== params[p.id] && isActive(info, p, params));
 }
 
 /** The preset whose full params equal these, if any (a v0 link names no preset, but may be one exactly). */
@@ -62,14 +79,18 @@ export const newSeed = (rng: () => number = Math.random) => 1000 + Math.floor(rn
 
 /**
  * Randomise (ui.md §3.2): each number param drawn within ±25% of its range around the preset's value (clamped,
- * snapped to its step), in `params` order; colours, selects and booleans keep the preset's values.
+ * snapped to its step), in `params` order, so a seed repeats; colours, selects and booleans keep `current` (the
+ * palette and colours the user chose), else the preset's values.
  */
-export function randomise(info: LookInfo, presetId: string, seed: number): Params {
+export function randomise(info: LookInfo, presetId: string, seed: number, current?: Params): Params {
   const rng = mulberry32(seed);
   const base = presetParams(info, presetId);
   const out: Params = { ...base };
   for (const p of info.params) {
-    if (p.kind !== 'number') continue;
+    if (p.kind !== 'number') {
+      if (current && p.id in current) out[p.id] = current[p.id];
+      continue;
+    }
     const v = base[p.id] as number;
     const span = 0.25 * (p.max - p.min);
     const lo = Math.max(p.min, v - span);

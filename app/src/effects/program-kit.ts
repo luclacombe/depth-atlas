@@ -10,7 +10,8 @@ import colourSrc from './shaders/lib/colour.glsl?raw';
 import fieldsSrc from './shaders/lib/fields.glsl?raw';
 import lightSrc from './shaders/lib/light.glsl?raw';
 import patternSrc from './shaders/lib/pattern.glsl?raw';
-import { MAX_STOPS, PALETTES } from './palettes';
+import { MAX_STOPS, PALETTES, type Palette } from './palettes';
+import { CUSTOM, RAMP_STOPS } from './params-kit';
 
 /** A uniform value: float, bool, vec3 (colours), int (`{ int: n }`) or a vec4 array (`{ vec4: [x, y, z, w, ...] }`,
  * flat, e.g. a palette's `uRamp`: looks.md §2.3). */
@@ -85,13 +86,16 @@ export function hueRotation(deg: number): [number, number, number] {
 }
 
 /** A palette as `uRamp` (vec4[8]: rgb, position; unused stops 0) and `uRampN` (looks.md §2.3). */
-export function rampUniforms(palette: string): Record<string, UniformValue> {
-  const pal = PALETTES[palette];
-  if (!pal) throw new EffectNotImplemented(`palette "${palette}"`);
-  const flat = pal.stops.flatMap(([pos, c]) => [...hex(c), pos]);
+export function rampUniforms(palette: string, custom?: string[]): Record<string, UniformValue> {
+  const stops: Palette['stops'] | undefined =
+    palette === CUSTOM && custom
+      ? custom.map((c, i) => [i / (custom.length - 1), c])
+      : PALETTES[palette]?.stops;
+  if (!stops) throw new EffectNotImplemented(`palette "${palette}"`);
+  const flat = stops.flatMap(([pos, c]) => [...hex(c), pos]);
   return {
     uRamp: { vec4: [...flat, ...Array<number>(4 * MAX_STOPS - flat.length).fill(0)] },
-    uRampN: int(pal.stops.length),
+    uRampN: int(stops.length),
   };
 }
 
@@ -117,7 +121,8 @@ export const SAMPLERS = [
 /**
  * The uniform rule (looks.md §2.5): param `foo` becomes `uFoo`: number -> float, colour -> vec3 in 0..1,
  * boolean -> bool, select -> int option index (a shader that needs the option's value maps the index itself).
- * Except: a palette select -> uRamp + uRampN; `az` and `el` together -> uLight; `hue` (hueParam) -> uHue, the
+ * Except: a palette select -> uRamp + uRampN (`custom`: from rampStart, rampMid, rampEnd, which set no uniform of
+ * their own); `az` and `el` together -> uLight; `hue` (hueParam) -> uHue, the
  * rotation of recolour (a vec3, so hue 0 is exactly the identity).
  */
 export function autoUniforms(info: LookInfo, p: Params): Record<string, UniformValue> {
@@ -130,9 +135,11 @@ export function autoUniforms(info: LookInfo, p: Params): Record<string, UniformV
   };
   for (const param of info.params) {
     const { id } = param;
-    if (id === 'az' || id === 'el') continue;
+    if (id === 'az' || id === 'el' || (RAMP_STOPS as readonly string[]).includes(id)) continue;
     if (param.kind === 'select' && param.palette) {
-      for (const [name, v] of Object.entries(rampUniforms(str(p, id)))) set(name, v);
+      const pal = str(p, id);
+      const custom = pal === CUSTOM ? RAMP_STOPS.map((s) => str(p, s)) : undefined;
+      for (const [name, v] of Object.entries(rampUniforms(pal, custom))) set(name, v);
     } else if (param.kind === 'number') {
       set(uniformName(id), id === 'hue' ? hueRotation(num(p, id)) : num(p, id));
     } else if (param.kind === 'color') {

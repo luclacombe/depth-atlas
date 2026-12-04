@@ -2,7 +2,7 @@
 // `normals` is the pattern for looks after v0 (effects/README.md): params from effects/params-kit.ts, uniforms by
 // the rule, shader in shaders/normals.frag.glsl, program in depth.gl.ts, twin in explore/appref/looks_depth.py.
 import type { LookInfo } from '@/core/effects';
-import { bgParam, bumpParam, paletteParam } from '../params-kit';
+import { bgParam, bumpParam, paletteParams } from '../params-kit';
 
 export const DEPTH: LookInfo = {
   id: 'depth',
@@ -26,19 +26,9 @@ export const DEPTH: LookInfo = {
       default: 'subject',
       hint: 'Subject: depth equalised over the subject, which fills the range; scene: the raw depth of the frame.',
     },
-    {
-      id: 'palette',
-      label: 'Palette',
-      kind: 'select',
-      options: [
-        { value: 'grey', label: 'Grey' },
-        { value: 'sunset', label: 'Sunset' },
-      ],
-      default: 'sunset',
-      // The ids are PALETTES ids; the depth shader keeps its own constants (its goldens must not change).
-      palette: true,
-      hint: 'Colour ramp from far (0) to near (1).',
-    },
+    // grey and sunset are PALETTES ids; the depth shader keeps its own constants for them (its goldens must not
+    // change) and reads uRamp only for the custom palette
+    ...paletteParams(['grey', 'sunset'], 'sunset', 'Colour ramp from far (0) to near (1).'),
     { id: 'invert', label: 'Invert', kind: 'boolean', default: false, hint: 'Swaps near and far.' },
   ],
   presets: [
@@ -70,7 +60,7 @@ export const RELIEF: LookInfo = {
   main: ['palette', 'invert', 'bg'],
   formula: ['R = CLAHE(eq + 0.08 · detail(depth))', 'colour = palette(R), or palette(1 − R) inverted'],
   params: [
-    paletteParam(['grey', 'sunset'], 'grey'),
+    ...paletteParams(['grey', 'sunset'], 'grey'),
     {
       id: 'invert',
       label: 'Invert',

@@ -2,7 +2,7 @@
 // DOM-free (the CLI imports it). Shaders in shaders/<look>.frag.glsl, programs in shading.gl.ts, twins in
 // explore/appref/looks_shading.py. All but glow take `bump` (advanced); `az` and `el` are the light (uLight).
 import type { LookInfo } from '@/core/effects';
-import { azParam, bgParam, bumpParam, colorParam, elParam, numParam, paletteParam, PX } from '../params-kit';
+import { azParam, bgParam, bumpParam, colorParam, elParam, numParam, paletteParams, PX } from '../params-kit';
 
 /** The light dial: every look here has the same pair, only the defaults differ. */
 const light = (az = -144, el = 33) => [azParam(az), elParam(el)];
@@ -236,7 +236,7 @@ export const GLOW: LookInfo = {
   main: ['palette', 'lightGain', 'az'],
   formula: ['colour = palette(eq) · (b + l · max(0, n · L))'],
   params: [
-    paletteParam(['sunset', 'accent', 'terrain'], 'sunset'),
+    ...paletteParams(['sunset', 'accent', 'terrain'], 'sunset'),
     // not `light`: the uniform rule would map it onto uLight, which az / el set
     numParam('lightGain', 'Light', [0, 1, 0.01], 0.4, {
       symbol: 'l',

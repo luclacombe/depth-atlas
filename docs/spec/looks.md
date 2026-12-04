@@ -78,6 +78,8 @@ Lab light vectors become two params, so the light is a dial and not three number
 
 v0's depth `palette` select (grey, sunset) gets `palette: true`; its shader keeps its own constants (no golden changes).
 
+**Custom palette** (owner, 2026-12-04: three fixed ramps and no way to make your own was the template-versus-customise problem in miniature). Every palette select ends with `custom` ("Custom"), and `paletteParams(ids, def)` adds three colour params after it, `rampStart`, `rampMid`, `rampEnd`, shown only when the palette is `custom` (`when`). They default to the default palette's colours at 0, 0.5 and 1 (`sampleStops`), so no default and no golden changes. The auto-uniform rule turns them into the same `uRamp` / `uRampN` as a 3-stop palette at positions 0, 0.5, 1, so every ramp look takes them with no shader change; v0 depth reads them as `uLow`, `uMid`, `uHigh` behind `uCustom`. The editor seeds them from the palette on screen when Custom is picked (its colours at 0, 0.5 and 1: exact for 3-stop palettes, close for the others), unless they were already changed. Hidden custom colours do not count as an edit (`isEdited` skips params their `when` hides). Labels "Palette start / middle / end", matching the swatch read left to right. Three stops, not a gradient editor: enough to make any two- or three-colour ramp, and a stop editor can come later if it is missed. Tests: `rampUniforms('custom', bayer's colours)` equals `rampUniforms('bayer')`; on the GPU, black / mid grey / white draws as `grey` (depth and relief).
+
 ### 2.4 GLSL helpers
 
 - `contour(v, width)`: the lab's anti-aliased lines at integer values of `v`: `f = |v - round(v)|`, `w = |∂v/∂x| + |∂v/∂y| + 1e-4`, `clamp(1 - f / (w · width))`. The derivatives are `np.gradient`'s: central differences inside, one-sided on the border rows and columns, computed from neighbouring texels (not `dFdx`, which works on 2 x 2 pixel blocks and would not match). A look computes `v` at the pixel and its four neighbours, so `v` must be a cheap function of texels.
@@ -94,7 +96,7 @@ Files per family: `effects/families/<family>.ts` (the `LookInfo` data, DOM-free,
 
 ### 2.6 Param factories (`params-kit.ts`)
 
-`azParam(default)`, `elParam(default)`, `bumpParam()`, `bgParam(default)` (colour with `when: [{ subject: ['person', 'object'] }]`), `paletteParam(ids, default)`, `hueParam()` ([0..359] step 1, default 0, unit `deg`), `satParam()` ([0..2] step 0.05, default 1). Plain functions returning `Param` objects; they exist because 20 looks repeat these exact params.
+`azParam(default)`, `elParam(default)`, `bumpParam()`, `bgParam(default)` (colour with `when: [{ subject: ['person', 'object'] }]`), `paletteParams(ids, default)` (the palette select with `custom`, and its three colours), `hueParam()` ([0..359] step 1, default 0, unit `deg`), `satParam()` ([0..2] step 0.05, default 1). Plain functions returning `Param` objects; they exist because 20 looks repeat these exact params.
 
 ## 3. Looks
 

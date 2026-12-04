@@ -24,8 +24,18 @@ describe('groupParams', () => {
     const params = presetParams(TEST_LOOK, 'first'); // mode a: onlyB hidden
     const { main, rest } = groupParams(TEST_LOOK, params, 'person');
     expect(MAIN_MAX).toBe(3);
-    expect(ids(main)).toEqual(['size', 'outside', 'ink']);
-    expect(ids(rest)).toEqual(['mode', 'flip']);
+    expect(ids(main)).toEqual(['size', 'outside', 'mode']);
+    expect(ids(rest)).toEqual(['flip']);
+  });
+
+  it('colours are their own group, never folded: palettes first, then in `params` order', () => {
+    const look = LOOKS.find((l) => l.id === 'terrain')!;
+    const params = { ...presetParams(look, 'default'), palette: 'custom' };
+    const { main, colours, rest } = groupParams(look, params, 'person');
+    expect(ids(colours)).toEqual(['palette', 'rampStart', 'rampMid', 'rampEnd', 'bg']);
+    expect([...main, ...rest].filter((p) => p.kind === 'color')).toEqual([]);
+    // without the custom palette its colours hide; in scene mode the background too
+    expect(ids(groupParams(look, presetParams(look, 'default'), 'scene').colours)).toEqual(['palette']);
   });
 
   it('a param whose `when` names another param shows once that param matches', () => {
@@ -37,7 +47,7 @@ describe('groupParams', () => {
     const params = presetParams(TEST_LOOK, 'first');
     const { main, rest } = groupParams(TEST_LOOK, params, 'scene');
     expect([...ids(main), ...ids(rest)]).not.toContain('outside');
-    expect(ids(main)).toEqual(['size', 'ink', 'mode']);
+    expect(ids(main)).toEqual(['size', 'mode']);
   });
 
   it('every real look gets between 1 and MAIN_MAX main params at its first preset', () => {

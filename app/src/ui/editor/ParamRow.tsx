@@ -5,6 +5,7 @@
 import { useId, useState, type ReactNode } from 'react';
 import type { Param, ParamValue } from '@/core/effects';
 import { PALETTES } from '@/effects/palettes';
+import { CUSTOM, RAMP_STOPS } from '@/effects/params-kit';
 import { MathText } from '@/ui/components/Formula';
 import { Segmented } from '@/ui/components/Segmented';
 import { Input } from '@/ui/components/ui/input';
@@ -18,6 +19,8 @@ interface Props {
   param: Param;
   value: ParamValue;
   onChange: (id: string, value: ParamValue) => void;
+  /** Every param of the layer: a palette row draws its custom swatch from the custom colours. */
+  values?: Record<string, ParamValue>;
 }
 
 type Of<K extends Param['kind']> = Extract<Param, { kind: K }>;
@@ -25,11 +28,14 @@ type Of<K extends Param['kind']> = Extract<Param, { kind: K }>;
 /** At most this many options show as a segmented control; more become a list. */
 const SEGMENTED_MAX = 4;
 
-/** CSS gradient of a palette, for its swatch. */
-function paletteGradient(id: string): string {
-  const p = PALETTES[id];
-  if (!p) return 'transparent';
-  return `linear-gradient(to right, ${p.stops.map(([at, hex]) => `${hex} ${Math.round(at * 100)}%`).join(', ')})`;
+/** CSS gradient of a palette, for its swatch; the custom one from its three colours. */
+function paletteGradient(id: string, values?: Record<string, ParamValue>): string {
+  const stops =
+    id === CUSTOM
+      ? RAMP_STOPS.map((k, i): [number, string] => [i / 2, String(values?.[k] ?? '#808080')])
+      : PALETTES[id]?.stops;
+  if (!stops) return 'transparent';
+  return `linear-gradient(to right, ${stops.map(([at, hex]) => `${hex} ${Math.round(at * 100)}%`).join(', ')})`;
 }
 
 /** Label line: symbol and label, an element for the control's description (hint, spoken symbol). */
@@ -167,7 +173,7 @@ function ColorRow({ param, value, onChange }: Props & { param: Of<'color'> }) {
   );
 }
 
-function SelectRow({ param, value, onChange }: Props & { param: Of<'select'> }) {
+function SelectRow({ param, value, onChange, values }: Props & { param: Of<'select'> }) {
   const labelId = useId();
   const descId = useId();
   const v = typeof value === 'string' ? value : param.default;
@@ -195,8 +201,14 @@ function SelectRow({ param, value, onChange }: Props & { param: Of<'select'> }) 
                 'h-6 rounded-[2px] outline-offset-2',
                 on ? 'outline outline-1 outline-(--hi)' : 'outline-none',
               )}
-              style={{ background: paletteGradient(o.value) }}
-            />
+              style={{ background: paletteGradient(o.value, values) }}
+            >
+              {o.value === CUSTOM && (
+                <span aria-hidden className="rounded-[2px] bg-background/80 px-1 text-[10px] leading-4">
+                  Custom
+                </span>
+              )}
+            </button>
           );
         })}
       </div>

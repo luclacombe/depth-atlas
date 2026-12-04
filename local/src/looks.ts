@@ -9,6 +9,13 @@ export function looksDoc() {
 }
 
 function describeParam(p: Param): string {
+  // a param shown only under another's value says so: setting it alone changes nothing
+  const only = (p.when ?? []).flatMap((c) => ('param' in c ? [`${c.param} = ${c.in.join(' or ')}`] : []));
+  const when = only.length ? ` (used when ${only.join(' and ')})` : '';
+  return describeKind(p) + when;
+}
+
+function describeKind(p: Param): string {
   switch (p.kind) {
     case 'number': {
       const unit = p.unit ? ` (${p.unit.long.trim()})` : '';

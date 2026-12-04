@@ -2,7 +2,7 @@
 // column (header, preview, field tabs, inspector, "Compose +"), looks in a sheet from the look label. A compose adds
 // the A + B = C row over the preview and the blend controls and recipe panel on the right. The App owns the engine,
 // the session and drawing; this screen lays out what it is given.
-import { lazy, Suspense, useState, type Dispatch, type ReactNode } from 'react';
+import { lazy, Suspense, useId, useState, type Dispatch, type ReactNode } from 'react';
 import type { Family, LookInfo } from '@/core/effects';
 import type { Engine, SubjectMode } from '@/core/engine';
 import type { Recipe } from '@/core/recipe';
@@ -24,6 +24,19 @@ const RecipePanel = lazy(() => import('@/ui/editor/RecipePanel'));
 const composeChunk = () => import('@/ui/editor/Compose');
 const ComposeRow = lazy(() => composeChunk().then((m) => ({ default: m.ComposeRow })));
 const ComposeControls = lazy(() => composeChunk().then((m) => ({ default: m.ComposeControls })));
+
+/** What the subject mode does to this look, in words (owner 2026-12-04: person / scene / object were not clear). */
+function subjectAbout(subject: SubjectMode, look: LookInfo): string {
+  // the Fourier looks draw the spectrum of the whole frame: no mask
+  if (look.fields.includes('fourier')) return 'This look draws on the whole photo, whatever the subject.';
+  if (subject === 'scene') return 'No mask: the look draws on the whole photo.';
+  const rest = look.params.some((p) => p.id === 'bg')
+    ? 'the rest takes the background colour.'
+    : 'the rest goes dark.';
+  return subject === 'person'
+    ? `A model finds the people in the photo. The look draws on them; ${rest}`
+    : `A model finds the main object in the photo. The look draws on it; ${rest}`;
+}
 
 export interface EditorProps {
   state: State;
@@ -69,6 +82,7 @@ export function Editor(p: EditorProps) {
   const { state: s, dispatch } = p;
   const desktop = useMedia(DESKTOP);
   const { markRef: shrinkMark, blockRef: shrinkBlock, spacerRef: shrinkSpacer } = useShrink(!desktop, 49);
+  const uid = useId();
   const [recipeOpen, setRecipeOpen] = useState(false);
   const [sheet, setSheet] = useState(false);
   const layer = selectedLayer(s);
@@ -83,13 +97,22 @@ export function Editor(p: EditorProps) {
   const fieldName = s.field === 'output' ? 'the look' : s.field;
 
   const subject = (
-    <Segmented
-      label="Subject"
-      mono
-      value={s.subject}
-      options={p.subjects}
-      onChange={(subject) => dispatch({ type: 'subject', subject })}
-    />
+    <div className="flex flex-col gap-2 border-b pb-4" data-testid="subject">
+      <span id={`${uid}-subject`} className="text-[13px] font-medium">
+        Subject
+      </span>
+      <Segmented
+        label="Subject"
+        labelledBy={`${uid}-subject`}
+        describedBy={`${uid}-subject-about`}
+        value={s.subject}
+        options={p.subjects}
+        onChange={(subject) => dispatch({ type: 'subject', subject })}
+      />
+      <p id={`${uid}-subject-about`} className="text-xs text-(--text-2)">
+        {subjectAbout(s.subject, look)}
+      </p>
+    </div>
   );
   const notice: ReactNode =
     p.note ??
@@ -102,7 +125,7 @@ export function Editor(p: EditorProps) {
           className="h-7"
           onClick={() => dispatch({ type: 'subject', subject: 'scene' })}
         >
-          Scene
+          Whole photo
         </Button>
         {s.subject === 'person' && p.subjects.some((o) => o.value === 'object') && (
           <Button
@@ -111,7 +134,7 @@ export function Editor(p: EditorProps) {
             className="h-7"
             onClick={() => dispatch({ type: 'subject', subject: 'object' })}
           >
-            Object
+            Main object
           </Button>
         )}
       </>
@@ -214,7 +237,7 @@ export function Editor(p: EditorProps) {
   );
   const inspector = (
     <>
-      {!desktop && subject}
+      {subject}
       <Inspector
         key={`${s.selected}-${layer.look}`}
         info={look}
@@ -245,7 +268,6 @@ export function Editor(p: EditorProps) {
             <button type="button" onClick={p.onHome} className="mr-2 text-[15px] font-semibold">
               Depth Atlas
             </button>
-            {subject}
             <div className="ml-auto flex items-center gap-2">
               {composeButton}
               {!composing && (

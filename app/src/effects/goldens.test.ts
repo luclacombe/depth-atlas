@@ -29,6 +29,8 @@ interface Golden {
  */
 const NO_GOLDEN: Record<string, string> = {
   'bands.k=2': 'bands k3 and k4 run the same shader; k only sets the int modulo uK',
+  'depth.palette=custom':
+    'three colour uniforms; tests/engine/looks.spec.ts draws it against the grey palette',
   'chrome.sky': 'two fixed ramp pairs passed as uniforms',
   'fourier-rgb.order': 'a channel permutation by an int uniform, one path for all orders',
   'fourier-band.band': 'picks one precomputed channel by an int uniform',

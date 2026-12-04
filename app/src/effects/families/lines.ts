@@ -12,7 +12,7 @@ import {
   elParam,
   HAS_BACKGROUND,
   numParam,
-  paletteParam,
+  paletteParams,
   PX,
 } from '../params-kit';
 
@@ -338,7 +338,7 @@ export const TERRAIN: LookInfo = {
       symbol: 'c',
       hint: 'How much the contour lines darken the tint.',
     }),
-    paletteParam(['terrain', 'sunset', 'grey'], 'terrain'),
+    ...paletteParams(['terrain', 'sunset', 'grey'], 'terrain'),
     numParam('width', 'Line width', [0.5, 2, 0.01], 0.9, {
       hint: 'Width of the contour lines, relative to the local slope.',
     }),

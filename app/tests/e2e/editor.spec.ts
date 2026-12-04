@@ -99,7 +99,7 @@ test('a v0 link (e, p, s) opens the same look, params and mode', async ({ page }
   const p = Buffer.from(JSON.stringify({ n: 30 })).toString('base64url');
   await openEditor(page, `#e=topo&p=${p}&s=scene`);
   await expect(preview(page)).toHaveAttribute('aria-label', 'Preview: Topo · custom, the look');
-  await expect(page.getByRole('radio', { name: 'scene' })).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByRole('radio', { name: 'Whole photo' })).toHaveAttribute('aria-checked', 'true');
   await expect(page.getByTestId('edited')).toBeVisible();
 });
 
@@ -109,6 +109,16 @@ test('the address bar follows the editor; a reload restores the look', async ({ 
   await dragSlider(page, 'Wavelength', -40);
   await expect.poll(() => page.evaluate(() => location.hash)).toMatch(/^#e=moire&p=.*&pr=mono/);
   const wavelength = await page.getByRole('slider', { name: 'Wavelength' }).getAttribute('aria-valuenow');
+  // the address bar is written 400 ms after the last change: wait for the dragged value itself, not only the preset
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const p = new URLSearchParams(location.hash.slice(1)).get('p') ?? '';
+        const json = atob(p.replace(/-/g, '+').replace(/_/g, '/'));
+        return String((JSON.parse(json || '{}') as { lambda?: number }).lambda);
+      }),
+    )
+    .toBe(wavelength);
   await page.reload();
   await page.getByRole('button', { name: 'Try it with your photo' }).first().click();
   await rendered(page);

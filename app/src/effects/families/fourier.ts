@@ -1,7 +1,7 @@
 // Fourier family (docs/spec/looks.md §3.6): phase and band-pass images of the photo and its depth (field group
 // `fourier`, computed once per photo; the params below only recolour it). Pure data, DOM-free.
 import type { LookInfo, Param } from '@/core/effects';
-import { numParam, paletteParam } from '../params-kit';
+import { numParam, paletteParams } from '../params-kit';
 
 const PALETTES = ['sunset', 'accent', 'grey'];
 
@@ -49,7 +49,7 @@ export const FOURIER_SWAP: LookInfo = {
   fields: ['fourier'],
   main: ['palette', 'gamma'],
   formula: ['x = IFFT(|F_photo| · F_depth / |F_depth|)', 'colour = palette(x^γ)'],
-  params: [paletteParam(PALETTES, 'sunset'), gamma(1, [0.5, 2])],
+  params: [...paletteParams(PALETTES, 'sunset'), gamma(1, [0.5, 2])],
   presets: [
     { id: 'default', label: 'Default', params: {} },
     { id: 'accent', label: 'Accent', params: { palette: 'accent' } },
@@ -80,7 +80,7 @@ export const FOURIER_BAND: LookInfo = {
       // Precomputed (engine.md 4.2): a slider would need a new FFT per step.
       hint: 'Which ring of spatial frequencies is kept: low is broad swells, high is fine ripples.',
     },
-    paletteParam(PALETTES, 'sunset'),
+    ...paletteParams(PALETTES, 'sunset'),
     numParam('gain', 'Gain', [0.5, 2, 0.01], 1.2, { hint: 'Brightness of the result.' }),
   ],
   presets: [
