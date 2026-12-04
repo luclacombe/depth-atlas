@@ -110,7 +110,7 @@ test('the address bar follows the editor; a reload restores the look', async ({ 
   await expect.poll(() => page.evaluate(() => location.hash)).toMatch(/^#e=moire&p=.*&pr=mono/);
   const wavelength = await page.getByRole('slider', { name: 'Wavelength' }).getAttribute('aria-valuenow');
   await page.reload();
-  await page.getByRole('button', { name: 'Open a photo' }).first().click();
+  await page.getByRole('button', { name: 'Try it with your photo' }).first().click();
   await rendered(page);
   await expect(page.getByRole('slider', { name: 'Wavelength' })).toHaveAttribute(
     'aria-valuenow',
@@ -161,7 +161,7 @@ test('a link whose look downloads a model: the editor opens at the question, the
   page,
 }) => {
   await page.goto('/?fixture=a&models=none&delay=800#e=dino');
-  await page.getByRole('button', { name: 'Open a photo' }).first().click();
+  await page.getByRole('button', { name: 'Try it with your photo' }).first().click();
   const question = page.getByRole('alertdialog', { name: 'Download a model' });
   await expect(question).toContainText('Download DINOv2-small');
   const download = question.getByRole('button', { name: 'Download' });
@@ -185,7 +185,7 @@ test('first run: the step list and each field as it arrives, then the editor', a
       if (label && seen.at(-1) !== label) seen.push(label);
     }).observe(document.body, { subtree: true, childList: true, characterData: true });
   });
-  await page.getByRole('button', { name: 'Open a photo' }).first().click();
+  await page.getByRole('button', { name: 'Try it with your photo' }).first().click();
   const steps = page.getByTestId('steps');
   await expect(steps).toBeVisible();
   await expect(steps).toContainText('depth');
@@ -219,7 +219,7 @@ test('360 px wide: no horizontal scroll on home, in the editor, the look sheet, 
     ).toBeLessThanOrEqual(0);
   await page.goto('/?fixture=a');
   await noHScroll();
-  await page.getByRole('button', { name: 'Open a photo' }).first().click();
+  await page.getByRole('button', { name: 'Try it with your photo' }).first().click();
   await rendered(page);
   await noHScroll();
   await page.getByRole('button', { name: 'All parameters' }).click();
@@ -238,4 +238,27 @@ test('360 px wide: no horizontal scroll on home, in the editor, the look sheet, 
   await page.getByRole('button', { name: 'Export' }).click();
   await expect(page.getByRole('dialog')).toBeVisible();
   await noHScroll();
+});
+
+test('phone: the preview shrinks with the scroll, stops at 55 %, grows back at the top; the canvas never resizes', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openEditor(page);
+  const preview = page.getByTestId('preview');
+  const width = async () => (await preview.boundingBox())!.width; // includes the scale transform
+  const backing = () => preview.locator('canvas').evaluate((c: HTMLCanvasElement) => c.width);
+  const before = await backing();
+  expect(await width()).toBeCloseTo(390, 0);
+  await page.evaluate(() => scrollTo(0, 100));
+  await expect.poll(width).toBeCloseTo(290, 0);
+  await page.evaluate(() => scrollTo(0, 10_000));
+  await expect.poll(width).toBeCloseTo(390 * 0.55, 0);
+  // stuck at the small size, a control under it is in view and takes the click
+  const slider = page.getByRole('slider').first();
+  await expect(slider).toBeInViewport();
+  await slider.click();
+  await page.evaluate(() => scrollTo(0, 0));
+  await expect.poll(width).toBeCloseTo(390, 0);
+  expect(await backing()).toBe(before);
 });

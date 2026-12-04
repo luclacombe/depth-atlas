@@ -1,4 +1,4 @@
-// Shared steps for the e2e specs (docs/spec/ui.md §6). ?fixture=<name> makes "Open a photo" open the fixture: no
+// Shared steps for the e2e specs (docs/spec/ui.md §6). ?fixture=<name> makes "Try it with your photo" open the fixture: no
 // file picker, no crop, no models.
 import { readFile } from 'node:fs/promises';
 import { expect, type Page } from '@playwright/test';
@@ -14,7 +14,7 @@ export async function rendered(page: Page) {
 /** Open ?fixture=<name> (plus extra query and an optional hash), open the photo, wait until the editor has drawn. */
 export async function openEditor(page: Page, hash = '', fixture = 'a', query = '') {
   await page.goto(`/?fixture=${fixture}${query}${hash}`);
-  await page.getByRole('button', { name: 'Open a photo' }).first().click();
+  await page.getByRole('button', { name: 'Try it with your photo' }).first().click();
   return rendered(page);
 }
 

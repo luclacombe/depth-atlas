@@ -13,6 +13,7 @@ import {
   useSyncExternalStore,
 } from 'react';
 import type { SubjectMode } from '@/core/engine';
+import type { LookInfo } from '@/core/effects';
 import { encodeCode, encodeHash, type Recipe } from '@/core/recipe';
 import { FieldsMissing, type FieldView } from '@/core/renderer';
 import type { CropBox } from '@/core/signals';
@@ -104,9 +105,10 @@ export function App({ deps }: { deps: AppDeps }) {
   });
   const [state, dispatch] = useReducer(reducer, undefined, () => initialState(deps.start, boot?.scene));
   const [note, setNote] = useState(boot?.note);
-  // The home tour (ui.md §2.1): a fresh visit only, not under reduced motion or in an automated browser (the e2e
-  // specs, Lighthouse), whose clicks must find the selection they left. Stops for good at the first interaction.
-  const [touring, setTouring] = useState(
+  // The home slideshow plays on its own on a fresh visit only (ui.md §2.1): not after a recipe link (it shows the
+  // link's look), not under reduced motion, not in an automated browser (the e2e specs, Lighthouse), whose clicks must
+  // open the look they expect.
+  const [autoplay] = useState(
     () => !boot && !navigator.webdriver && !matchMedia('(prefers-reduced-motion: reduce)').matches,
   );
   // A note says what the app chose for the user; it leaves after a while in the editor, so it never hides the
@@ -360,7 +362,6 @@ export function App({ deps }: { deps: AppDeps }) {
   const lastSource = useRef<State['source']>(undefined);
   const onFile = async (file: File) => {
     const n = ++fileSeq.current;
-    setTouring(false);
     setOpenError(undefined);
     setOpening(true);
     try {
@@ -399,7 +400,6 @@ export function App({ deps }: { deps: AppDeps }) {
 
   const open = () => {
     setOpenError(undefined);
-    setTouring(false);
     if (deps.fixture) {
       setOpening(true);
       void deps.fixture().then(({ bitmap, crop }) => openPhoto(bitmap, crop), setOpenError);
@@ -409,12 +409,17 @@ export function App({ deps }: { deps: AppDeps }) {
     void ensure().catch(() => {}); // start loading the engine's code while the user picks
   };
 
-  // Drop or paste a photo anywhere on home or in the editor.
+  // Drop or paste a photo anywhere on home (it opens with the look on screen there) or in the editor.
+  const onScreen = useRef<LookInfo>(undefined);
+  const showLook = useCallback((l: LookInfo) => void (onScreen.current = l), []);
   useEffect(() => {
     const take = (files?: FileList | null) => {
       const stage = latest.current.state.stage;
       const f = files && [...files].find((x) => x.type.startsWith('image/'));
-      if (f && (stage === 'home' || stage === 'editor')) void onFileRef.current(f);
+      if (!f || (stage !== 'home' && stage !== 'editor')) return;
+      if (stage === 'home' && onScreen.current)
+        dispatch({ type: 'pickLook', info: onScreen.current, layer: 'a' });
+      void onFileRef.current(f);
     };
     const paste = (e: ClipboardEvent) => take(e.clipboardData?.files);
     const over = (e: DragEvent) => e.dataTransfer?.types.includes('Files') && e.preventDefault();
@@ -526,12 +531,15 @@ export function App({ deps }: { deps: AppDeps }) {
         <Home
           looks={looks}
           families={families}
-          selected={a}
-          onPick={(info, tour) => {
-            if (!tour) setTouring(false);
+          start={a}
+          onOpen={(info) => {
+            // the look on screen or the tile's (a recipe link's own look keeps its params: picking it again is a
+            // no-op); with a photo already open, straight back to it
             dispatch({ type: 'pickLook', info, layer: 'a' });
+            if (goEditor) goEditor();
+            else open();
           }}
-          onOpen={open}
+          onShow={showLook}
           onModels={() => dispatch({ type: 'go', stage: 'library' })}
           onEditor={goEditor}
           assets={deps.assets}
@@ -540,7 +548,7 @@ export function App({ deps }: { deps: AppDeps }) {
             edges: model('edges')?.label ?? 'edges',
             features: model('features')?.label ?? 'features',
           }}
-          onStopTour={touring && !state.hasPhoto ? () => setTouring(false) : undefined}
+          autoplay={autoplay && !state.hasPhoto}
           licencesUrl={deps.licencesUrl}
           notice={homeNotice || undefined}
           linkNote={boot && !state.hasPhoto ? `This link opens ${title} on your photo.` : undefined}
