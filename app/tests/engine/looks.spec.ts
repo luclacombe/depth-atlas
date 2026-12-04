@@ -2,7 +2,7 @@
 // differs from its neighbours, presets re-render, the subject modes switch, and the route opens on its own.
 import { expect, test } from '@playwright/test';
 import type { Rgba } from '../lib/png';
-import { diff, drawn, shot } from './page';
+import { bitmap, diff, drawn, shot } from './page';
 
 test.beforeEach(({ page }) => {
   page.on('pageerror', (e) => expect.soft(e.message, 'page error').toBe(''));
@@ -133,4 +133,31 @@ test('FieldsMissing before prepare, then prepare and render work', async ({ page
     after: 'drawn',
     views: ['depth', 'eq', 'mask', 'normals', 'spectrum'],
   });
+});
+
+test('a custom palette of black, mid grey and white draws as the grey palette (depth and a uRamp look)', async ({
+  page,
+}) => {
+  await page.goto('/?dev=looks&fixture=a');
+  await drawn(page, 'depth');
+  const grey3 = { palette: 'custom', rampStart: '#000000', rampMid: '#808080', rampEnd: '#ffffff' };
+  for (const look of ['depth', 'relief']) {
+    const draw = (params: Record<string, unknown>) =>
+      page.evaluate(
+        async ([l, p]) => {
+          const e = window.__looksDev!.engine!;
+          await e.prepare(l, () => {});
+          e.render(l, p);
+        },
+        [look, params] as const,
+      );
+    await draw({ palette: 'grey' });
+    const grey = await bitmap(page);
+    await draw(grey3);
+    const custom = await bitmap(page);
+    const d = diff(custom, grey);
+    expect(d, look).toBeLessThan(1); // #808080 is 128/255, not exactly 0.5
+    await draw({ palette: 'custom', rampStart: '#ff0000', rampMid: '#00ff00', rampEnd: '#0000ff' });
+    expect(diff(await bitmap(page), grey), `${look}: the colours reach the shader`).toBeGreaterThan(20);
+  }
 });

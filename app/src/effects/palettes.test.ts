@@ -4,8 +4,17 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { isHex } from '@/core/color';
 import { LOOKS } from './meta';
-import { MAX_STOPS, PALETTES } from './palettes';
-import { azParam, bgParam, bumpParam, elParam, hueParam, paletteParam, satParam } from './params-kit';
+import { MAX_STOPS, PALETTES, sampleStops } from './palettes';
+import {
+  azParam,
+  bgParam,
+  bumpParam,
+  CUSTOM,
+  elParam,
+  hueParam,
+  paletteParams,
+  satParam,
+} from './params-kit';
 
 describe('PALETTES', () => {
   it('at most 8 stops each, positions increasing from 0 to 1, lowercase #rrggbb', () => {
@@ -38,7 +47,8 @@ describe('palette selects', () => {
     for (const look of LOOKS)
       for (const p of look.params)
         if (p.kind === 'select' && p.palette)
-          for (const o of p.options) expect(PALETTES[o.value], `${look.id}.${p.id}=${o.value}`).toBeDefined();
+          for (const o of p.options)
+            if (o.value !== CUSTOM) expect(PALETTES[o.value], `${look.id}.${p.id}=${o.value}`).toBeDefined();
   });
 });
 
@@ -71,8 +81,9 @@ describe('param factories (looks.md §2.6)', () => {
     expect(satParam()).toMatchObject({ id: 'saturation', min: 0, max: 2, step: 0.05, default: 1 });
   });
 
-  it('paletteParam: a select of palette ids, labelled from PALETTES, flagged for swatches', () => {
-    expect(paletteParam(['terrain', 'sunset'], 'terrain')).toMatchObject({
+  it('paletteParams: a select of palette ids, labelled from PALETTES, flagged for swatches', () => {
+    const [select, ...stops] = paletteParams(['terrain', 'sunset'], 'terrain');
+    expect(select).toMatchObject({
       id: 'palette',
       kind: 'select',
       palette: true,
@@ -80,8 +91,30 @@ describe('param factories (looks.md §2.6)', () => {
       options: [
         { value: 'terrain', label: 'Terrain' },
         { value: 'sunset', label: 'Sunset' },
+        { value: 'custom', label: 'Custom' },
       ],
     });
-    expect(() => paletteParam(['nope'], 'nope')).toThrow(/nope/);
+    // the custom palette's colours start as the default palette's at 0, 0.5 and 1, shown only for custom
+    expect(stops.map((p) => [p.id, p.kind === 'color' && p.default])).toEqual([
+      ['rampStart', '#28463c'],
+      ['rampMid', sampleStops(PALETTES.terrain.stops, 0.5)],
+      ['rampEnd', '#faf5f0'],
+    ]);
+    for (const p of stops) expect(p.when).toEqual([{ param: 'palette', in: ['custom'] }]);
+    expect(() => paletteParams(['nope'], 'nope')).toThrow(/nope/);
+  });
+});
+
+describe('sampleStops', () => {
+  it('reads a palette as the shader does: stops exactly, linear between, clamped', () => {
+    const { stops } = PALETTES.bayer;
+    expect([0, 0.5, 1, -1, 2].map((t) => sampleStops(stops, t))).toEqual([
+      '#0e0c22',
+      '#eb5f3c',
+      '#f8ecd6',
+      '#0e0c22',
+      '#f8ecd6',
+    ]);
+    expect(sampleStops(PALETTES.grey.stops, 0.5)).toBe('#808080');
   });
 });

@@ -476,13 +476,13 @@ export function App({ deps }: { deps: AppDeps }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [state.field, state.subject, state.mode, title, b, depthModel]);
   const subjects: Option<SubjectMode>[] = [
-    { value: 'person', label: 'person', title: `${model('mask-person')?.label}: a person mask` },
-    { value: 'scene', label: 'scene', title: 'No mask: the whole frame (m = 1)' },
+    { value: 'person', label: 'Person', title: `${model('mask-person')?.label}: a person mask` },
+    { value: 'scene', label: 'Whole photo', title: 'No mask: the whole frame (m = 1)' },
     ...(objectOffered
       ? [
           {
             value: 'object' as const,
-            label: objectDownload ? 'object ↓' : 'object',
+            label: objectDownload ? 'Main object ↓' : 'Main object',
             title: objectDownload
               ? `${objectDownload.label}, ${mb(objectDownload.bytes)} download (desktop only)`
               : `${model('mask-object')?.label}: the main object`,

@@ -20,10 +20,14 @@ export function MathText({ text, className }: { text: string; className?: string
 }
 
 /** A look's one or two formula lines; nothing when the look has none. */
-export function Formula({ lines, className }: { lines?: string[]; className?: string }) {
+export function Formula({ lines, className, id }: { lines?: string[]; className?: string; id?: string }) {
   if (!lines?.length) return null;
   return (
-    <div className={cn('flex flex-col gap-0.5 text-[17px] leading-snug', className)} data-testid="formula">
+    <div
+      id={id}
+      className={cn('flex flex-col gap-0.5 text-[17px] leading-snug', className)}
+      data-testid="formula"
+    >
       {lines.map((l) => (
         <MathText key={l} text={l} className="break-words" />
       ))}

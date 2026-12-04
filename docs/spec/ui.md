@@ -46,7 +46,9 @@ Shown when `setPhoto` takes longer than about 1 s (first run, or WASM); otherwis
 
 Desktop, three columns; phone, one column (2.6).
 
-**Header**: "Depth Atlas" (to home); subject mode as a segmented control `person | scene | object ↓` (the ↓ marks a download; its tooltip gives model and size); "+ Compose"; "Recipe"; "Export PNG" (primary). No file name, backend or timing line (owner: too much).
+**Header**: "Depth Atlas" (to home); "+ Compose"; "Recipe"; "Export PNG" (primary). No file name, backend or timing line (owner: too much).
+
+**Subject** (top of the right column, and of the phone's control column): a labelled segmented control `Person | Whole photo | Main object ↓` (the ↓ marks a download; tooltips give model and size) and one line saying what the choice does: "A model finds the people in the photo. The look draws on them; the rest becomes the background." / "No mask: the look draws on the whole photo." / "A model finds the main object in the photo. ..." (owner, 2026-12-04: `person | scene | object` in the header did not say what they change). Values in links and the CLI stay `person`, `scene`, `object`. The line follows the look: "the rest takes the background colour" for looks with a `bg` param, "the rest goes dark" otherwise, and the Fourier looks (no mask) say they draw on the whole photo whatever the subject. The control is labelled by the visible "Subject" and described by the line.
 
 **Look rail** (left): families as small caps headings, looks as rows (26 px thumbnail, label). Looks whose model is not downloaded carry ↓. Saved recipes appear at the top under "Saved" once there are any.
 
@@ -56,12 +58,13 @@ Desktop, three columns; phone, one column (2.6).
 - A look whose groups are not ready shows its preparation inline in the preview (2.3's step list, short), or the download confirm (3.3).
 
 **Inspector** (right):
-1. Look label, preset name, "edited" mark once a param differs from the preset.
-2. The look's formula, one or two lines, STIX Two italic (engine dependency D2). Parameters are shown by the same symbols as the formula, so each slider maps to a term (the owner liked this).
+1. Look label, preset name, "edited" mark once a param differs from the preset; a "Σ Formula" button at the right.
+2. The look's formula, one or two lines, STIX Two italic (engine dependency D2), **folded by default** behind that button (owner, 2026-12-04: cool, but it took the first screen, worst on phones); opening it is remembered on the device. Parameters keep their symbols, so with the formula open each slider still maps to a term.
 3. Preset chips (every preset of the look; `presets[0]` first).
-4. The first `MAIN_MAX` visible params of `main`, open.
-5. "All parameters": the rest, folded, in `params` order.
-6. Randomise (seed shown, "seed 4821") and Reset.
+4. The first `MAIN_MAX` visible params of `main` that are not colours, open (a look whose `main` is all colours, studio, shows its first other params).
+5. **Colours**, open: the palette (swatches, then Custom with its three colours when chosen, looks.md 2.3) and every visible colour param in `params` order: inks, background, paper (owner, 2026-12-04: the background and the ink change the picture as much as any slider, and were folded under "All parameters" for 25 of 29 looks).
+6. "All parameters": the rest, folded, in `params` order.
+7. Randomise (seed shown, "seed 4821") and Reset.
 
 A param row: symbol (if any) and label, a number field with unit, a slider under them. Hints are tooltips (and `aria-describedby`), never visible text.
 
@@ -79,7 +82,7 @@ Only two layers. More would need a layer list and blend order, for little gain. 
 
 ### 2.6 Phone editor
 
-Header: back, look label · preset, Recipe, Export. Preview full width, field tabs and the caption under it, then the inspector as one scrolling column: formula, preset chips, main params, "All parameters +", "Compose +". The preview and its tabs stick under the header and shrink as the page scrolls, one pixel per pixel, down to 55 % of the width (at most 40 % of the window's height, for landscape phones), then stay while the controls scroll beneath, so a slider's effect is always in view; scrolling back to the top grows them again (owner, 2026-12-04). The canvas keeps its full size and is scaled with a transform, so scrolling never resizes or redraws it (`lib/shrink.ts`); a scroll-padding keeps a keyboard-focused control clear of the stuck preview. Looks are picked from a sheet opened by tapping the look label. Compose on phone: the A + B = C row at 110 px per tile above the preview, controls in the sheet.
+Header: back, look label · preset, Recipe, Export. Preview full width, field tabs and the caption under it, then the inspector as one scrolling column: Subject, the Formula button (folded), preset chips, main params, Colours, "All parameters +", "Compose +". The preview and its tabs stick under the header and shrink as the page scrolls, one pixel per pixel, down to 55 % of the width (at most 40 % of the window's height, for landscape phones), then stay while the controls scroll beneath, so a slider's effect is always in view; scrolling back to the top grows them again (owner, 2026-12-04). The canvas keeps its full size and is scaled with a transform, so scrolling never resizes or redraws it (`lib/shrink.ts`); a scroll-padding keeps a keyboard-focused control clear of the stuck preview. Looks are picked from a sheet opened by tapping the look label. Compose on phone: the A + B = C row at 110 px per tile above the preview, controls in the sheet.
 
 ### 2.7 Recipe
 
@@ -101,6 +104,19 @@ One row per catalogue entry: label, task, licence, state (not downloaded, downlo
 
 Dialog with size 1024 / 512 / 460, editable file name `depth-atlas-<look>-<preset|custom>.png` (sanitised, `.png` enforced), Download. A small round preview stays in the dialog as an option ("as avatar"), not in the editor. Errors inline with Try again.
 
+### 2.10 Templates and discovery (open: proposal for the owner, 2026-12-04)
+
+Not built. The owner's notes: 29 looks are too many as equals; some are the same technique with other settings or colours, some are two looks combined (Feature clay, Feature moiré, Feature topo); keep them, as templates, because they are good starting points and the CLI names them; but where templates live, how they are found and how one plays with them is undecided, and the look rail (a list by technique family) is not the right way to discover and experiment.
+
+The audit (Opus, 2026-12-04): 19 looks draw something of their own; 10 are templates of another look: presets (studio and X-ray of clay, glow of terrain, topo engraving of topo), views (feature patches and blocks of features) and two-look combinations (engraved = clay × topo, ink topo = ink × topo, feature clay = features × clay, feature moiré = features × moiré). Feature topo is not a combination: it draws contours of the first feature component, not of depth.
+
+Proposal to discuss:
+- **Two kinds of entry.** A *look* is a technique (19). A *template* is a named starting point: a preset of one look, or a two-layer recipe. Old ids stay valid everywhere (links, saved recipes, `--look` in the CLI) and resolve to their template.
+- **Grouped by the field a look reads** (Depth, Normals, Edges, Features, Spectrum), the grouping the home strip, the field tabs and the download cost already use; then **Combinations**.
+- **Where templates show:** a look's own templates as its preset chips (as now, more of them); combinations as their own group and on home; a picked combination opens compose with both layers set, which also teaches compose.
+- **Discovery instead of a rail:** open questions. A grid of thumbnails of the current photo (each look drawn small on your own picture, not the sample) would make picking a look itself an experiment; a "variations" strip (Randomise shown as several small results to pick from) would make exploring params visual; "mix with…" from any look would make combinations discoverable. Each needs its own cost check (thumbnails of the photo are a render per look, cheap on the GPU once the fields exist).
+- **Customise, not only pick** (the custom palette, the colours section) is the pattern for every fixed choice: a template is where you start, never the only option.
+
 ## 3. Behaviour
 
 ### 3.1 State
@@ -109,7 +125,7 @@ One reducer: `{ stage, source, crop, subject, a: Layer, b?: Layer, mode, where, 
 
 ### 3.2 Randomise
 
-As v0's Shuffle, made reproducible: from a seed (a 4-digit integer, shown), a seeded PRNG (mulberry32) picks each `number` param within ±25% of its range around the current preset's value; colours, selects and booleans keep the preset's values. The params go into the recipe, the seed does not (it only lets the user repeat a draw). Reset returns to the preset.
+As v0's Shuffle, made reproducible: from a seed (a 4-digit integer, shown), a seeded PRNG (mulberry32) picks each `number` param within ±25% of its range around the current preset's value; colours, selects and booleans keep their current values (the palette and colours the user chose; owner 2026-12-04), so a seed repeats its numbers. The params go into the recipe, the seed does not (it only lets the user repeat a draw). Reset returns to the preset.
 
 ### 3.3 Downloads and subject mode
 

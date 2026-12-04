@@ -2,7 +2,7 @@
 // imports it). Built with the kit in params-kit.ts; shaders in shaders/, programs in print.gl.ts, twins in
 // explore/appref/looks_print.py.
 import type { Condition, LookInfo } from '@/core/effects';
-import { azParam, colorParam, elParam, HAS_BACKGROUND, numParam, paletteParam } from '../params-kit';
+import { azParam, colorParam, elParam, HAS_BACKGROUND, numParam, paletteParams } from '../params-kit';
 
 const source = (...values: string[]): Condition => ({ param: 'source', in: values });
 
@@ -17,7 +17,7 @@ export const DITHER: LookInfo = {
     'q = ⌊mean(t) · (k − 1) + bayer(x, y)⌋ / (k − 1) over each cell, then palette(q)',
   ],
   params: [
-    paletteParam(['bayer', 'ember', 'gameboy', 'mono'], 'bayer'),
+    ...paletteParams(['bayer', 'ember', 'gameboy', 'mono'], 'bayer'),
     numParam('levels', 'Levels', [2, 6, 1], 3, {
       symbol: 'k',
       hint: 'Number of tones the dither can print: 2 is pure black and white of the palette.',
@@ -111,7 +111,7 @@ export const INK_TOPO: LookInfo = {
       symbol: 'w',
       hint: 'How strongly the detected edges print.',
     }),
-    paletteParam(['ink-topo', 'mono', 'sunset'], 'ink-topo'),
+    ...paletteParams(['ink-topo', 'mono', 'sunset'], 'ink-topo'),
     numParam('contour', 'Contour', [0, 1, 0.01], 0.55, {
       symbol: 'k',
       hint: 'Strength of the contour lines against the edges.',

@@ -87,3 +87,25 @@ export const PALETTES: Record<string, Palette> = {
 
 /** The shader's ramp holds at most this many stops (`uniform vec4 uRamp[8]`). */
 export const MAX_STOPS = 8;
+
+/** A palette's colour at t (0..1), as the shader's `ramp` reads it; '#rrggbb'. */
+export function sampleStops(stops: Palette['stops'], t: number): string {
+  const rgb = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16));
+  let k = stops.findIndex(([pos]) => t < pos);
+  if (k <= 0) k = t <= stops[0][0] ? 0 : stops.length - 1;
+  else {
+    const [p0, h0] = stops[k - 1];
+    const [p1, h1] = stops[k];
+    const f = (t - p0) / (p1 - p0);
+    const a = rgb(h0);
+    const b = rgb(h1);
+    return `#${a
+      .map((v, i) =>
+        Math.round(v + (b[i] - v) * f)
+          .toString(16)
+          .padStart(2, '0'),
+      )
+      .join('')}`;
+  }
+  return stops[k][1];
+}

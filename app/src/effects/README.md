@@ -9,7 +9,7 @@ Looks: their data (params, presets, display text) and their shader programs. Spe
 | `families/<family>.gl.ts` | One family's programs (shader source + uniforms). |
 | `programs.ts` | Index of the programs: `shaderInputs(look, params)` for the renderer. |
 | `program-kit.ts` | `lookProgram`, the uniform rule (`autoUniforms`), light / hue / ramp uniforms, param readers. |
-| `params-kit.ts` | Param factories: `azParam`, `elParam`, `bumpParam`, `bgParam`, `paletteParam`, `hueParam`, `satParam`, plus `numParam`, `colorParam` for the rest. |
+| `params-kit.ts` | Param factories: `azParam`, `elParam`, `bumpParam`, `bgParam`, `paletteParams`, `hueParam`, `satParam`, plus `numParam`, `colorParam` for the rest. |
 | `palettes.ts` | `PALETTES`, the shared colour ramps. |
 | `shaders/common.glsl` | v0's shared GLSL (fields T0 to T2, lines, comp, ...), before every program. |
 | `shaders/lib/*.glsl` | The shared GLSL of looks after v0, before every `lookProgram` shader. |
@@ -28,7 +28,7 @@ v0's four looks (`depth`, `moire`, `bands`, `topo`) keep their hand-written prog
 | colour `foo` | `uniform vec3 uFoo;` (0..1) |
 | boolean `foo` | `uniform bool uFoo;` |
 | select `foo` | `uniform int uFoo;` (option index; map it to a value in the shader) |
-| select with `palette: true` | `uniform vec4 uRamp[8]; uniform int uRampN;`, used as `ramp(uRamp, uRampN, t)` |
+| select with `palette: true` | `uniform vec4 uRamp[8]; uniform int uRampN;`, used as `ramp(uRamp, uRampN, t)`; for `custom` built from `rampStart`, `rampMid`, `rampEnd` (no uniforms of their own) |
 | `az` and `el` (always both) | `uniform vec3 uLight;`, used as `shade(n, uLight)` |
 | `hue` (`hueParam`) | `uniform vec3 uHue;`, used as `recolour(c, uHue, uSaturation)` |
 

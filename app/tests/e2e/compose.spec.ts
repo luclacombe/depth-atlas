@@ -109,7 +109,7 @@ test('paste any form, problems named; save under a name, it shows in the rail', 
   await field.fill('{"v":1,"subject":"scene","a":{"look":"topo","preset":"accent","params":{}}}');
   await panel.getByRole('button', { name: 'Apply' }).click();
   await expect(page.getByTestId('preview')).toHaveAttribute('aria-label', 'Preview: Topo · Accent, the look');
-  await expect(page.getByRole('radio', { name: 'scene' })).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByRole('radio', { name: 'Whole photo' })).toHaveAttribute('aria-checked', 'true');
 
   await panel.getByLabel('Name of the saved recipe').fill('my topo');
   await panel.getByRole('button', { name: 'Save' }).click();

@@ -17,9 +17,21 @@ interface Props<T extends string> {
   onChange: (value: T) => void;
   className?: string;
   mono?: boolean;
+  /** A visible label's id (then `label` is not used as the name) and a description's id. */
+  labelledBy?: string;
+  describedBy?: string;
 }
 
-export function Segmented<T extends string>({ label, value, options, onChange, className, mono }: Props<T>) {
+export function Segmented<T extends string>({
+  label,
+  value,
+  options,
+  onChange,
+  className,
+  mono,
+  labelledBy,
+  describedBy,
+}: Props<T>) {
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
   const move = (e: KeyboardEvent, i: number) => {
     const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[e.key];
@@ -30,7 +42,13 @@ export function Segmented<T extends string>({ label, value, options, onChange, c
     onChange(options[j].value);
   };
   return (
-    <div role="radiogroup" aria-label={label} className={cn('flex flex-wrap gap-1', className)}>
+    <div
+      role="radiogroup"
+      aria-label={labelledBy ? undefined : label}
+      aria-labelledby={labelledBy}
+      aria-describedby={describedBy}
+      className={cn('flex flex-wrap gap-1', className)}
+    >
       {options.map((o, i) => {
         const on = o.value === value;
         return (

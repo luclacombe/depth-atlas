@@ -4,6 +4,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import type { SubjectMode } from '@/core/engine';
 import { initialState, reducer } from '@/ui/state';
+import { LOOKS } from '@/effects/meta';
 import { TEST_LOOK } from '@/ui/test-look';
 import { Inspector } from './Inspector';
 
@@ -28,21 +29,30 @@ const mainIds = () =>
   );
 
 describe('Inspector', () => {
-  it('shows the formula, every preset, and the first MAIN_MAX visible main params', () => {
+  it('the formula folds behind its button (remembered); every preset; MAIN_MAX main params; the colours open', () => {
+    localStorage.clear();
     render(<Harness />);
+    expect(screen.queryByTestId('formula')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Formula' }));
     expect(screen.getByTestId('formula').textContent).toContain('F = K');
+    expect(localStorage.getItem('depth-atlas:formula')).toBe('open');
+    cleanup();
+    render(<Harness />);
+    expect(screen.getByTestId('formula')).toBeTruthy();
+    localStorage.clear();
     const presets = screen.getByRole('group', { name: 'Test presets' });
     expect(
       within(presets)
         .getAllByRole('button')
         .map((b) => b.textContent),
     ).toEqual(['First', 'Second']);
-    expect(mainIds()).toEqual(['size', 'outside', 'ink']);
+    expect(mainIds()).toEqual(['size', 'outside', 'mode']);
+    expect(within(screen.getByTestId('colours')).getByRole('textbox', { name: 'Ink' })).toBeTruthy();
   });
 
   it('a subject condition hides a param in the other modes', () => {
     render(<Harness subject="scene" />);
-    expect(mainIds()).toEqual(['size', 'ink', 'mode']);
+    expect(mainIds()).toEqual(['size', 'mode']);
     fireEvent.click(screen.getByRole('button', { name: /All parameters/ }));
     expect(screen.queryByText('Outside')).toBeNull();
   });
@@ -88,5 +98,33 @@ describe('Inspector', () => {
     fireEvent.change(seed, { target: { value: drawnSeed } });
     fireEvent.keyDown(seed, { key: 'Enter' });
     expect(screen.getByRole('slider', { name: 'Size' }).getAttribute('aria-valuenow')).toBe(drawn);
+  });
+
+  it('Custom starts from the palette on screen, then keeps its own colours', () => {
+    const terrain = LOOKS.find((l) => l.id === 'terrain')!;
+    function Terrain() {
+      const [s, dispatch] = useReducer(reducer, undefined, () => initialState(terrain));
+      return <Inspector info={terrain} layer={s.a} subject="person" dispatch={dispatch} />;
+    }
+    render(<Terrain />);
+    const colours = within(screen.getByTestId('colours'));
+    fireEvent.click(colours.getByRole('radio', { name: 'Sunset' }));
+    fireEvent.click(colours.getByRole('radio', { name: 'Custom' }));
+    const start = () => (colours.getByRole('textbox', { name: 'Palette start' }) as HTMLInputElement).value;
+    expect(start()).toBe('#140c28'); // sunset's first stop, not terrain's default
+    const field = colours.getByRole('textbox', { name: 'Palette start' });
+    fireEvent.focus(field);
+    fireEvent.change(field, { target: { value: '#ff0000' } });
+    fireEvent.blur(field);
+    fireEvent.click(colours.getByRole('radio', { name: 'Grey' }));
+    fireEvent.click(colours.getByRole('radio', { name: 'Custom' }));
+    expect(start()).toBe('#ff0000');
+    // back on the default palette, the hidden custom colours do not count as an edit
+    fireEvent.click(colours.getByRole('radio', { name: 'Terrain' }));
+    expect(screen.queryByTestId('edited')).toBeNull();
+    // Randomise draws the numbers and keeps the colours the user chose
+    fireEvent.click(colours.getByRole('radio', { name: 'Custom' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Randomise' }));
+    expect(start()).toBe('#ff0000');
   });
 });

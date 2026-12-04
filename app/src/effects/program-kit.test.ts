@@ -18,7 +18,7 @@ import {
   elParam,
   hueParam,
   numParam,
-  paletteParam,
+  paletteParams,
   satParam,
 } from './params-kit';
 
@@ -38,7 +38,7 @@ const LOOK: LookInfo = {
       default: 'light',
     },
     { id: 'invert', label: 'Invert', kind: 'boolean', default: true },
-    paletteParam(['sunset', 'grey'], 'grey'),
+    ...paletteParams(['sunset', 'grey'], 'grey'),
     azParam(-144),
     elParam(33),
     hueParam(),
@@ -89,7 +89,10 @@ describe('autoUniforms', () => {
     );
     const lone = { ...LOOK, params: LOOK.params.filter((p) => p.id !== 'el') };
     expect(() => autoUniforms(lone, resolveParams(lone))).toThrow(/az and el/);
-    const two = { ...LOOK, params: [...LOOK.params, { ...paletteParam(['grey'], 'grey'), id: 'palette2' }] };
+    const two = {
+      ...LOOK,
+      params: [...LOOK.params, { ...paletteParams(['grey'], 'grey')[0], id: 'palette2' }],
+    };
     expect(() => autoUniforms(two, resolveParams(two))).toThrow(/uRamp/);
     // a param named like a rule uniform (glow's `light` next to az / el) or a field sampler
     for (const id of ['light', 'relief']) {
@@ -161,5 +164,12 @@ describe('rampUniforms', () => {
       );
     }
     expect(() => rampUniforms('nope')).toThrow(EffectNotImplemented);
+  });
+});
+
+describe('the custom palette', () => {
+  it('three evenly spaced colours make the same uRamp as a palette with those stops', () => {
+    const bayer = PALETTES.bayer.stops.map(([, c]) => c); // positions 0, 0.5, 1
+    expect(rampUniforms('custom', bayer)).toEqual(rampUniforms('bayer'));
   });
 });

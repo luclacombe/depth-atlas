@@ -3,7 +3,8 @@
 import depthSrc from '../shaders/depth.frag.glsl?raw';
 import normalsSrc from '../shaders/normals.frag.glsl?raw';
 import reliefSrc from '../shaders/relief.frag.glsl?raw';
-import { EffectNotImplemented, lookProgram, oneHot, str, type EffectProgram } from '../program-kit';
+import { col, EffectNotImplemented, lookProgram, oneHot, str, type EffectProgram } from '../program-kit';
+import { CUSTOM, RAMP_STOPS } from '../params-kit';
 import { DEPTH, NORMALS, RELIEF } from './depth';
 
 const depth: EffectProgram = {
@@ -18,9 +19,17 @@ const depth: EffectProgram = {
   },
   uniforms(p) {
     const palette = str(p, 'palette');
-    if (palette !== 'grey' && palette !== 'sunset')
+    if (palette !== 'grey' && palette !== 'sunset' && palette !== CUSTOM)
       throw new EffectNotImplemented(`depth palette "${palette}"`);
-    return { uSunset: palette === 'sunset', uInvert: p.invert === true };
+    const [low, mid, high] = RAMP_STOPS.map((k) => col(p, k));
+    return {
+      uSunset: palette === 'sunset',
+      uCustom: palette === CUSTOM,
+      uLow: low,
+      uMid: mid,
+      uHigh: high,
+      uInvert: p.invert === true,
+    };
   },
 };
 
